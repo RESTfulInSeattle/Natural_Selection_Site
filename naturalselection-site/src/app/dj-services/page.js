@@ -30,11 +30,11 @@ export default function DJServices() {
       {/* Foreground Content */}
       <div className="relative z-10">
         {/* Hero Header */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-12 pb-10 sm:pt-14 sm:pb-12">
-          <h1 className="text-xl sm:text-xl md:text-1xl lg:text-2xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-12 pb-4 sm:pt-14 sm:pb-12">
+          <h1 className="mb-8 text-xl sm:text-xl md:text-1xl lg:text-2xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
             A great DJ plays the right song at the right time
           </h1>
-          <p className="text-base sm:text-lg md:text-lg lg:text-lg text-slate-200 max-w-3xl mx-auto mb-6 font-normal leading-relaxed drop-shadow-md">
+          <p className="text-base sm:text-lg md:text-lg lg:text-lg text-slate-200 max-w-3xl mx-auto mb-8 font-normal leading-relaxed drop-shadow-md">
             With 28 years of experience across nightclubs, weddings, corporate events, fundraisers, 
             lounges, casinos, and outdoor races, Dave Clayton brings the expertise and passion to make your event a success.
           </p>
@@ -50,7 +50,12 @@ export default function DJServices() {
 
         {/* Main Content */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14">
-          
+
+          {/* Event Experience Tabbed Gallery */}
+          <TabbedEventGallery categories={eventCategories} />
+
+          {/* Sample DJ Mixes (S3 Audio) */}
+          <DJServicesMixes />
           {/* Service Description */}
           <div className="theme-card-glass rounded-2xl p-6 sm:p-8 mb-8 text-center">
             <h2 className="text-xl font-bold mb-4 theme-heading">Professional DJ Services</h2>
@@ -59,12 +64,6 @@ export default function DJServices() {
               and the crowd entertained with music that speaks to them.
             </p>
           </div>
-
-          {/* Event Experience Tabbed Gallery */}
-          <TabbedEventGallery categories={eventCategories} />
-
-          {/* Sample DJ Mixes (S3 Audio) */}
-          <DJServicesMixes />
         {/* Equipment & Capabilities */}
         <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
           <h2 className="text-xl md:text-xl font-bold mb-4 text-center theme-heading">Equipment & Capabilities</h2>
@@ -72,7 +71,7 @@ export default function DJServices() {
             Sound and lighting can be scaled up and down to your needs and venue size.
           </p>
           <div className="grid md:grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
-            
+
             {/* Audio Equipment */}
             <div className="theme-card-subtle rounded-xl p-4 sm:p-6">
               <h3 className="text font-bold mb-4 theme-heading flex items-center">

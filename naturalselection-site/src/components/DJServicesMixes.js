@@ -39,7 +39,7 @@ export default function DJServicesMixes() {
         <div>
           <h2 className="text-2xl font-bold theme-heading">Sample DJ Mixes</h2>
           <p className="theme-muted text-sm mt-1">
-            Curated event sets across Disco, 80s, 90s, and Top 40 by Dave Clayton — stream or download free
+            Curated genre sets you can stream or download
           </p>
         </div>
 
