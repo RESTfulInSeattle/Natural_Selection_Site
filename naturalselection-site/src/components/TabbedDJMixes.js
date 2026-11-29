@@ -30,7 +30,7 @@ export default function TabbedDJMixes() {
         </div>
 
         {/* Tab Selection */}
-        <div className="flex flex-wrap gap-2 bg-slate-100 dark:bg-slate-900/80 p-1.5 rounded-xl border border-slate-200 dark:border-emerald-500/20">
+        <div className="flex flex-wrap gap-2 theme-card-subtle p-1.5 rounded-xl">
           {tabs.map((tab) => {
             const count = djMixData[tab]?.length || 0;
             const isActive = activeTab === tab;
@@ -40,8 +40,8 @@ export default function TabbedDJMixes() {
                 onClick={() => handleTabSwitch(tab)}
                 className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
                   isActive
-                    ? 'gradient-accent text-white shadow-md shadow-emerald-950/20'
-                    : 'theme-muted hover:theme-heading hover:bg-white dark:hover:bg-slate-800'
+                    ? 'brand-pill-active'
+                    : 'theme-muted hover:theme-heading hover:bg-white/60 dark:hover:bg-white/10'
                 }`}
               >
                 <span>{tab}</span>

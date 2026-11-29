@@ -18,7 +18,7 @@ export default function Publishing() {
 
         {/* Ambient Scrim & Smooth Vertical Fade into Page Background */}
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/35 to-white/20 dark:from-black/80 dark:via-black/50 dark:to-black/40 backdrop-blur-[0.5px]" />
-        <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-[#02070a] dark:via-[#02070a]/75 dark:to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-[#07090d] dark:via-[#07090d]/75 dark:to-transparent" />
       </div>
 
       {/* Foreground Content */}
@@ -46,7 +46,7 @@ export default function Publishing() {
             <div className="theme-card-subtle rounded-2xl px-6 py-4 inline-block">
               <p className="text-sm font-semibold theme-muted mb-1">Licensed through</p>
               <p className="text-2xl font-bold theme-heading">Musica De NS</p>
-              <p className="text-xs font-mono text-emerald-700 dark:text-emerald-400 mt-1 font-semibold">ASCAP ID: 88537</p>
+              <p className="text-xs font-mono theme-muted mt-1 font-semibold">ASCAP ID: 88537</p>
             </div>
           </div>
 
@@ -54,7 +54,7 @@ export default function Publishing() {
           <div className="theme-card-glass rounded-2xl p-8 mb-14">
           <h2 className="text-2xl md:text-3xl font-bold mb-6 text-center theme-heading">Licensing Catalog</h2>
           <div className="text-center mb-4">
-            <div className="bg-slate-100 dark:bg-slate-900/60 rounded-xl p-4 shadow-sm max-w-4xl mx-auto border border-emerald-500/20">
+            <div className="theme-card-subtle rounded-xl p-4 shadow-sm max-w-4xl mx-auto">
               <iframe 
                 width="100%" 
                 height="400" 
@@ -92,8 +92,8 @@ export default function Publishing() {
               <div key={index} className="theme-card-glass p-6 rounded-2xl hover:scale-[1.02] transition-all duration-200">
                 <h3 className="text-lg font-semibold theme-heading mb-1.5">{song.title}</h3>
                 <p className="text-sm theme-muted mb-3">{song.mood}</p>
-                <div className="bg-emerald-500/10 rounded-lg px-3 py-1.5 border border-emerald-500/20 inline-block">
-                  <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">ASCAP ID: {song.id}</span>
+                <div className="theme-card-subtle rounded-lg px-3 py-1.5 inline-block">
+                  <span className="font-mono text-xs theme-heading font-semibold">ASCAP ID: {song.id}</span>
                 </div>
               </div>
             ))}
@@ -109,7 +109,7 @@ export default function Publishing() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link 
               href="/contact" 
-              className="inline-block gradient-accent text-white px-8 py-3.5 rounded-xl font-bold hover:scale-105 transition-all duration-200 shadow-md"
+              className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
             >
               Start Licensing Process
             </Link>

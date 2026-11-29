@@ -49,7 +49,7 @@ export default function NavbarTransport() {
 
   return (
     <div 
-      className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1 rounded-full bg-slate-100/95 dark:bg-slate-900/90 border border-slate-200/90 dark:border-emerald-500/30 shadow-sm backdrop-blur-md min-w-0 max-w-[210px] xs:max-w-[260px] sm:max-w-md md:max-w-sm lg:max-w-lg xl:max-w-xl transition-all duration-200"
+      className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md min-w-0 max-w-[210px] xs:max-w-[260px] sm:max-w-md md:max-w-sm lg:max-w-lg xl:max-w-xl transition-all duration-200"
       role="region"
       aria-label="Audio Transport Controls"
     >
@@ -57,7 +57,7 @@ export default function NavbarTransport() {
       <button
         onClick={togglePlayPause}
         disabled={isLoading || audioError}
-        className="w-7 h-7 sm:w-8 sm:h-8 gradient-accent rounded-full flex items-center justify-center text-white shrink-0 shadow-xs hover:scale-105 active:scale-95 disabled:opacity-50 transition-transform duration-150"
+        className="w-7 h-7 sm:w-8 sm:h-8 brand-btn-glass rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
         title={audioError ? 'Audio Error' : isPlaying ? 'Pause' : 'Play'}
         aria-label={isPlaying ? 'Pause mix' : 'Play mix'}
       >
@@ -78,7 +78,7 @@ export default function NavbarTransport() {
       <button
         onClick={() => skip(-10)}
         disabled={audioError || !duration}
-        className="hidden sm:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-300 disabled:opacity-30 transition-colors shrink-0"
+        className="hidden sm:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
         title="Rewind 10 seconds"
         aria-label="Rewind 10 seconds"
       >
@@ -111,12 +111,12 @@ export default function NavbarTransport() {
             {/* Animated sound wave bars when playing */}
             {isPlaying && (
               <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
-                <span className="w-0.5 bg-emerald-500 rounded-full animate-pulse h-2"></span>
-                <span className="w-0.5 bg-teal-400 rounded-full animate-pulse h-3"></span>
-                <span className="w-0.5 bg-sky-400 rounded-full animate-pulse h-1.5"></span>
+                <span className="w-0.5 bg-slate-800 dark:bg-white rounded-full animate-pulse h-2"></span>
+                <span className="w-0.5 bg-slate-600 dark:bg-slate-200 rounded-full animate-pulse h-3"></span>
+                <span className="w-0.5 bg-slate-500 dark:bg-slate-300 rounded-full animate-pulse h-1.5"></span>
               </span>
             )}
-            <span className="text-xs font-semibold theme-heading truncate group-hover:text-emerald-500 transition-colors block leading-tight">
+            <span className="text-xs font-semibold theme-heading truncate group-hover:opacity-75 transition-opacity block leading-tight">
               {currentTrack.mixTitle}
             </span>
           </div>
@@ -130,7 +130,7 @@ export default function NavbarTransport() {
       <button
         onClick={() => skip(10)}
         disabled={audioError || !duration}
-        className="hidden sm:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-300 disabled:opacity-30 transition-colors shrink-0"
+        className="hidden sm:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
         title="Forward 10 seconds"
         aria-label="Forward 10 seconds"
       >
@@ -153,7 +153,7 @@ export default function NavbarTransport() {
           aria-valuenow={currentTime}
         >
           <div
-            className="gradient-accent h-full rounded-full transition-all duration-75 relative"
+            className="brand-progress-fill h-full rounded-full transition-all duration-75 relative"
             style={{ width: `${progressPercent}%` }}
           />
         </div>

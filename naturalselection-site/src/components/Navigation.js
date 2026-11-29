@@ -62,7 +62,7 @@ export default function Navigation() {
   ];
 
   return (
-    <nav className="bg-white/95 dark:bg-[#02070a]/95 text-slate-800 dark:text-white sticky top-0 z-50 shadow-sm dark:shadow-2xl backdrop-blur-md border-b border-slate-200/80 dark:border-emerald-500/20 transition-colors duration-200">
+    <nav className="bg-white/80 dark:bg-[#07090d]/78 text-slate-800 dark:text-white sticky top-0 z-50 shadow-sm dark:shadow-2xl backdrop-blur-xl border-b border-slate-900/8 dark:border-white/12 transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16 gap-2 sm:gap-4">
           {/* Logo & Transport Controls Group */}
@@ -91,7 +91,7 @@ export default function Navigation() {
                 <Link
                   key={item.name}
                   href={item.href}
-                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-300 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/40 transition-colors duration-200"
+                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors duration-200"
                 >
                   {item.name}
                 </Link>
@@ -104,7 +104,7 @@ export default function Navigation() {
                 onMouseLeave={() => setIsMusicDropdownOpen(false)}
               >
                 <button
-                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-300 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/40 transition-colors duration-200 flex items-center gap-1"
+                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors duration-200 flex items-center gap-1"
                 >
                   Music
                   <svg className="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -115,7 +115,7 @@ export default function Navigation() {
                 {/* Dropdown Menu */}
                 {isMusicDropdownOpen && (
                   <div
-                    className="absolute right-0 mt-0 w-56 bg-white dark:bg-[#061217] rounded-xl shadow-xl dark:shadow-2xl border border-slate-200 dark:border-emerald-500/30 z-[9999] backdrop-blur-md overflow-hidden"
+                    className="absolute right-0 mt-0 w-56 bg-white/92 dark:bg-[#0d1017]/92 rounded-xl shadow-xl dark:shadow-2xl border border-slate-900/10 dark:border-white/15 z-[9999] backdrop-blur-xl overflow-hidden"
                     style={{ pointerEvents: 'auto', top: '100%' }}
                   >
                     <div className="py-1.5">
@@ -123,7 +123,7 @@ export default function Navigation() {
                         <Link
                           key={item.name}
                           href={item.href}
-                          className="block px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors duration-200"
+                          className="block px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200"
                         >
                           {item.name}
                         </Link>
@@ -135,7 +135,7 @@ export default function Navigation() {
             </div>
 
             {/* Desktop Theme Switch */}
-            <div className="pl-2 border-l border-slate-200 dark:border-emerald-500/30">
+            <div className="pl-2 border-l border-slate-900/10 dark:border-white/15">
               <ThemeToggle showLabel={false} />
             </div>
           </div>
@@ -145,7 +145,7 @@ export default function Navigation() {
             <ThemeToggle showLabel={false} />
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="inline-flex items-center justify-center p-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500 text-slate-700 dark:text-white"
+              className="inline-flex items-center justify-center p-2 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-400 dark:focus:ring-white/40 text-slate-700 dark:text-white"
               aria-expanded={isMenuOpen}
             >
               <span className="sr-only">Open main menu</span>
@@ -162,13 +162,13 @@ export default function Navigation() {
 
       {/* Mobile Navigation Menu */}
       {isMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 dark:border-emerald-500/20 bg-white/98 dark:bg-[#02070a]/98 backdrop-blur-xl">
+        <div className="md:hidden border-t border-slate-900/10 dark:border-white/12 bg-white/95 dark:bg-[#07090d]/95 backdrop-blur-xl">
           <div className="px-3 pt-2 pb-4 space-y-1">
             {navItems.map((item) => (
               <Link
                 key={item.name}
                 href={item.href}
-                className="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors duration-200"
+                className="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200"
                 onClick={() => setIsMenuOpen(false)}
               >
                 {item.name}
@@ -176,15 +176,15 @@ export default function Navigation() {
             ))}
             
             {/* Mobile Music Section */}
-            <div className="border-t border-slate-200 dark:border-emerald-500/20 pt-3 mt-3">
-              <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3">
+              <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Music Sections
               </div>
               {musicItems.map((item) => (
                 <Link
                   key={item.name}
                   href={item.href}
-                  className="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors duration-200"
+                  className="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200"
                   onClick={() => setIsMenuOpen(false)}
                 >
                   {item.name}
@@ -193,7 +193,7 @@ export default function Navigation() {
             </div>
 
             {/* Mobile Theme Toggle Row */}
-            <div className="border-t border-slate-200 dark:border-emerald-500/20 pt-3 mt-3 px-3 flex items-center justify-between">
+            <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3 px-3 flex items-center justify-between">
               <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Appearance</span>
               <ThemeToggle showLabel={true} />
             </div>

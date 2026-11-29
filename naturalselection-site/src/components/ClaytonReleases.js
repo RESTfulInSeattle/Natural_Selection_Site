@@ -27,7 +27,7 @@ export default function ClaytonReleases() {
         </div>
 
         {/* Platform Filter Buttons */}
-        <div className="flex flex-wrap gap-1.5 bg-slate-100 dark:bg-slate-900/80 p-1.5 rounded-xl border border-slate-200 dark:border-emerald-500/20">
+        <div className="flex flex-wrap gap-1.5 theme-card-subtle p-1.5 rounded-xl">
           {platforms.map((p) => {
             const isActive = activePlatform === p.id;
             return (
@@ -36,8 +36,8 @@ export default function ClaytonReleases() {
                 onClick={() => setActivePlatform(p.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 flex items-center gap-1.5 ${
                   isActive
-                    ? 'gradient-accent text-white shadow-md shadow-emerald-950/20'
-                    : 'theme-muted hover:theme-heading hover:bg-white dark:hover:bg-slate-800'
+                    ? 'brand-pill-active'
+                    : 'theme-muted hover:theme-heading hover:bg-white/60 dark:hover:bg-white/10'
                 }`}
               >
                 <span>{p.icon}</span>

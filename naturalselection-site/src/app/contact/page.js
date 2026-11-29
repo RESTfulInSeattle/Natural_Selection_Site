@@ -18,7 +18,7 @@ export default function Contact() {
         {/* Ambient Dark Scrim & Smooth Vertical Fade into Page Background */}
         <div className="absolute inset-0 bg-slate-950/45 dark:bg-black/55 backdrop-blur-[0.5px]" />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/20 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-48 sm:h-56 bg-gradient-to-t from-white via-white/65 to-transparent dark:from-[#02070a] dark:via-[#02070a]/65 dark:to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-48 sm:h-56 bg-gradient-to-t from-white via-white/65 to-transparent dark:from-[#07090d] dark:via-[#07090d]/65 dark:to-transparent" />
       </div>
 
       {/* Foreground Content */}
@@ -50,7 +50,7 @@ export default function Contact() {
                   name="firstName"
                   required
                   placeholder="First name"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
                 />
               </div>
               <div>
@@ -63,7 +63,7 @@ export default function Contact() {
                   name="lastName"
                   required
                   placeholder="Last name"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
                 />
               </div>
             </div>
@@ -79,7 +79,7 @@ export default function Contact() {
                   name="email"
                   required
                   placeholder="name@example.com"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
                 />
               </div>
               <div>
@@ -91,7 +91,7 @@ export default function Contact() {
                   id="phone"
                   name="phone"
                   placeholder="(555) 000-0000"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
                 />
               </div>
             </div>
@@ -103,7 +103,7 @@ export default function Contact() {
               <select
                 id="serviceType"
                 name="serviceType"
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
               >
                 <option value="">Select a service...</option>
                 <option value="dj-services">DJ Services</option>
@@ -125,7 +125,7 @@ export default function Contact() {
                   type="date"
                   id="eventDate"
                   name="eventDate"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
                 />
               </div>
 
@@ -138,7 +138,7 @@ export default function Contact() {
                   id="venue"
                   name="venue"
                   placeholder="Event venue or city"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
                 />
               </div>
             </div>
@@ -153,14 +153,14 @@ export default function Contact() {
                 rows={5}
                 required
                 placeholder="Tell us about your event, music preferences, timeline, budget range, or any specific requirements..."
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#030c10] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all shadow-sm"
+                className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
               ></textarea>
             </div>
 
             <div className="text-center pt-2">
               <button
                 type="submit"
-                className="gradient-accent text-white px-10 py-3.5 rounded-xl font-bold hover:scale-105 transition-all duration-200 shadow-lg cursor-pointer"
+                className="brand-btn-glass px-10 py-3.5 rounded-xl font-bold cursor-pointer"
               >
                 Send Message
               </button>
