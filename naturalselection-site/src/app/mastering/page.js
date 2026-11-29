@@ -39,7 +39,7 @@ export default function Mastering() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14">
           
           {/* Service Introduction */}
-          <div className="theme-card-glass rounded-2xl p-8 mb-14">
+          <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
             <p className="text theme-body mb-4 leading-relaxed">
               You&apos;ve completed that mix or album you live for, and now you need mastering to push your vision further. 
               Dave Clayton will assure your mix translates, and makes an impact, on any system played.
@@ -51,7 +51,7 @@ export default function Mastering() {
           </div>
 
           {/* Mastering Chain */}
-          <div className="theme-card-glass rounded-2xl p-8 mb-14">
+          <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
           <h2 className="text-xl md:text-xl font-bold mb-6 text-center theme-heading">Current Mastering Chain</h2>
           <div className="text-center mb-6">
             <Image
@@ -136,7 +136,7 @@ export default function Mastering() {
         </div>
 
         {/* Process */}
-        <div className="theme-card-glass rounded-2xl p-8 mb-14">
+        <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
           <h2 className="text-2xl md:text-3xl font-bold mb-10 text-center theme-heading">Mastering Process</h2>
           <div className="grid md:grid-cols-3 gap-8">
             
@@ -202,7 +202,7 @@ export default function Mastering() {
         </div>
 
         {/* Acoustical Environment */}
-        <div className="theme-card-glass rounded-2xl p-8 mb-14">
+        <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
           <h2 className="text-2xl md:text-3xl font-bold mb-6 text-center theme-heading">Acoustically Neutral Environment</h2>
           <div className="grid md:grid-cols-2 gap-8 items-center">
             <div>
@@ -239,7 +239,7 @@ export default function Mastering() {
         </div>
 
         {/* Call to Action */}
-        <div className="theme-cta rounded-2xl p-10 text-center border shadow-xl">
+        <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
           <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to Master Your Music?</h2>
           <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
             Let&apos;s discuss your project and how mastering can take your music to the next level.

@@ -51,7 +51,7 @@ export default function Publishing() {
           </div>
 
           {/* Featured Licensing Playlist */}
-          <div className="theme-card-glass rounded-2xl p-8 mb-14">
+          <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14 overflow-hidden">
           <h2 className="text-2xl md:text-3xl font-bold mb-6 text-center theme-heading">Licensing Catalog</h2>
           <div className="text-center mb-4">
             <div className="theme-card-subtle rounded-xl p-4 shadow-sm max-w-4xl mx-auto">
@@ -101,7 +101,7 @@ export default function Publishing() {
         </div>
 
         {/* Call to Action */}
-        <div className="theme-cta rounded-2xl p-10 text-center border shadow-xl">
+        <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
           <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to License Our Music?</h2>
           <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
             Contact us to discuss your project and find the perfect musical fit.

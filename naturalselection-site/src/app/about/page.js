@@ -58,7 +58,7 @@ export default async function About() {
 
   return (
     <AboutShell>
-      <div className="theme-card-glass rounded-2xl p-8">
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-8">
         <p className={`text-lg theme-body leading-relaxed ${galleryImages.length > 0 ? 'mb-6' : ''}`}>
           Natural Selection was created by Dave Clayton in October 2003, and has remained an outlet for his passion for music.
         </p>        
@@ -71,7 +71,7 @@ export default async function About() {
       </div>
 
       {/* Enhanced About Section with Dave's Background */}
-      <div className="theme-card-glass rounded-2xl p-8 sm:p-10">
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-10">
           <h2 className="text-3xl font-bold theme-heading mb-6">Meet Dave Clayton</h2>
           <p className="text-lg theme-body mb-4 leading-relaxed">
             With 28 years of industry experience, Dave is a renaissance man in the music industry 
@@ -107,7 +107,7 @@ export default async function About() {
         </div>
 
         {/* Call to Action */}
-        <div className="theme-cta rounded-2xl p-10 text-center border shadow-xl">
+        <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
           <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to Make Your Event Unforgettable?</h2>
           <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
             Let&apos;s discuss how Natural Selection can bring the perfect sound to your next event.
@@ -208,7 +208,7 @@ function ExistingAboutContent() {
         </div>
 
         {/* Call to Action */}
-        <div className="theme-cta rounded-2xl p-10 text-center border shadow-xl">
+        <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
           <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to Make Your Event Unforgettable?</h2>
           <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
             Let&apos;s discuss how Natural Selection Deejaying can bring the perfect sound to your next event.

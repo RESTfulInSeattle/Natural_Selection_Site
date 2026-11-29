@@ -35,7 +35,7 @@ export default function Contact() {
 
         {/* Contact Form Section */}
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14">
-          <div className="theme-card-glass rounded-2xl p-8 sm:p-12 shadow-xl">
+          <div className="theme-card-glass rounded-2xl p-5 sm:p-12 shadow-xl">
           <h2 className="text-xl md:text-xl font-bold mb-8 text-center theme-heading">Send Us a Message</h2>
           
           <form className="space-y-6">
@@ -125,7 +125,7 @@ export default function Contact() {
                   type="date"
                   id="eventDate"
                   name="eventDate"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
+                  className="w-full min-w-0 px-4 py-3 rounded-xl border border-slate-900/12 dark:border-white/15 bg-white/75 dark:bg-white/[0.06] backdrop-blur-md text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/25 dark:focus:ring-white/35 focus:border-transparent transition-all shadow-sm"
                 />
               </div>
 

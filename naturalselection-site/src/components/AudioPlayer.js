@@ -137,21 +137,21 @@ export function AudioPlayer({
   const progressPercent = cardDuration ? (cardCurrentTime / cardDuration) * 100 : 0;
 
   return (
-    <div className={`theme-card rounded-2xl p-5 transition-all duration-200 ${
+    <div className={`theme-card rounded-2xl p-4 sm:p-5 overflow-hidden transition-all duration-200 ${
       isCurrent
         ? 'border-slate-900/30 dark:border-white/30 shadow-md ring-1 ring-slate-900/15 dark:ring-white/20'
         : 'hover:border-slate-900/20 dark:hover:border-white/25'
     }`}>
       {/* Top section: Artwork + Title + Description */}
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3 sm:gap-4">
         {/* Artwork */}
-        <div className="relative shrink-0 w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 shadow-sm">
+        <div className="relative shrink-0 w-16 h-16 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 shadow-sm">
           {!artworkError ? (
             <Image
               src={artworkUrl}
               alt={`${mixTitle} artwork`}
               fill
-              sizes="(max-width: 640px) 96px, 112px"
+              sizes="(max-width: 640px) 64px, 112px"
               className="object-cover transition-transform duration-300 hover:scale-105"
               onError={() => setArtworkError(true)}
               loading="lazy"
@@ -187,10 +187,10 @@ export function AudioPlayer({
 
         {/* Text Info */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h4 className="theme-heading font-bold text-lg sm:text-xl truncate leading-snug">{mixTitle}</h4>
-              <p className="theme-muted text-sm font-semibold">{artistName}</p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0 flex-1 basis-36">
+              <h4 className="theme-heading font-bold text-base sm:text-xl leading-snug break-words">{mixTitle}</h4>
+              <p className="theme-muted text-xs sm:text-sm font-semibold break-words">{artistName}</p>
             </div>
             {/* Queue & Direct Download Buttons */}
             <div className="flex items-center gap-1 shrink-0">
@@ -220,7 +220,7 @@ export function AudioPlayer({
           </div>
 
           {description && (
-            <p className="theme-muted text-xs sm:text-sm mt-2 line-clamp-2 leading-relaxed">
+            <p className="theme-muted text-xs sm:text-sm mt-2 sm:line-clamp-2 leading-relaxed break-words">
               {description}
             </p>
           )}

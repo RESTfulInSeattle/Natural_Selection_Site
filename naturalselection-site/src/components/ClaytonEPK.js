@@ -101,7 +101,7 @@ export default function ClaytonEPK() {
       </div>
 
       {/* EPK Main Card */}
-      <div className="theme-card-glass rounded-2xl p-6 sm:p-10 md:p-12 shadow-xl">
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-10 md:p-12 shadow-xl overflow-hidden">
         {/* Header Section */}
         <div className="flex flex-col-reverse md:flex-row md:items-start justify-between gap-8 pb-8 border-b border-slate-200/80 dark:border-slate-800">
           {/* Identity & Basic Info */}

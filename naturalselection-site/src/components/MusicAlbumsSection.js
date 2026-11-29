@@ -21,7 +21,7 @@ export default function MusicAlbumsSection() {
 
   return (
     <div className="mb-16 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 theme-card-glass rounded-2xl px-6 py-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 theme-card-glass rounded-2xl px-4 sm:px-6 py-4">
         <div>
           <h2 className="text-lg sm:text-xl font-bold theme-heading">
             Natural Selection Albums

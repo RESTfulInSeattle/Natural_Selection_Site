@@ -40,7 +40,7 @@ export default function Music() {
           <MusicAlbumsSection />
 
           {/* Call to Action */}
-          <div className="theme-cta rounded-2xl p-10 text-center border shadow-xl">
+          <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
             <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Want to License Our Music?</h2>
             <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
               Check out our publishing page for licensing opportunities or contact us directly.

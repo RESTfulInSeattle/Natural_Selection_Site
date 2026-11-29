@@ -60,7 +60,7 @@ export default function ClaytonTheChemist() {
           </div>
 
           {/* Philosophy */}
-          <div className="theme-card-glass rounded-2xl p-8 mb-10">
+          <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-10">
           <h2 className="text-xl sm:text-2xl font-bold mb-4 text-center theme-heading">The Chemist&apos;s Philosophy</h2>
           <div className="text-center max-w-3xl mx-auto">
             <p className="text-sm sm:text-base theme-body leading-relaxed">
@@ -70,7 +70,7 @@ export default function ClaytonTheChemist() {
         </div>
 
         {/* Call to Action */}
-        <div className="theme-cta rounded-2xl p-8 text-center border shadow-xl">
+        <div className="theme-cta rounded-2xl p-6 sm:p-8 text-center border shadow-xl">
           <p className="text-sm sm:text-base theme-muted mb-6">
             Stay connected for new releases, remixes, and musical experiments.
           </p>

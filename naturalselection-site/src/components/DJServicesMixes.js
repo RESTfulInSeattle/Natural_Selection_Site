@@ -34,7 +34,7 @@ export default function DJServicesMixes() {
   const activeEntry = mixTabs.find((tab) => tab.key === activeTab) || mixTabs[0];
 
   return (
-    <div id="sample-mixes" className="theme-card-glass rounded-2xl p-6 sm:p-8 mb-10">
+    <div id="sample-mixes" className="theme-card-glass rounded-2xl p-4 sm:p-8 mb-10 overflow-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 pb-4 border-b border-slate-200/80 dark:border-white/10">
         <div>
           <h2 className="text-2xl font-bold theme-heading">Sample DJ Mixes</h2>

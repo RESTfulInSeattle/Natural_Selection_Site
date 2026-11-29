@@ -35,7 +35,7 @@ export default function ClaytonReleases() {
   ];
 
   return (
-    <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
+    <div className="theme-card-glass rounded-2xl p-4 sm:p-8 overflow-hidden">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800 gap-4">
         <div>
@@ -81,8 +81,8 @@ export default function ClaytonReleases() {
 
         {/* Spotify Section */}
         {(activePlatform === 'all' || activePlatform === 'spotify') && (
-          <div className="theme-card-subtle rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between mb-4">
+          <div className="theme-card-subtle rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl">🎵</span>
                 <div>
@@ -119,8 +119,8 @@ export default function ClaytonReleases() {
 
         {/* Apple Music Section */}
         {(activePlatform === 'all' || activePlatform === 'apple') && (
-          <div className="theme-card-subtle rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between mb-4">
+          <div className="theme-card-subtle rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl">🍎</span>
                 <div>
@@ -155,7 +155,7 @@ export default function ClaytonReleases() {
 
         {/* Amazon Music Section */}
         {(activePlatform === 'all' || activePlatform === 'amazon') && (
-          <div className="theme-card-subtle rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
+          <div className="theme-card-subtle rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl">🛒</span>
@@ -178,8 +178,8 @@ export default function ClaytonReleases() {
 
         {/* SoundCloud Section */}
         {(activePlatform === 'all' || activePlatform === 'soundcloud') && (
-          <div className="theme-card-subtle rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="theme-card-subtle rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl">☁️</span>
                 <div>

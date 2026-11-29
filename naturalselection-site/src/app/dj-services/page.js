@@ -66,15 +66,15 @@ export default function DJServices() {
           {/* Sample DJ Mixes (S3 Audio) */}
           <DJServicesMixes />
         {/* Equipment & Capabilities */}
-        <div className="theme-card-glass rounded-2xl p-8 mb-14">
+        <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
           <h2 className="text-xl md:text-xl font-bold mb-4 text-center theme-heading">Equipment & Capabilities</h2>
           <p className="text-center theme-body leading-relaxed mb-4">
             Sound and lighting can be scaled up and down to your needs and venue size.
           </p>
-          <div className="grid md:grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="grid md:grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
             
             {/* Audio Equipment */}
-            <div className="theme-card-subtle rounded-xl p-6">
+            <div className="theme-card-subtle rounded-xl p-4 sm:p-6">
               <h3 className="text font-bold mb-4 theme-heading flex items-center">
                 <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -104,7 +104,7 @@ export default function DJServices() {
             </div>
 
             {/* Lighting */}
-            <div className="theme-card-subtle rounded-xl p-6">
+            <div className="theme-card-subtle rounded-xl p-4 sm:p-6">
               <h3 className="text font-bold mb-4 theme-heading flex items-center">
                 <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -152,7 +152,7 @@ export default function DJServices() {
         </div>
 
         {/* Call to Action */}
-        <div className="theme-cta rounded-2xl p-10 text-center border shadow-xl">
+        <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
           <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to Book Your Event?</h2>
           <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
             Get a personalized quote for your event. Call, text, or use our contact form.
