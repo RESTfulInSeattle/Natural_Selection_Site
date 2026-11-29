@@ -13,18 +13,18 @@ const SERVICES = [
     description:
       "Critical listening geometry, studio monitor placement, bass trapping, and reflection control designed around real-world spaces.",
     points: [
-      "38% sweet-spot listening position calculation",
-      "Rigid fiberglass & rock wool bass traps",
+      "38% sweet-spot listening position",
+      "Rigid fiberglass bass traps & broadband absorbers",
       "Early reflection & ceiling cloud treatment",
     ],
   },
   {
     title: "PA Speaker & Subwoofer Design",
     description:
-      "Custom loudspeaker and compact high-output subwoofer engineering modeled in WinISD and built for reliable live performance.",
+      "Custom loudspeaker and compact high-output subwoofer engineering modeled and built for reliable live performance.",
     points: [
       "Driver selection & Thiele/Small alignment",
-      "Vented & compact enclosure volume tuning",
+      "Vented & sealed volume tuning",
       "Bracing, port velocity & power-handling optimization",
     ],
   },
@@ -33,9 +33,8 @@ const SERVICES = [
     description:
       "Venue-adapted PA deployment with digital signal processing, multi-zone audio coverage, and clean low-frequency reinforcement.",
     points: [
-      "Room-calibrated digital audio processing (DSP)",
-      "Multi-zone ceremony, cocktail & dancefloor systems",
-      "Subwoofer placement & crossover integration",
+      "Speaker placement & coverage optimization",
+       "Room-calibrated digital audio processing (DSP)",
     ],
   },
 ];

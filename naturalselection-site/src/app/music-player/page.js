@@ -28,14 +28,6 @@ export default function MusicPlayerPage() {
 
       {/* Foreground Content */}
       <div className="relative z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-12 pb-8 sm:pt-16 sm:pb-10">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2 drop-shadow-lg">
-            Natural Selection Music Player
-          </h1>
-          <p className="text-sm sm:text-base text-slate-200 max-w-2xl mx-auto drop-shadow-md">
-            Every mix, album, EP, and event set across Natural Selection Music, DJ Services, and Clayton The Chemist in one place.
-          </p>
-        </div>
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
           <Suspense
