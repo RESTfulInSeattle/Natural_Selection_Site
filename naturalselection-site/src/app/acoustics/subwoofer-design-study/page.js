@@ -5,12 +5,12 @@ import StudyImageGallery from "@/components/StudyImageGallery";
 export const metadata = {
   title: "NSC15 Subwoofer Design Study - Natural Selection",
   description:
-    "NSC15 Subwoofer Design and Build Study: Natural Selection Compact 15-inch vented subwoofer (1,000W RMS, 4-inch voice coil, 8 Ohms, 37 Hz tuning).",
+    "NSC15 Subwoofer Design and Build Study: Natural Selection Compact 15-inch vented subwoofer (2,000W RMS, 4-inch voice coil, 8 Ohms, 37 Hz tuning).",
 };
 
 const SUB_SPECS = [
   { label: "Driver", value: "Dayton 15\"", detail: "PA385S-8, 4\" VC, 8 Ω" },
-  { label: "Power Handling", value: "1,000W RMS", detail: "2,000W bridged @ 4 Ω pair" },
+  { label: "Power Handling", value: "2,000W RMS", detail: "2,000W bridged @ 4 Ω pair" },
   { label: "Enclosure Volume", value: "3.16 ft³", detail: "Vented, Ql = 7.00" },
   { label: "Tuning / HPF", value: "37 Hz / 40 Hz", detail: "18\" × 1.75\" × 12.01\" vent" },
 ];
@@ -113,50 +113,10 @@ export default function SubwooferDesignStudyPage() {
 
       {/* Foreground Content */}
       <div className="relative z-10">
-        {/* Hero Header */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-10">
-          <div className="mb-6">
-            <Link
-              href="/acoustics"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white bg-black/35 hover:bg-black/55 px-3.5 py-1.5 rounded-full border border-white/15 backdrop-blur-md transition-colors"
-            >
-              <span aria-hidden="true">←</span>
-              Back to Acoustics
-            </Link>
-          </div>
-
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/45 text-slate-200 text-xs font-semibold border border-white/15 backdrop-blur-md mb-4">
-              <span>Speaker Design Case Study</span>
-              <span aria-hidden="true">•</span>
-              <time dateTime="2020-07-03">July 3, 2020</time>
-            </div>
-            <h1 className="mb-4 text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
-              Subwoofer Design Study
-            </h1>
-            <p className="text-base sm:text-lg text-slate-200 max-w-2xl mx-auto font-normal leading-relaxed drop-shadow-md">
-              NSC15 Subwoofer Design and Build Study — Natural Selection Compact 15&rdquo;
-              Subwoofer (1,000 Watts RMS, 4&rdquo; Voice Coil, 8 Ohms)
-            </p>
-          </div>
-        </div>
-
+  
         {/* Main Content */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16 space-y-10">
-          {/* Technical Specs Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {SUB_SPECS.map((spec) => (
-              <div key={spec.label} className="theme-card-glass rounded-2xl p-4 text-center">
-                <div className="text-xs font-semibold uppercase tracking-wider theme-muted mb-1">
-                  {spec.label}
-                </div>
-                <div className="text-lg sm:text-xl font-extrabold theme-heading">
-                  {spec.value}
-                </div>
-                <div className="text-xs theme-muted mt-0.5">{spec.detail}</div>
-              </div>
-            ))}
-          </div>
+         
 
           {/* Overview Gallery */}
           <section className="theme-card-glass rounded-2xl p-5 sm:p-8 space-y-6">
@@ -165,7 +125,7 @@ export default function SubwooferDesignStudyPage() {
                 NSC15 Subwoofer Design and Build Study
               </h2>
               <p className="text-sm font-mono theme-muted">
-                Natural Selection Compact 15&rdquo; Subwoofer • 1,000 Watts RMS • 4&rdquo; Voice
+                Natural Selection Compact 15&rdquo; Subwoofer • 2,000 Watts RMS • 4&rdquo; Voice
                 Coil • 8 Ohms
               </p>
             </div>
@@ -275,13 +235,6 @@ export default function SubwooferDesignStudyPage() {
           </div>
 
           <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
-            <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">
-              Need Custom Sound System Engineering?
-            </h2>
-            <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
-              Contact Natural Selection to discuss loudspeaker design, PA tuning, or acoustic
-              consultation for your venue or project.
-            </p>
             <Link
               href="/contact"
               className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
