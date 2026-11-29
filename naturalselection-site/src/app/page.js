@@ -75,7 +75,7 @@ export default function Home() {
                 height: 474,
               },
               {
-                href: "/about",
+                href: "/acoustics",
                 title: "Acoustics",
                 description: "Studio design, speaker design, and sound system optimization",
                 logo: "ns",
