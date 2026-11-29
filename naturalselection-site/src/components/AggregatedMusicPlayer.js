@@ -144,7 +144,7 @@ export default function AggregatedMusicPlayer() {
   return (
     <div className="space-y-8">
       {/* Now Playing Stage */}
-      <div className="theme-card-glass rounded-2xl p-6 sm:p-8 shadow-xl">
+      <div className="theme-card-glass rounded-2xl p-4 sm:p-8 shadow-xl overflow-hidden">
         {currentTrack ? (
           <div className="flex flex-col md:flex-row gap-6 items-center md:items-start">
             <div className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 border border-slate-200/70 dark:border-white/15 shrink-0 shadow-lg">
@@ -182,7 +182,7 @@ export default function AggregatedMusicPlayer() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {currentTrack.sourceRoute && (
                     <Link
                       href={currentTrack.sourceRoute}
@@ -355,11 +355,11 @@ export default function AggregatedMusicPlayer() {
       {/* Main Grid: Library Explorer (Left) + Live Queue (Right) */}
       <div className="grid lg:grid-cols-3 gap-8 items-start">
         {/* Catalog Explorer */}
-        <div className="lg:col-span-2 theme-card-glass rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="lg:col-span-2 theme-card-glass rounded-2xl p-4 sm:p-8 space-y-6 overflow-hidden">
           {/* Controls Header */}
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2 theme-card-subtle p-1 rounded-xl self-start">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 theme-card-subtle p-1 rounded-xl self-start max-w-full">
                 <button
                   onClick={() => setViewMode('tracks')}
                   className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
@@ -582,7 +582,7 @@ export default function AggregatedMusicPlayer() {
         </div>
 
         {/* Live Queue Sidebar */}
-        <div className="theme-card-glass rounded-2xl p-6 space-y-4">
+        <div className="theme-card-glass rounded-2xl p-4 sm:p-6 space-y-4 overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-3">
             <div>
               <h3 className="text-lg font-bold theme-heading">Up Next Queue</h3>

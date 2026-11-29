@@ -53,7 +53,7 @@ export default function ClaytonTabs() {
                 key={tab.id}
                 onClick={() => handleTabClick(tab.id)}
                 title={tab.description}
-                className={`py-2 px-1 sm:px-3 rounded-xl text-center transition-all duration-200 flex items-center justify-center gap-1 sm:gap-1.5 ${
+                className={`py-2 px-1 sm:px-3 rounded-xl text-center transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 ${
                   isActive
                     ? 'brand-pill-active font-semibold'
                     : 'theme-muted hover:theme-heading hover:bg-slate-900/5 dark:hover:bg-white/10 font-medium'
@@ -62,7 +62,7 @@ export default function ClaytonTabs() {
                 role="tab"
               >
                 <span className="text-sm sm:text-base leading-none">{tab.icon}</span>
-                <span className="text-[11px] sm:text-xs md:text-sm truncate">{tab.label}</span>
+                <span className="text-[10px] sm:text-xs md:text-sm leading-tight">{tab.label}</span>
               </button>
             );
           })}

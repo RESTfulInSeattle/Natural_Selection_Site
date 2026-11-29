@@ -22,7 +22,7 @@ export default function AlbumPlayerCard({ collection }) {
   );
 
   return (
-    <div id={collection.id} className="theme-card-glass rounded-2xl p-6 sm:p-8 flex flex-col gap-6">
+    <div id={collection.id} className="theme-card-glass rounded-2xl p-4 sm:p-8 flex flex-col gap-6 overflow-hidden">
       {/* Header: Artwork + Metadata + Play/Queue Controls */}
       <div className="flex flex-col sm:flex-row gap-5 items-start">
         <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 border border-slate-200/70 dark:border-white/10 shrink-0 shadow-md">
@@ -100,7 +100,7 @@ export default function AlbumPlayerCard({ collection }) {
             return (
               <div
                 key={track.id}
-                className={`px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                className={`px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 ${
                   isCurrent ? 'bg-slate-900/5 dark:bg-white/10' : ''
                 }`}
               >

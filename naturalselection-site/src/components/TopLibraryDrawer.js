@@ -108,21 +108,32 @@ export default function TopLibraryDrawer() {
       role="dialog"
       aria-label="Music Library and Queue Controls"
     >
-      <div className="max-w-4xl mx-auto rounded-2xl bg-white/95 dark:bg-[#0b0e15]/95 border border-slate-900/12 dark:border-white/15 shadow-2xl backdrop-blur-2xl overflow-hidden pointer-events-auto">
-        {/* Top Control Strip: Playback Modes, Speed, Volume, Close */}
-        <div className="px-4 py-3 border-b border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-bold uppercase tracking-wider theme-muted">
+      <div className="max-w-4xl mx-auto rounded-2xl bg-white dark:bg-[#0b0e15] border border-slate-900/12 dark:border-white/15 shadow-2xl backdrop-blur-2xl overflow-hidden pointer-events-auto">
+        {/* Top Control Strip: Title, Close, and Playback Modes */}
+        <div className="px-4 py-3 border-b border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0 order-1">
+            <span className="text-xs font-bold uppercase tracking-wider theme-muted shrink-0">
               Library &amp; Transport
             </span>
             {currentTrack && (
-              <span className="text-xs theme-heading font-semibold truncate max-w-[200px] sm:max-w-xs">
+              <span className="text-xs theme-heading font-semibold truncate max-w-[160px] sm:max-w-xs">
                 • {currentTrack.mixTitle}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button
+            onClick={() => setLibraryOpen(false)}
+            className="p-1.5 rounded-lg theme-muted hover:theme-heading hover:bg-slate-900/5 dark:hover:bg-white/10 shrink-0 order-2 sm:order-3"
+            aria-label="Close library drawer"
+            title="Close"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto order-3 sm:order-2 sm:ml-auto">
             {currentTrack && (
               <button
                 onClick={togglePlayPause}
@@ -185,23 +196,12 @@ export default function TopLibraryDrawer() {
                 aria-label="Master volume"
               />
             </div>
-
-            <button
-              onClick={() => setLibraryOpen(false)}
-              className="p-1.5 rounded-lg theme-muted hover:theme-heading hover:bg-slate-900/5 dark:hover:bg-white/10"
-              aria-label="Close library drawer"
-              title="Close"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
           </div>
         </div>
 
         {/* Drawer Tabs */}
-        <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10">
-          <div className="flex items-center gap-1.5">
+        <div className="px-4 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'library', label: `Browse Library (${allCatalogTracks.length})` },
               { id: 'queue', label: `Up Next (${queue.length})` },
@@ -284,7 +284,7 @@ export default function TopLibraryDrawer() {
                     return (
                       <div
                         key={track.id}
-                        className="py-2 flex items-center justify-between gap-3"
+                        className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
@@ -502,7 +502,7 @@ export default function TopLibraryDrawer() {
                   </div>
                   <div className="divide-y divide-slate-200/60 dark:divide-white/10">
                     {pageCollection.tracks.map((track, idx) => (
-                      <div key={track.id} className="py-2 flex items-center justify-between gap-2">
+                      <div key={track.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-xs sm:text-sm font-semibold theme-heading truncate">
                             {track.mixTitle}
