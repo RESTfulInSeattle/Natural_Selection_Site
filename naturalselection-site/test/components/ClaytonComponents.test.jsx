@@ -75,9 +75,21 @@ describe('Clayton The Chemist Artist Components', () => {
 
   describe('ClaytonReleases', () => {
     it('renders discography release items and filters across streaming platforms', () => {
-      render(<ClaytonReleases />);
+      render(
+        <AudioProvider>
+          <ClaytonReleases />
+        </AudioProvider>
+      );
 
       expect(screen.getByText(/Releases & Streaming/i)).toBeInTheDocument();
+
+      // Filter to S3 Audio
+      const s3Buttons = screen.getAllByText('S3 Audio');
+      act(() => {
+        s3Buttons[0].closest('button').click();
+      });
+      expect(screen.getByText('Introspectral EP')).toBeInTheDocument();
+      expect(screen.getByText('Any Means EP')).toBeInTheDocument();
 
       // Filter to Spotify
       const spotifyButtons = screen.getAllByText('Spotify');
@@ -89,6 +101,12 @@ describe('Clayton The Chemist Artist Components', () => {
       const appleButtons = screen.getAllByText('Apple Music');
       act(() => {
         appleButtons[0].closest('button').click();
+      });
+
+      // Filter to Amazon Music
+      const amazonButtons = screen.getAllByText('Amazon Music');
+      act(() => {
+        amazonButtons[0].closest('button').click();
       });
 
       // Filter to SoundCloud

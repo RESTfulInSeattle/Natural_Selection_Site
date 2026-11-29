@@ -26,13 +26,17 @@ function TransportTester() {
 }
 
 describe('NavbarTransport component', () => {
-  it('renders nothing when no track is loaded', () => {
+  it('renders the idle music library launcher when no track is loaded', () => {
     render(
       <AudioProvider>
         <NavbarTransport />
       </AudioProvider>
     );
     expect(screen.queryByRole('region', { name: 'Audio Transport Controls' })).toBeNull();
+    const launcher = screen.getByRole('region', { name: 'Music Library Launcher' });
+    expect(launcher).toBeInTheDocument();
+    expect(screen.getByLabelText('Quick play music')).toBeInTheDocument();
+    expect(screen.getByLabelText('Open music library and queue')).toBeInTheDocument();
   });
 
   it('renders transport controls when a track is active', () => {
