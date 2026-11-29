@@ -19,7 +19,7 @@ const SERVICES = [
     ],
   },
   {
-    title: "PA Speaker & Subwoofer Design",
+    title: "Speaker Design",
     description:
       "Custom loudspeaker and compact high-output subwoofer engineering modeled and built for reliable live performance.",
     points: [
@@ -29,7 +29,7 @@ const SERVICES = [
     ],
   },
   {
-    title: "Event Sound Acoustics",
+    title: "Event Sound",
     description:
       "Venue-adapted PA deployment with digital signal processing, multi-zone audio coverage, and clean low-frequency reinforcement.",
     points: [
@@ -94,12 +94,11 @@ export default function Acoustics() {
       <div className="relative z-10">
         {/* Hero Header */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 pb-10 sm:pt-20 sm:pb-12">
-          <h1 className="mb-6 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+          <h1 className="mb-6 text-xl sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
             Acoustics &amp; Sound System Engineering
           </h1>
           <p className="text-base sm:text-lg text-slate-200 max-w-3xl mx-auto font-normal leading-relaxed drop-shadow-md">
-            Studio design, custom loudspeaker engineering, and acoustic optimization—bridging
-            practical room compromises with measurable audio performance.
+            Studio design, custom loudspeaker engineering, and acoustic optimization
           </p>
         </div>
 
@@ -107,9 +106,6 @@ export default function Acoustics() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16">
           {/* Services Overview */}
           <div className="mb-16">
-            <h2 className="text-2xl md:text-3xl font-bold mb-8 text-center text-white drop-shadow-md">
-              Acoustic Services &amp; Capabilities
-            </h2>
             <div className="grid md:grid-cols-3 gap-6 sm:gap-8">
               {SERVICES.map((service) => (
                 <div
@@ -138,13 +134,9 @@ export default function Acoustics() {
           {/* Case Studies */}
           <div className="mb-16">
             <div className="text-center mb-10">
-              <h2 className="text-2xl md:text-3xl font-bold mb-3 theme-heading">
+              <h2 className="text-xl md:text-xl font-bold mb-3 theme-heading">
                 Acoustics &amp; Design Studies
               </h2>
-              <p className="theme-muted max-w-2xl mx-auto text-sm sm:text-base">
-                Detailed technical walkthroughs from The Natural Selection Lab—covering bedroom
-                studio treatment and custom compact subwoofer construction.
-              </p>
             </div>
 
             <div className="grid md:grid-cols-2 gap-8">
@@ -207,13 +199,6 @@ export default function Acoustics() {
 
           {/* Call to Action */}
           <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl max-w-4xl mx-auto">
-            <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">
-              Need Acoustic Consultation or Sound System Design?
-            </h2>
-            <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
-              Whether you are treating a home studio or planning sound reinforcement for a venue or
-              event, let&apos;s discuss the right acoustic solution for your space.
-            </p>
             <Link
               href="/contact"
               className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
