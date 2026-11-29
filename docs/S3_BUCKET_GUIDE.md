@@ -13,17 +13,20 @@ As the site expands to host **DJ Services event mixes**, **Natural Selection Mus
 ### Decision: Retire `clayton-the-chemist-dj-mixes` in Favor of a Unified Bucket
 Because `clayton-the-chemist-dj-mixes` is artist-specific and uses inconsistent legacy root folder names, the recommended best practice is to **create a clean, brand-neutral bucket and retire `clayton-the-chemist-dj-mixes`** after migrating the 7 existing mixes:
 
-- **Canonical Bucket Name**: `natural-selection-media` (Region: `us-west-2`, matching the existing bucket region)
-- **Canonical Public Media Domain**: **Amazon CloudFront** at `https://media.naturalselectionmusic.com` backed by S3 **Origin Access Control (OAC)** *(with direct S3 URL `https://natural-selection-media.s3.us-west-2.amazonaws.com` available as an interim endpoint before DNS/CloudFront cutover)*.
+- **Canonical Bucket Name**: `natural-selection-media` (Region: `us-west-2`, matching the legacy bucket region)
+- **Current Rollout Endpoint (Direct S3)**: `https://natural-selection-media.s3.us-west-2.amazonaws.com` (using `Block all public access: Off` + prefix-scoped `s3:GetObject` bucket policy + CORS).
+- **Future Development Endpoint (CloudFront CDN)**: `https://media.naturalselectionmusic.com` backed by S3 **Origin Access Control (OAC)** with **`Block all public access: ON`** on the S3 bucket.
 - **Free Visitor Downloads**: All media placed in the public streaming prefixes of `natural-selection-media` is **cleared for free visitor streaming and direct download** (`downloadable: true` across albums, releases, DJ mixes, and event sets).
 
-### Why This Architecture Is Best Practice
-1. **Brand Neutrality Across All 3 Sites**: `naturalselectionmusic.com`, `naturalselectiondeejaying.com`, and `claytonthechemist.com` all stream from one neutral media domain (`media.naturalselectionmusic.com` / `natural-selection-media`) rather than an artist-specific bucket.
-2. **Zero-Downtime Migration**: Copy the 7 existing mixes from `clayton-the-chemist-dj-mixes` into `natural-selection-media/clayton-the-chemist/dj-mixes/...`, verify the new URLs in `djMixes.js` / `mediaCatalog.js`, and then decommission `clayton-the-chemist-dj-mixes`.
-3. **Edge Performance & Lower Egress Cost**: CloudFront caches `HTTP 206 Partial Content` byte ranges at edge locations globally and automatically compresses `waveform.json` via Brotli/Gzip.
-4. **Private S3 Origin Security (OAC)**: Keep the S3 bucket itself completely non-public (`Block Public Access: ON`) and allow reads exclusively through CloudFront OAC—while keeping lossless archival masters under `_archive/` out of public app manifests (or in a separate private bucket/prefix excluded from the CloudFront behavior).
-
-*(Note: If deploying quickly before CloudFront DNS is configured, you can point `MEDIA_BASE_URL` in `src/data/mediaCatalog.js` to `https://natural-selection-media.s3.us-west-2.amazonaws.com` and switch to `https://media.naturalselectionmusic.com` with a single constant change once CloudFront is live.)*
+### Rollout Phases & Best Practices
+1. **Brand Neutrality Across All 3 Sites**: `naturalselectionmusic.com`, `naturalselectiondeejaying.com`, and `claytonthechemist.com` all stream from `natural-selection-media` (and later `media.naturalselectionmusic.com`) rather than an artist-specific bucket.
+2. **Zero-Downtime Migration**: Copy the 7 existing mixes from `clayton-the-chemist-dj-mixes` into `natural-selection-media/clayton-the-chemist/dj-mixes/...`, verify the URLs, and decommission `clayton-the-chemist-dj-mixes`.
+3. **Phase 1 (Current — Direct S3)**: Works immediately with `src/data/mediaConfig.js` without needing CloudFront DNS or certificates upfront.
+4. **Phase 2 (Future Development — CloudFront CDN & Content Distribution Best Practices)**:
+   - **Edge Performance & Lower Egress Cost**: CloudFront caches `HTTP 206 Partial Content` byte ranges at global edge POPs, delivers over HTTP/2 and HTTP/3, and compresses `waveform.json` / manifest JSON via Brotli/Gzip.
+   - **Private S3 Origin Security (OAC)**: Turn `Block all public access: ON` on `natural-selection-media` and grant `s3:GetObject` exclusively to the CloudFront distribution ARN via OAC—while keeping lossless archival masters under `_archive/` out of public app manifests.
+   - **Clean Download Headers at Edge**: Use a CloudFront Function / Response Headers Policy to attach `Content-Disposition: attachment; filename="..."` when `?download=1` is requested while preserving inline streaming by default.
+   - **Single-Variable Cutover**: Switch `NEXT_PUBLIC_MEDIA_BASE_URL` to `https://media.naturalselectionmusic.com` in deployment environment settings without changing application code.
 
 ---
 

@@ -11,19 +11,20 @@ This document tracks upcoming architectural features, UI components, and domain 
   - Initial DJ mix streaming and artwork delivery via legacy AWS S3 bucket `clayton-the-chemist-dj-mixes` in `us-west-2` (`src/data/djMixes.js`).
   - Native browser HTTP Range (`206 Partial Content`) seeking support and high-performance audio streaming.
   - Integrated with global top-bar transport (`NavbarTransport.js`) and persistent audio engine (`AudioContext.js`).
-- [ ] **Unified S3 Bucket Migration (`natural-selection-media` + CloudFront)**:
-  - Create brand-neutral `natural-selection-media` bucket (`us-west-2`) fronted by CloudFront (`media.naturalselectionmusic.com`) with OAC, migrate the 7 legacy mixes, and retire `clayton-the-chemist-dj-mixes`.
-  - Enable free visitor streaming and direct download (`downloadable: true`) across all hosted catalog items.
-- [ ] **Top-Bar Transport & Library Controls**:
-  - Upgrade `NavbarTransport.js` with idle launcher state, Previous/Next track controls, Shuffle/Repeat, volume popover, and `TopLibraryDrawer.js` (`Up Next`, `Browse Library`, `On This Page`).
-  - Upgrade `AudioContext.js` with full queue management, auto-advance, and route-level track registration.
-- [ ] **Page-by-Page S3 Media & DSP Integration**:
-  - **`/dj-services`**: Replace Mixcloud embeds with S3-hosted sample mixes (Disco, 80s, 90s, Top 40).
-  - **`/music`**: Add S3 album streaming & free download for *The Soul Purpose* and *Songs From The Soul City* alongside SoundCloud, Spotify, Apple Music, and Amazon Music links.
-  - **`/clayton-the-chemist`**: Add S3 versions for Releases (*Introspectral EP*, *Original Songs*, *Remixes & Edits*) alongside SoundCloud, Spotify, Apple Music, and Amazon Music.
-  - **`/publishing`**: Wire ASCAP catalog tracks to S3 playback for music supervisor auditioning.
-- [ ] **Aggregated Music Player Page (`/music-player`)**:
-  - Add `Music Player` to the `Music` navigation dropdown (`Navigation.js`) and build a unified filterable catalog player aggregating all S3 albums, releases, DJ mixes, and event sets.
+- [ ] **Unified S3 Bucket Cutover (`natural-selection-media`)**:
+  - Complete migration of all 7 legacy mixes into `natural-selection-media` (`us-west-2`), populate album/EP tracklists in `src/data/albums.js` and `src/data/claytonReleases.js`, and retire `clayton-the-chemist-dj-mixes`.
+  - Add `/mastering` Spotify playlist integration per `MEDIA_INVENTORY.md`.
+- [x] **Top-Bar Transport & Library Controls**:
+  - Upgraded `NavbarTransport.js` with idle launcher state, Previous/Next track controls, dynamic source links, and `TopLibraryDrawer.js` (`Browse Library`, `Up Next`, `On This Page`).
+  - Upgraded `AudioContext.js` with queue management, shuffle, repeat (`off`/`all`/`one`), auto-advance on `ended`, and route-level track registration.
+- [x] **Page-by-Page S3 Media & DSP Integration**:
+  - **`/dj-services`**: Replaced Mixcloud embeds with S3-hosted sample mixes (`DJServicesMixes.js`) for Disco, 80s, 90s, and Top 40.
+  - **`/music`**: Added `AlbumPlayerCard.js` & `StreamingPlatformLinks.js` for *The Soul Purpose* (2004) and *Songs From The Soul City* (2007) with SoundCloud, Spotify, Apple Music, and Amazon Music links (ready for individual track filenames in `src/data/albums.js`).
+  - **`/clayton-the-chemist`**: Added S3 collection cards (*Introspectral EP*, *Any Means EP*) and Amazon Music links to `ClaytonReleases.js`, plus queue actions to `TabbedDJMixes.js`.
+  - **`/` (Home)**: Added `HomeFeaturedListen.js` quick-listen strip feeding the global player.
+  - **`/publishing`**: Retained embedded SoundCloud player per `MEDIA_INVENTORY.md`.
+- [x] **Aggregated Music Player Page (`/music-player`)**:
+  - Added `Music Player` to the `Music` navigation dropdown (`Navigation.js`) and built `/music-player` (`AggregatedMusicPlayer.js`) aggregating all catalog tracks, collections, filters, search, and live queue.
 - [ ] **Next-Gen Mix Player Feature Expansion**:
   - Implement interactive cue points and timestamped tracklist seek navigation (clicking track seeks directly to point in mix).
   - Add interactive waveform rendering via pre-computed `waveform.json` peaks.
@@ -68,3 +69,19 @@ This document tracks upcoming architectural features, UI components, and domain 
 ## 5. Multi-Domain Routing & Middleware
 - [ ] **Next.js Host Middleware**:
   - Map incoming request `Host` headers (`naturalselectionmusic.com`, `naturalselectiondeejaying.com`, `claytonthechemist.com`) to property-specific layouts, SEO titles, and home landing pages.
+
+---
+
+## 6. Future Development: CloudFront CDN & Content Distribution Best Practices
+> Full technical specifications and cutover steps: [S3_BUCKET_GUIDE.md](./S3_BUCKET_GUIDE.md)
+
+While the initial rollout serves media directly from `https://natural-selection-media.s3.us-west-2.amazonaws.com`, future infrastructure development will introduce **Amazon CloudFront** and production content distribution best practices:
+
+- [ ] **CloudFront Distribution & Custom Domain (`media.naturalselectionmusic.com`)**:
+  - Provision an ACM TLS certificate (`us-east-1`) and CloudFront distribution in front of `natural-selection-media` (`us-west-2`), pointing `NEXT_PUBLIC_MEDIA_BASE_URL` to `https://media.naturalselectionmusic.com`.
+- [ ] **Origin Access Control (OAC) & Private S3 Origin**:
+  - Enable CloudFront OAC, restrict the S3 bucket policy strictly to the CloudFront distribution ARN, and re-enable **`Block all public access: ON`** on `natural-selection-media`.
+- [ ] **Edge Caching & Range Request Optimization**:
+  - Enable HTTP/2 & HTTP/3 delivery, cache `HTTP 206 Partial Content` byte ranges at global edge POPs, enable Brotli/Gzip compression for `waveform.json` / manifest JSON, and standardize long-lived `Cache-Control: public, max-age=31536000, immutable` headers.
+- [ ] **Edge Response Headers & Clean Download Delivery**:
+  - Add a CloudFront Response Headers Policy (CORS + security headers) and a lightweight CloudFront Function / query-parameter rule (`?download=1`) so cross-origin downloads return `Content-Disposition: attachment; filename="..."` with clean human-readable filenames.
