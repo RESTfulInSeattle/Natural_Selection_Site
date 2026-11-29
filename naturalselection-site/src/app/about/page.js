@@ -25,13 +25,7 @@ function AboutShell({ children }) {
 
       {/* Foreground Content */}
       <div className="relative z-10">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 pb-10 sm:pt-20 sm:pb-12">
-          <h1 className="text-xl sm:text-xl md:text-2xl lg:text-3xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
-            About Natural Selection
-          </h1>
-          <p className="text-base sm:text-lg md:text-xl text-slate-200 max-w-3xl mx-auto font-normal leading-relaxed drop-shadow-md">
-            Creating exceptional musical experiences since 2003
-          </p>
+        <div className="mb-4">
         </div>
 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14 space-y-12">

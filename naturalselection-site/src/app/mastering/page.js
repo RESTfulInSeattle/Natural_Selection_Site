@@ -26,10 +26,10 @@ export default function Mastering() {
       <div className="relative z-10">
         {/* Hero Header */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 pb-10 sm:pt-20 sm:pb-12">
-          <h1 className="text-xl sm:text-xl md:text-2xl lg:text-3xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+          <h1 className="mb-6 text-xl sm:text-xl md:text-xl lg:text-2xl font-extrabold  tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
             Professional Audio Mastering Services
           </h1>
-          <p className="text-base sm:text-lg md:text-xl text-slate-200 max-w-3xl mx-auto font-normal leading-relaxed drop-shadow-md">
+          <p className="text-base sm:text-lg md:text-lg lg:text-lg text-slate-200 max-w-3xl mx-auto font-normal leading-relaxed drop-shadow-md">
             The final step to ensure your music translates perfectly on any system. 
             World-class digital mastering technology in an acoustically neutral environment.
           </p>
