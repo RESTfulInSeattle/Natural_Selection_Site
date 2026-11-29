@@ -75,10 +75,7 @@ export default function Mastering() {
             {/* Digital Formats */}
             <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
               <h3 className="text-xl font-bold mb-4 theme-heading flex items-center">
-                <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd"/>
-                  </svg>
+                <div className="rounded-xl w-9 h-9 flex items-center justify-center mr-3">
                 </div>
                 Digital Delivery
               </h3>
@@ -105,12 +102,6 @@ export default function Mastering() {
             {/* CD Production */}
             <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
               <h3 className="text-xl font-bold mb-4 theme-heading flex items-center">
-                <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.798 7.45c.512-.67 1.135-.95 1.702-.95s1.19.28 1.702.95a.75.75 0 001.192-.91C12.637 5.55 11.596 5 10.5 5s-2.137.55-2.894 1.54a.75.75 0 001.192.91z" clipRule="evenodd"/>
-                  </svg>
-                </div>
                 CD Production
               </h3>
               <ul className="space-y-3 theme-body">
@@ -150,9 +141,9 @@ export default function Mastering() {
             
             <div className="text-center">
               <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold">2</div>
-              <h3 className="text-lg font-semibold mb-2 theme-heading">Professional Processing</h3>
+              <h3 className="text-lg font-semibold mb-2 theme-heading">Transparent Processing</h3>
               <p className="theme-muted text-sm leading-relaxed">
-                World-class digital mastering technology to enhance your vision
+                Professional digital mastering technology that leaves no artifacts
               </p>
             </div>
             
@@ -160,7 +151,7 @@ export default function Mastering() {
               <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold">3</div>
               <h3 className="text-lg font-semibold mb-2 theme-heading">Quality Delivery</h3>
               <p className="theme-muted text-sm leading-relaxed">
-                Multiple format delivery ensuring translation across all systems
+                Multiple format delivery for your needs
               </p>
             </div>
           </div>
@@ -173,23 +164,19 @@ export default function Mastering() {
             {[
               { 
                 title: "EQ & Dynamics", 
-                description: "Precise frequency balancing and dynamic control",
-                icon: "📊"
+                description: "Precise frequency balancing and dynamic control"
               },
               { 
                 title: "Stereo Enhancement", 
-                description: "Width and imaging optimization",
-                icon: "🎯"
+                description: "Width and imaging optimization"
               },
               { 
                 title: "Level Optimization", 
-                description: "Competitive loudness with preserved dynamics",
-                icon: "📈"
+                description: "Competitive loudness with preserved dynamics"
               },
               { 
                 title: "Format Conversion", 
-                description: "High-quality sample rate and bit depth conversion",
-                icon: "🔄"
+                description: "High-quality sample rate and bit depth conversion"
               }
             ].map((service, index) => (
               <div key={index} className="text-center p-5 theme-card-glass rounded-2xl hover:scale-[1.02] transition-all duration-200">
@@ -201,42 +188,7 @@ export default function Mastering() {
           </div>
         </div>
 
-        {/* Acoustical Environment */}
-        <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
-          <h2 className="text-2xl md:text-3xl font-bold mb-6 text-center theme-heading">Acoustically Neutral Environment</h2>
-          <div className="grid md:grid-cols-2 gap-8 items-center">
-            <div>
-              <h3 className="text-xl font-semibold mb-4 theme-heading">Professional Monitoring Environment</h3>
-              <ul className="space-y-3 theme-body">
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Acoustically treated monitoring room
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Reference-grade studio monitors
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Multiple playback system testing
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Calibrated monitoring chain
-                </li>
-              </ul>
-            </div>
-            <div className="text-center">
-              <div className="theme-card-subtle rounded-2xl p-8">
-                <div className="text-4xl mb-4">🏠</div>
-                <h4 className="text-lg font-semibold mb-2 theme-heading">The Natural Selection Lab</h4>
-                <p className="theme-muted text-sm leading-relaxed">
-                  Dedicated mastering environment designed for critical listening and professional audio production
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+       
 
         {/* Call to Action */}
         <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">

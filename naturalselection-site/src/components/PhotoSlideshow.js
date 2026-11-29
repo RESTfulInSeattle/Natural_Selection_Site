@@ -105,7 +105,7 @@ export default function PhotoSlideshow({ photos = claytonPhotos }) {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 pb-4 border-b border-gray-700/60 gap-3">
         <div>
           <h3 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <span>📷</span> Clayton The Chemist Photo Gallery
+            Clayton The Chemist Photo Gallery
           </h3>
           <p className="text-sm text-gray-400 mt-1">
             Live DJ sets, club gigs, and artist photography

@@ -75,11 +75,7 @@ export default function DJServices() {
             {/* Audio Equipment */}
             <div className="theme-card-subtle rounded-xl p-4 sm:p-6">
               <h3 className="text font-bold mb-4 theme-heading flex items-center">
-                <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217z" clipRule="evenodd"/>
-                  </svg>
-                </div>
+
                 Audio Systems
               </h3>
               <ul className="space-y-3 theme-body">
@@ -105,11 +101,6 @@ export default function DJServices() {
             {/* Lighting */}
             <div className="theme-card-subtle rounded-xl p-4 sm:p-6">
               <h3 className="text font-bold mb-4 theme-heading flex items-center">
-                <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 6.343a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"/>
-                  </svg>
-                </div>
                 Lighting Systems
               </h3>
               <ul className="space-y-3 theme-body">

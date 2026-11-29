@@ -27,7 +27,7 @@ export default function MusicAlbumsSection() {
             Natural Selection Albums
           </h2>
           <p className="text-xs sm:text-sm theme-muted">
-            Stream directly or listen on SoundCloud, Spotify, Apple Music, and Amazon Music
+            Stream here or listen on SoundCloud, Spotify, Apple Music, and Amazon Music
           </p>
         </div>
         <Link

@@ -6,11 +6,11 @@ import { naturalSelectionAlbums, allAlbumTracks } from './albums';
 import { claytonReleaseCollections, allReleaseTracks } from './claytonReleases';
 
 export const SOURCE_CATEGORIES = [
-  { id: 'clayton-mixes', label: 'Clayton DJ Mixes', icon: '🎧' },
-  { id: 'clayton-releases', label: 'Clayton Releases', icon: '🧪' },
-  { id: 'dj-services', label: 'DJ Services', icon: '🎉' },
-  { id: 'music', label: 'Natural Selection Albums', icon: '💿' },
-  { id: 'all', label: 'Catalog', icon: '🎶' },
+  { id: 'clayton-mixes', label: 'Clayton DJ Mixes'},
+  { id: 'clayton-releases', label: 'Clayton Releases' },
+  { id: 'dj-services', label: 'DJ Services'},
+  { id: 'music', label: 'Natural Selection Albums' },
+  { id: 'all', label: 'Catalog'},
 ];
 
 export const allCatalogTracks = [

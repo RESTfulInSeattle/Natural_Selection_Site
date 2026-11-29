@@ -27,7 +27,7 @@ export default function ClaytonReleases() {
 
   const platforms = [
     { id: 'all', label: 'All Platforms', icon: '💿' },
-    { id: 's3', label: 'S3 Audio', icon: '⚡' },
+    { id: 'here', label: 'This site', icon: '⚡' },
     { id: 'spotify', label: 'Spotify', icon: '🎵' },
     { id: 'apple', label: 'Apple Music', icon: '🍎' },
     { id: 'soundcloud', label: 'SoundCloud', icon: '☁️' },
@@ -40,10 +40,10 @@ export default function ClaytonReleases() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800 gap-4">
         <div>
           <h3 className="text-2xl font-bold theme-heading tracking-tight flex items-center gap-2">
-            <span>🎵</span> Releases &amp; Streaming
+            Releases &amp; Streaming
           </h3>
           <p className="text-sm theme-muted mt-1">
-            Original productions, EPs, edits, and remixes on S3 and major streaming platforms
+            Original productions, EPs, edits, and remixes on this site and major streaming platforms
           </p>
         </div>
 
@@ -61,7 +61,6 @@ export default function ClaytonReleases() {
                     : 'theme-muted hover:theme-heading hover:bg-white/60 dark:hover:bg-white/10'
                 }`}
               >
-                <span>{p.icon}</span>
                 <span>{p.label}</span>
               </button>
             );
@@ -70,8 +69,8 @@ export default function ClaytonReleases() {
       </div>
 
       <div className="space-y-8">
-        {/* S3 Releases Section (Introspectral EP & Any Means EP) */}
-        {(activePlatform === 'all' || activePlatform === 's3') && (
+        {/* Releases Section (Introspectral EP & Any Means EP) */}
+        {(activePlatform === 'all' || activePlatform === 'here') && (
           <div className="grid md:grid-cols-2 gap-6">
             {claytonReleaseCollections.map((release) => (
               <AlbumPlayerCard key={release.id} collection={release} />
