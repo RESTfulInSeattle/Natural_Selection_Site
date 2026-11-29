@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import ThemeToggle from './ThemeToggle';
 import NavbarTransport from './NavbarTransport';
+import TopLibraryDrawer from './TopLibraryDrawer';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -56,6 +57,7 @@ export default function Navigation() {
   ];
 
   const musicItems = [
+    { name: 'Music Player', href: '/music-player' },
     { name: 'Natural Selection Music', href: '/music' },
     { name: 'Clayton the Chemist', href: '/clayton-the-chemist' },
     { name: 'Music Publishing', href: '/publishing' }
@@ -200,6 +202,9 @@ export default function Navigation() {
           </div>
         </div>
       )}
+
+      {/* Top-Anchored Library & Queue Drawer */}
+      <TopLibraryDrawer />
     </nav>
   );
 }

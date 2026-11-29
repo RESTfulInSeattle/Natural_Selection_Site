@@ -5,7 +5,7 @@ describe('djMixes data module', () => {
   describe('buildMixUrls helper', () => {
     it('builds standard S3 URLs with default prefix and extension', () => {
       const urls = buildMixUrls('Soulful House', 'Summer Breeze');
-      expect(urls.mp3Url).toContain('https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com/');
+      expect(urls.mp3Url).toContain('https://natural-selection-media.s3.us-west-2.amazonaws.com/');
       expect(urls.mp3Url).toContain('Soulful%20House');
       expect(urls.mp3Url).toContain('Clayton%20the%20Chemist%20-%20Summer%20Breeze.mp3');
       expect(urls.artworkUrl).toContain('Clayton%20the%20Chemist%20-%20Summer%20Breeze.jpg');

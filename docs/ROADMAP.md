@@ -4,15 +4,31 @@ This document tracks upcoming architectural features, UI components, and domain 
 
 ---
 
-## 1. AWS S3 DJ Mix Player Enhancements (`claytonthechemist.com`)
+## 1. Site-Wide S3 Music Player & Transport Expansion
+> Detailed architecture, S3 bucket setup, and content inventory: [MUSIC_PLAYER_PLAN.md](./MUSIC_PLAYER_PLAN.md), [S3_BUCKET_GUIDE.md](./S3_BUCKET_GUIDE.md), & [MEDIA_INVENTORY.md](./MEDIA_INVENTORY.md)
+
 - [x] **AWS S3 Audio Streaming Migration**:
-  - Centralized DJ mix streaming and artwork delivery via AWS S3 bucket `clayton-the-chemist-dj-mixes` in `us-west-2` (`src/data/djMixes.js`).
+  - Initial DJ mix streaming and artwork delivery via legacy AWS S3 bucket `clayton-the-chemist-dj-mixes` in `us-west-2` (`src/data/djMixes.js`).
   - Native browser HTTP Range (`206 Partial Content`) seeking support and high-performance audio streaming.
-  - Integrated with global viewport transport (`NavbarTransport.js`) and persistent audio engine (`AudioContext.js`).
-- [ ] **Next-Gen Player Feature Expansion**:
+  - Integrated with global top-bar transport (`NavbarTransport.js`) and persistent audio engine (`AudioContext.js`).
+- [ ] **Unified S3 Bucket Cutover (`natural-selection-media`)**:
+  - Complete migration of all 7 legacy mixes into `natural-selection-media` (`us-west-2`), populate album/EP tracklists in `src/data/albums.js` and `src/data/claytonReleases.js`, and retire `clayton-the-chemist-dj-mixes`.
+  - Add `/mastering` Spotify playlist integration per `MEDIA_INVENTORY.md`.
+- [x] **Top-Bar Transport & Library Controls**:
+  - Upgraded `NavbarTransport.js` with idle launcher state, Previous/Next track controls, dynamic source links, and `TopLibraryDrawer.js` (`Browse Library`, `Up Next`, `On This Page`).
+  - Upgraded `AudioContext.js` with queue management, shuffle, repeat (`off`/`all`/`one`), auto-advance on `ended`, and route-level track registration.
+- [x] **Page-by-Page S3 Media & DSP Integration**:
+  - **`/dj-services`**: Replaced Mixcloud embeds with S3-hosted sample mixes (`DJServicesMixes.js`) for Disco, 80s, 90s, and Top 40.
+  - **`/music`**: Added `AlbumPlayerCard.js` & `StreamingPlatformLinks.js` for *The Soul Purpose* (2004) and *Songs From The Soul City* (2007) with SoundCloud, Spotify, Apple Music, and Amazon Music links (ready for individual track filenames in `src/data/albums.js`).
+  - **`/clayton-the-chemist`**: Added S3 collection cards (*Introspectral EP*, *Any Means EP*) and Amazon Music links to `ClaytonReleases.js`, plus queue actions to `TabbedDJMixes.js`.
+  - **`/` (Home)**: Added `HomeFeaturedListen.js` quick-listen strip feeding the global player.
+  - **`/publishing`**: Retained embedded SoundCloud player per `MEDIA_INVENTORY.md`.
+- [x] **Aggregated Music Player Page (`/music-player`)**:
+  - Added `Music Player` to the `Music` navigation dropdown (`Navigation.js`) and built `/music-player` (`AggregatedMusicPlayer.js`) aggregating all catalog tracks, collections, filters, search, and live queue.
+- [ ] **Next-Gen Mix Player Feature Expansion**:
   - Implement interactive cue points and timestamped tracklist seek navigation (clicking track seeks directly to point in mix).
-  - Add interactive waveform rendering (visualizing amplitude/frequency dynamics).
-  - Add direct download triggers with sanitized filenames and clean `Content-Disposition`.
+  - Add interactive waveform rendering via pre-computed `waveform.json` peaks.
+  - Standardize direct download triggers with clean filenames across all S3-hosted media.
 
 ---
 
@@ -53,3 +69,19 @@ This document tracks upcoming architectural features, UI components, and domain 
 ## 5. Multi-Domain Routing & Middleware
 - [ ] **Next.js Host Middleware**:
   - Map incoming request `Host` headers (`naturalselectionmusic.com`, `naturalselectiondeejaying.com`, `claytonthechemist.com`) to property-specific layouts, SEO titles, and home landing pages.
+
+---
+
+## 6. Future Development: CloudFront CDN & Content Distribution Best Practices
+> Full technical specifications and cutover steps: [S3_BUCKET_GUIDE.md](./S3_BUCKET_GUIDE.md)
+
+While the initial rollout serves media directly from `https://natural-selection-media.s3.us-west-2.amazonaws.com`, future infrastructure development will introduce **Amazon CloudFront** and production content distribution best practices:
+
+- [ ] **CloudFront Distribution & Custom Domain (`media.naturalselectionmusic.com`)**:
+  - Provision an ACM TLS certificate (`us-east-1`) and CloudFront distribution in front of `natural-selection-media` (`us-west-2`), pointing `NEXT_PUBLIC_MEDIA_BASE_URL` to `https://media.naturalselectionmusic.com`.
+- [ ] **Origin Access Control (OAC) & Private S3 Origin**:
+  - Enable CloudFront OAC, restrict the S3 bucket policy strictly to the CloudFront distribution ARN, and re-enable **`Block all public access: ON`** on `natural-selection-media`.
+- [ ] **Edge Caching & Range Request Optimization**:
+  - Enable HTTP/2 & HTTP/3 delivery, cache `HTTP 206 Partial Content` byte ranges at global edge POPs, enable Brotli/Gzip compression for `waveform.json` / manifest JSON, and standardize long-lived `Cache-Control: public, max-age=31536000, immutable` headers.
+- [ ] **Edge Response Headers & Clean Download Delivery**:
+  - Add a CloudFront Response Headers Policy (CORS + security headers) and a lightweight CloudFront Function / query-parameter rule (`?download=1`) so cross-origin downloads return `Content-Disposition: attachment; filename="..."` with clean human-readable filenames.

@@ -1,16 +1,37 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { SoundCloudPlayer } from '@/components/MusicPlayers';
+import AlbumPlayerCard from '@/components/AlbumPlayerCard';
+import StreamingPlatformLinks from '@/components/StreamingPlatformLinks';
+import { useAudio } from '@/context/AudioContext';
+import {
+  claytonArtistLinks,
+  claytonReleaseCollections,
+  allReleaseTracks,
+} from '@/data/claytonReleases';
 
 export default function ClaytonReleases() {
+  const { registerPageTracks } = useAudio();
   const [activePlatform, setActivePlatform] = useState('all');
+
+  useEffect(() => {
+    if (allReleaseTracks.length > 0) {
+      registerPageTracks?.({
+        title: 'Clayton The Chemist — Releases',
+        route: '/clayton-the-chemist#releases',
+        tracks: allReleaseTracks,
+      });
+    }
+  }, [registerPageTracks]);
 
   const platforms = [
     { id: 'all', label: 'All Platforms', icon: '💿' },
+    { id: 's3', label: 'S3 Audio', icon: '⚡' },
     { id: 'spotify', label: 'Spotify', icon: '🎵' },
     { id: 'apple', label: 'Apple Music', icon: '🍎' },
     { id: 'soundcloud', label: 'SoundCloud', icon: '☁️' },
+    { id: 'amazon', label: 'Amazon Music', icon: '🛒' },
   ];
 
   return (
@@ -19,10 +40,10 @@ export default function ClaytonReleases() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800 gap-4">
         <div>
           <h3 className="text-2xl font-bold theme-heading tracking-tight flex items-center gap-2">
-            <span>🎵</span> Releases & Streaming
+            <span>🎵</span> Releases &amp; Streaming
           </h3>
           <p className="text-sm theme-muted mt-1">
-            Original productions, EPs, edits, and remixes across major streaming platforms
+            Original productions, EPs, edits, and remixes on S3 and major streaming platforms
           </p>
         </div>
 
@@ -49,6 +70,15 @@ export default function ClaytonReleases() {
       </div>
 
       <div className="space-y-8">
+        {/* S3 Releases Section (Introspectral EP & Any Means EP) */}
+        {(activePlatform === 'all' || activePlatform === 's3') && (
+          <div className="grid md:grid-cols-2 gap-6">
+            {claytonReleaseCollections.map((release) => (
+              <AlbumPlayerCard key={release.id} collection={release} />
+            ))}
+          </div>
+        )}
+
         {/* Spotify Section */}
         {(activePlatform === 'all' || activePlatform === 'spotify') && (
           <div className="theme-card-subtle rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
@@ -61,7 +91,7 @@ export default function ClaytonReleases() {
                 </div>
               </div>
               <a
-                href="https://open.spotify.com/artist/5JakVmGiAB3D9RRqkXn2PZ"
+                href={claytonArtistLinks.spotify}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-semibold flex items-center gap-1 transition-colors"
@@ -99,7 +129,7 @@ export default function ClaytonReleases() {
                 </div>
               </div>
               <a
-                href="https://music.apple.com/us/artist/clayton-the-chemist/942054999"
+                href={claytonArtistLinks.appleMusic}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-pink-600 dark:text-pink-400 hover:underline font-semibold flex items-center gap-1 transition-colors"
@@ -123,6 +153,29 @@ export default function ClaytonReleases() {
           </div>
         )}
 
+        {/* Amazon Music Section */}
+        {(activePlatform === 'all' || activePlatform === 'amazon') && (
+          <div className="theme-card-subtle rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl">🛒</span>
+                <div>
+                  <h4 className="theme-heading font-bold text-lg">Amazon Music</h4>
+                  <p className="text-xs theme-muted">
+                    Stream Clayton The Chemist releases &amp; tracks on Amazon Music
+                  </p>
+                </div>
+              </div>
+              <StreamingPlatformLinks
+                links={{
+                  amazonMusic: claytonArtistLinks.amazonMusic,
+                  bandcamp: claytonArtistLinks.bandcamp,
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* SoundCloud Section */}
         {(activePlatform === 'all' || activePlatform === 'soundcloud') && (
           <div className="theme-card-subtle rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-6">
@@ -135,7 +188,7 @@ export default function ClaytonReleases() {
                 </div>
               </div>
               <a
-                href="https://soundcloud.com/claytonthechemist"
+                href={claytonArtistLinks.soundcloud}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-orange-600 dark:text-orange-400 hover:underline font-semibold flex items-center gap-1 transition-colors"
@@ -184,7 +237,7 @@ export default function ClaytonReleases() {
             {/* Remixes and Edits */}
             <div className="p-5 rounded-xl theme-card border border-slate-200 dark:border-slate-800">
               <div className="mb-3">
-                <h5 className="theme-heading font-semibold text-base">Remixes & Edits</h5>
+                <h5 className="theme-heading font-semibold text-base">Remixes &amp; Edits</h5>
                 <p className="text-xs theme-muted">Remixes, bootlegs, and reimagined tracks</p>
               </div>
               <SoundCloudPlayer

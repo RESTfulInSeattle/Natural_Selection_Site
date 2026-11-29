@@ -140,7 +140,7 @@ describe('Navigation component', () => {
       </ThemeProvider>
     );
 
-    const musicBtn = screen.getByRole('button', { name: /Music/i });
+    const musicBtn = screen.getByRole('button', { name: 'Music' });
     expect(musicBtn).toBeInTheDocument();
 
     const dropdownContainer = musicBtn.closest('.relative');
@@ -148,6 +148,7 @@ describe('Navigation component', () => {
 
     // Mouse enter opens dropdown
     fireEvent.mouseEnter(dropdownContainer);
+    expect(screen.getAllByText('Music Player').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Music Publishing').length).toBeGreaterThan(0);
 
     // Mouse leave closes dropdown

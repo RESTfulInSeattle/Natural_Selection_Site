@@ -4,6 +4,7 @@ import { useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
+import { allCatalogTracks } from '@/data/mediaCatalog';
 
 export default function NavbarTransport() {
   const {
@@ -15,6 +16,12 @@ export default function NavbarTransport() {
     volume,
     isMuted,
     audioError,
+    queue = [],
+    isLibraryOpen = false,
+    setLibraryOpen,
+    playCollection,
+    nextTrack,
+    prevTrack,
     togglePlayPause,
     seek,
     skip,
@@ -43,16 +50,61 @@ export default function NavbarTransport() {
     seek(seekTime);
   };
 
-  if (!currentTrack) return null;
+  // Idle mode: Always provide quick-play & library drawer controls at the top
+  if (!currentTrack) {
+    return (
+      <div
+        className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md transition-all duration-200"
+        role="region"
+        aria-label="Music Library Launcher"
+      >
+        <button
+          onClick={() => playCollection?.(allCatalogTracks, 0)}
+          className="w-6 h-6 sm:w-7 sm:h-7 brand-btn-glass rounded-full flex items-center justify-center shrink-0"
+          title="Quick Play Catalog"
+          aria-label="Quick play music"
+        >
+          <svg className="w-3 h-3 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd" />
+          </svg>
+        </button>
+
+        <button
+          onClick={() => setLibraryOpen?.(!isLibraryOpen)}
+          className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-xs font-semibold theme-heading hover:opacity-80 transition-opacity whitespace-nowrap"
+          aria-expanded={isLibraryOpen}
+          aria-label="Open music library and queue"
+          title="Open Music Library & Queue"
+        >
+          <span className="hidden xs:inline sm:inline">Player</span>
+          <span className="hidden md:inline theme-muted font-normal">• Library</span>
+        </button>
+      </div>
+    );
+  }
 
   const progressPercent = duration ? (currentTime / duration) * 100 : 0;
+  const trackHref = currentTrack.sourceRoute || '/music-player';
 
   return (
-    <div 
-      className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md min-w-0 max-w-[210px] xs:max-w-[260px] sm:max-w-md md:max-w-sm lg:max-w-lg xl:max-w-xl transition-all duration-200"
+    <div
+      className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md min-w-0 max-w-[240px] xs:max-w-[290px] sm:max-w-md md:max-w-md lg:max-w-xl transition-all duration-200"
       role="region"
       aria-label="Audio Transport Controls"
     >
+      {/* Previous Track */}
+      <button
+        onClick={() => prevTrack?.()}
+        disabled={queue.length === 0}
+        className="hidden md:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
+        title="Previous track"
+        aria-label="Previous track"
+      >
+        <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+        </svg>
+      </button>
+
       {/* Play/Pause Button */}
       <button
         onClick={togglePlayPause}
@@ -74,6 +126,19 @@ export default function NavbarTransport() {
         )}
       </button>
 
+      {/* Next Track */}
+      <button
+        onClick={() => nextTrack?.(false)}
+        disabled={queue.length <= 1}
+        className="hidden md:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
+        title="Next track"
+        aria-label="Next track"
+      >
+        <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+        </svg>
+      </button>
+
       {/* Rewind 10s (Hidden on small mobile) */}
       <button
         onClick={() => skip(-10)}
@@ -87,13 +152,12 @@ export default function NavbarTransport() {
         </svg>
       </button>
 
-      {/* Track info & link back to player */}
+      {/* Track info & dynamic link back to source */}
       <Link
-        href="/clayton-the-chemist#dj-mixes"
-        className="flex items-center gap-1.5 min-w-0 max-w-[120px] sm:max-w-[140px] md:max-w-[160px] group text-left shrink"
-        title={`Playing: ${currentTrack.mixTitle} — Click to view in DJ Mixes`}
+        href={trackHref}
+        className="flex items-center gap-1.5 min-w-0 max-w-[110px] sm:max-w-[140px] md:max-w-[155px] group text-left shrink"
+        title={`Playing: ${currentTrack.mixTitle} — Click to view source`}
       >
-        {/* Tiny artwork thumbnail */}
         {currentTrack.artworkUrl && (
           <div className="relative w-6 h-6 rounded-md overflow-hidden shrink-0 bg-slate-200 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700/60 hidden md:block">
             <Image
@@ -108,7 +172,6 @@ export default function NavbarTransport() {
 
         <div className="min-w-0">
           <div className="flex items-center gap-1">
-            {/* Animated sound wave bars when playing */}
             {isPlaying && (
               <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
                 <span className="w-0.5 bg-slate-800 dark:bg-white rounded-full animate-pulse h-2"></span>
@@ -140,7 +203,7 @@ export default function NavbarTransport() {
       </button>
 
       {/* Scrubber & Time (Visible on tablets & desktop) */}
-      <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-[80px] lg:min-w-[140px]">
+      <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-[72px] lg:min-w-[120px]">
         <div
           ref={progressBarRef}
           onClick={handleSeek}
@@ -181,10 +244,27 @@ export default function NavbarTransport() {
         )}
       </button>
 
+      {/* Library & Queue Drawer Toggle */}
+      <button
+        onClick={() => setLibraryOpen?.(!isLibraryOpen)}
+        className={`p-1 rounded-full transition-colors shrink-0 flex items-center gap-0.5 ${
+          isLibraryOpen
+            ? 'text-slate-950 dark:text-white bg-slate-900/10 dark:bg-white/15'
+            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+        }`}
+        title="Library & Queue"
+        aria-label="Toggle music library and queue"
+        aria-expanded={isLibraryOpen}
+      >
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 10h16M4 14h10M4 18h6" />
+        </svg>
+      </button>
+
       {/* Dismiss / Close Player Button */}
       <button
         onClick={closePlayer}
-        className="p-1 text-slate-400 hover:text-red-500 dark:hover:text-red-400 rounded-full transition-colors shrink-0 ml-0.5"
+        className="p-1 text-slate-400 hover:text-red-500 dark:hover:text-red-400 rounded-full transition-colors shrink-0"
         title="Close Player"
         aria-label="Close audio player"
       >

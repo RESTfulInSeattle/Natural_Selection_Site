@@ -9,6 +9,7 @@ import Contact from '@/app/contact/page';
 import DJServices from '@/app/dj-services/page';
 import Mastering from '@/app/mastering/page';
 import Music from '@/app/music/page';
+import MusicPlayerPage from '@/app/music-player/page';
 import Publishing from '@/app/publishing/page';
 import RootLayout from '@/app/layout';
 import { AudioProvider } from '@/context/AudioContext';
@@ -28,7 +29,11 @@ describe('App Router Pages and Layout', () => {
 
   describe('Home Page', () => {
     it('renders hero mark, title, and brand structure cards', () => {
-      render(<Home />);
+      render(
+        <AudioProvider>
+          <Home />
+        </AudioProvider>
+      );
       expect(
         screen.getByText(/Bridging the art of music and the science of sound/i)
       ).toBeInTheDocument();
@@ -36,6 +41,7 @@ describe('App Router Pages and Layout', () => {
       expect(screen.getAllByAltText('Natural Selection Music').length).toBeGreaterThan(0);
       expect(screen.getAllByAltText('Natural Selection Mastering').length).toBeGreaterThan(0);
       expect(screen.getAllByAltText('Natural Selection Deejaying').length).toBeGreaterThan(0);
+      expect(screen.getByText(/Listen to Natural Selection/i)).toBeInTheDocument();
     });
   });
 
@@ -84,10 +90,16 @@ describe('App Router Pages and Layout', () => {
   });
 
   describe('DJ Services Page', () => {
-    it('renders service tiers, event types, and sound equipment specs', () => {
-      render(<DJServices />);
+    it('renders service tiers, event types, S3 mixes, and sound equipment specs', () => {
+      render(
+        <AudioProvider>
+          <DJServices />
+        </AudioProvider>
+      );
       expect(screen.getByText(/Professional DJ Services/i)).toBeInTheDocument();
       expect(screen.getByText(/Equipment & Capabilities/i)).toBeInTheDocument();
+      expect(screen.getByText('Natural Selection Disco')).toBeInTheDocument();
+      expect(screen.getByText('Natural Selection Top 40')).toBeInTheDocument();
     });
   });
 
@@ -101,11 +113,29 @@ describe('App Router Pages and Layout', () => {
   });
 
   describe('Music Label Page', () => {
-    it('renders music releases and label catalog', () => {
-      render(<Music />);
+    it('renders music releases and label catalog with DSP links', () => {
+      render(
+        <AudioProvider>
+          <Music />
+        </AudioProvider>
+      );
       expect(screen.getByText(/The Soul Purpose/i)).toBeInTheDocument();
+      expect(screen.getByText(/Songs From The Soul City/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Amazon Music/i).length).toBeGreaterThanOrEqual(2);
       expect(screen.getByText(/Music for your soul/i)).toBeInTheDocument();
       expect(screen.getByAltText(/Puget Sound shoreline and sunlit clouds/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('Aggregated Music Player Page', () => {
+    it('renders unified music player page', () => {
+      render(
+        <AudioProvider>
+          <MusicPlayerPage />
+        </AudioProvider>
+      );
+      expect(screen.getAllByRole('heading', { name: 'Natural Selection Music Player' }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/Start Listening/i)).toBeInTheDocument();
     });
   });
 

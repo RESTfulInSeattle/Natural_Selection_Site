@@ -329,4 +329,113 @@ describe('AudioContext & AudioProvider', () => {
     expect(screen.getByTestId('is-playing').textContent).toBe('paused');
     expect(audio.getAttribute('src')).toBeNull();
   });
+
+  it('supports playCollection, queue management, nextTrack, prevTrack, shuffle, and repeat auto-advance', () => {
+    function QueueTester() {
+      const {
+        currentTrack,
+        queue,
+        queueIndex,
+        shuffle,
+        repeatMode,
+        playCollection,
+        addToQueue,
+        playNextInQueue,
+        moveQueueItem,
+        removeFromQueue,
+        clearQueue,
+        nextTrack,
+        prevTrack,
+        toggleShuffle,
+        cycleRepeatMode,
+      } = useAudio();
+
+      const tracks = [
+        { id: 'q1', mixTitle: 'Track A', mp3Url: 'https://test.com/a.mp3' },
+        { id: 'q2', mixTitle: 'Track B', mp3Url: 'https://test.com/b.mp3' },
+      ];
+      const extra = { id: 'q3', mixTitle: 'Track C', mp3Url: 'https://test.com/c.mp3' };
+
+      return (
+        <div>
+          <span data-testid="q-current">{currentTrack?.mixTitle || 'none'}</span>
+          <span data-testid="q-len">{queue.length}</span>
+          <span data-testid="q-idx">{queueIndex}</span>
+          <span data-testid="q-shuffle">{String(shuffle)}</span>
+          <span data-testid="q-repeat">{repeatMode}</span>
+          <button onClick={() => playCollection(tracks, 0)}>Start Collection</button>
+          <button onClick={() => addToQueue(extra)}>Add Extra</button>
+          <button onClick={() => playNextInQueue(extra)}>Play Extra Next</button>
+          <button onClick={() => moveQueueItem(1, 2)}>Move 1 to 2</button>
+          <button onClick={() => removeFromQueue(2)}>Remove 2</button>
+          <button onClick={() => nextTrack(false)}>Next</button>
+          <button onClick={() => prevTrack()}>Prev</button>
+          <button onClick={toggleShuffle}>Toggle Shuffle</button>
+          <button onClick={cycleRepeatMode}>Cycle Repeat</button>
+          <button onClick={clearQueue}>Clear Queue</button>
+        </div>
+      );
+    }
+
+    const { container } = render(
+      <AudioProvider>
+        <QueueTester />
+      </AudioProvider>
+    );
+    const audio = container.querySelector('audio');
+
+    act(() => {
+      screen.getByText('Start Collection').click();
+    });
+    expect(screen.getByTestId('q-current').textContent).toBe('Track A');
+    expect(screen.getByTestId('q-len').textContent).toBe('2');
+
+    act(() => {
+      screen.getByText('Next').click();
+    });
+    expect(screen.getByTestId('q-current').textContent).toBe('Track B');
+
+    act(() => {
+      screen.getByText('Prev').click();
+    });
+    expect(screen.getByTestId('q-current').textContent).toBe('Track A');
+
+    // Auto-advance on ended
+    act(() => {
+      audio.dispatchEvent(new Event('ended'));
+    });
+    expect(screen.getByTestId('q-current').textContent).toBe('Track B');
+
+    // Add extra, play next, move, remove
+    act(() => {
+      screen.getByText('Add Extra').click();
+    });
+    expect(screen.getByTestId('q-len').textContent).toBe('3');
+
+    act(() => {
+      screen.getByText('Play Extra Next').click();
+      screen.getByText('Move 1 to 2').click();
+      screen.getByText('Remove 2').click();
+    });
+    expect(screen.getByTestId('q-len').textContent).toBe('2');
+
+    // Shuffle and Repeat cycling
+    act(() => {
+      screen.getByText('Toggle Shuffle').click();
+      screen.getByText('Cycle Repeat').click();
+    });
+    expect(screen.getByTestId('q-shuffle').textContent).toBe('true');
+    expect(screen.getByTestId('q-repeat').textContent).toBe('all');
+
+    act(() => {
+      screen.getByText('Cycle Repeat').click();
+    });
+    expect(screen.getByTestId('q-repeat').textContent).toBe('one');
+
+    act(() => {
+      audio.dispatchEvent(new Event('ended'));
+      screen.getByText('Clear Queue').click();
+    });
+    expect(screen.getByTestId('q-len').textContent).toBe('1');
+  });
 });
