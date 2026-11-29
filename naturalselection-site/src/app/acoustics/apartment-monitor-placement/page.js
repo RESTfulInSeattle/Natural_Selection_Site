@@ -61,55 +61,17 @@ export default function ApartmentMonitorPlacementPage() {
 
       {/* Foreground Content */}
       <div className="relative z-10">
-        {/* Hero Header */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-10">
-          <div className="mb-6">
-            <Link
-              href="/acoustics"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white bg-black/35 hover:bg-black/55 px-3.5 py-1.5 rounded-full border border-white/15 backdrop-blur-md transition-colors"
-            >
-              <span aria-hidden="true">←</span>
-              Back to Acoustics
-            </Link>
-          </div>
 
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/45 text-slate-200 text-xs font-semibold border border-white/15 backdrop-blur-md mb-4">
-              <span>Room Acoustics Case Study</span>
-              <span aria-hidden="true">•</span>
-              <time dateTime="2019-11-03">November 3, 2019</time>
-            </div>
-            <h1 className="mb-4 text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
-              Studio Monitor Placement and Acoustical Treatment of a Bedroom
-            </h1>
-            <p className="text-base sm:text-lg text-slate-200 max-w-2xl mx-auto font-normal leading-relaxed drop-shadow-md">
-              Monitor Placement Study — The Natural Selection Lab
-            </p>
-          </div>
-        </div>
 
         {/* Main Content */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16 space-y-10">
-          {/* Room Specs Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {STUDIO_SPECS.map((spec) => (
-              <div key={spec.label} className="theme-card-glass rounded-2xl p-4 text-center">
-                <div className="text-xs font-semibold uppercase tracking-wider theme-muted mb-1">
-                  {spec.label}
-                </div>
-                <div className="text-lg sm:text-xl font-extrabold theme-heading">
-                  {spec.value}
-                </div>
-                <div className="text-xs theme-muted mt-0.5">{spec.detail}</div>
-              </div>
-            ))}
-          </div>
+
 
           {/* Section 1: Introduction & Compromises */}
           <section className="theme-card-glass rounded-2xl p-5 sm:p-8 space-y-6">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold theme-heading mb-4">
-                Monitor Placement Study
+                Monitor placement and acoustical treatment of a room
               </h2>
               <p className="theme-body leading-relaxed">
                 Compromises are a part of life, and the best strategy is not to avoid them, but to
@@ -283,13 +245,6 @@ export default function ApartmentMonitorPlacementPage() {
           </div>
 
           <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
-            <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">
-              Planning Your Own Room Treatment?
-            </h2>
-            <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
-              Reach out to discuss monitor placement, room measurements, and practical acoustic
-              treatment options for your studio.
-            </p>
             <Link
               href="/contact"
               className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
