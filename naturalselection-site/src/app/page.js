@@ -35,13 +35,13 @@ export default function Home() {
             className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 drop-shadow-lg"
           />
           <h1 className="text-xl sm:text-xl md:text-xl lg:text-xl font-bold mb-6 tracking-tight text-white max-w-4xl mx-auto leading-tight drop-shadow-lg">
-            Dedicated to the Art of Deejaying, Music Production, Audio Engineering, and Acoustics.
+            Bridging the art of music and the science of sound.
           </h1>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
             <Link 
               href="/contact" 
-              className="inline-block gradient-accent text-white px-8 py-3.5 rounded-xl font-semibold hover:scale-105 transition-all duration-200 shadow-xl shadow-sky-950/30"
+              className="inline-block brand-btn-glass-hero px-8 py-3.5 rounded-xl font-semibold"
             >
               Get Quote
             </Link>
@@ -57,7 +57,7 @@ export default function Home() {
               {
                 href: "/dj-services",
                 title: "DJ Services",
-                description: "Professional event DJing for weddings, corporate events, and entertainment",
+                description: "Event DJ for clubs, weddings, and corporate events",
                 logo: "ns-deejaying",
                 alt: "Natural Selection Deejaying",
                 width: 1008,
@@ -66,7 +66,7 @@ export default function Home() {
               {
                 href: "/mastering",
                 title: "Audio Mastering",
-                description: "Professional mastering services to make your music sound its best",
+                description: "Professional mastering services for your best sound",
                 logo: "ns-mastering",
                 alt: "Natural Selection Mastering",
                 width: 1025,
@@ -75,7 +75,7 @@ export default function Home() {
               {
                 href: "/music",
                 title: "Music & Production",
-                description: "Original music composition and production for media and licensing",
+                description: "Original music compositions for release and licensing",
                 logo: "ns-music",
                 alt: "Natural Selection Music",
                 width: 1006,
@@ -83,8 +83,8 @@ export default function Home() {
               },
               {
                 href: "/about",
-                title: "Consultation",
-                description: "Acoustical consultation and studio design expertise",
+                title: "Acoustics",
+                description: "Studio design, speaker design, and sound system optimization",
                 logo: "ns",
                 alt: "Natural Selection",
                 width: 1000,
@@ -172,7 +172,7 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link 
               href="/contact" 
-              className="inline-block gradient-accent text-white px-8 py-4 rounded-xl font-bold hover:scale-105 transition-all duration-200 shadow-xl"
+              className="inline-block brand-btn-glass px-8 py-4 rounded-xl font-bold"
             >
               Get Your Quote
             </Link>

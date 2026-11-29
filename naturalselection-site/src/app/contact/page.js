@@ -160,7 +160,7 @@ export default function Contact() {
             <div className="text-center pt-2">
               <button
                 type="submit"
-                className="gradient-accent text-white px-10 py-3.5 rounded-xl font-bold hover:scale-105 transition-all duration-200 shadow-lg cursor-pointer"
+                className="brand-btn-glass px-10 py-3.5 rounded-xl font-bold cursor-pointer"
               >
                 Send Message
               </button>

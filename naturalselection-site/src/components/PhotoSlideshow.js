@@ -118,8 +118,8 @@ export default function PhotoSlideshow({ photos = claytonPhotos }) {
             onClick={() => setIsPlaying(!isPlaying)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
               isPlaying
-                ? 'gradient-accent text-white shadow-md shadow-emerald-950/30'
-                : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                ? 'brand-pill-active'
+                : 'bg-white/10 text-gray-200 hover:bg-white/20 border border-white/15'
             }`}
             title={isPlaying ? 'Pause Autoplay' : 'Start Autoplay'}
           >

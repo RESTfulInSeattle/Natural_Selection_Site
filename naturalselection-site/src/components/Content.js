@@ -21,7 +21,7 @@ export function ImageGallery({ images, className = "" }) {
   return (
     <div className={`grid gap-6 ${className}`}>
       {images.map((image, index) => (
-        <div key={index} className="relative overflow-hidden rounded-2xl border border-emerald-500/20 shadow-md">
+        <div key={index} className="relative overflow-hidden rounded-2xl border border-slate-900/10 dark:border-white/15 shadow-md">
           <Image
             src={image.path}
             alt={image.alt || `Gallery image ${index + 1}`}
@@ -81,7 +81,7 @@ export function PostCard({ post, className = "" }) {
         
         {frontmatter.category && (
           <div className="mt-4">
-            <span className="inline-block gradient-accent text-white px-3 py-1 rounded-full text-xs font-semibold shadow-sm">
+            <span className="inline-block brand-pill-active px-3 py-1 rounded-full text-xs font-semibold">
               {frontmatter.category}
             </span>
           </div>
@@ -115,11 +115,11 @@ export function ContentHero({ title, subtitle, date, image, className = "" }) {
         <h1 className="text-4xl md:text-6xl font-bold mb-4 tracking-tight">{title}</h1>
         
         {subtitle && (
-          <p className="text-xl md:text-2xl text-emerald-100/90 mb-4 font-light">{subtitle}</p>
+          <p className="text-xl md:text-2xl text-slate-100/90 mb-4 font-light">{subtitle}</p>
         )}
         
         {date && (
-          <p className="text-emerald-200/70 text-sm">
+          <p className="text-slate-200/75 text-sm">
             {new Date(date).toLocaleDateString('en-US', {
               year: 'numeric',
               month: 'long',

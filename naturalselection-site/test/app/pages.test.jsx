@@ -30,7 +30,7 @@ describe('App Router Pages and Layout', () => {
     it('renders hero mark, title, and brand structure cards', () => {
       render(<Home />);
       expect(
-        screen.getByText(/Dedicated to the Art of Deejaying, Music Production, Audio Engineering, and Acoustics/i)
+        screen.getByText(/Bridging the art of music and the science of sound/i)
       ).toBeInTheDocument();
       expect(screen.getAllByAltText('Natural Selection').length).toBeGreaterThan(0);
       expect(screen.getAllByAltText('Natural Selection Music').length).toBeGreaterThan(0);

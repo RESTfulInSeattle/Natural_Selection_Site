@@ -14,19 +14,19 @@ export default function ThemeToggle({ className = '', showLabel = false }) {
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className={`relative inline-flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1 rounded-full text-xs font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 border ${
+      className={`relative inline-flex items-center gap-2 p-1.5 sm:px-2.5 sm:py-1 rounded-full text-xs font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-slate-400/50 dark:focus:ring-white/30 border backdrop-blur-md ${
         isDark
-          ? 'bg-slate-900/80 text-emerald-300 border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 shadow-sm shadow-emerald-950/40'
-          : 'bg-white/90 text-sky-700 border-sky-300 hover:border-sky-500 hover:bg-white shadow-sm shadow-sky-100'
+          ? 'bg-white/10 text-slate-100 border-white/20 hover:border-white/35 hover:bg-white/15 shadow-sm'
+          : 'bg-slate-900/5 text-slate-800 border-slate-900/12 hover:border-slate-900/25 hover:bg-slate-900/10 shadow-sm'
       } ${className}`}
     >
       {/* Icon Switch Pill */}
-      <div className="relative w-10 h-5 bg-slate-800/80 dark:bg-slate-950 rounded-full p-0.5 transition-colors border border-emerald-500/30 dark:border-emerald-400/40 flex items-center">
+      <div className="relative w-10 h-5 bg-slate-900/15 dark:bg-black/40 rounded-full p-0.5 transition-colors border border-slate-900/10 dark:border-white/20 flex items-center">
         <div
           className={`w-4 h-4 rounded-full transition-transform duration-300 flex items-center justify-center text-[10px] shadow-sm ${
             isDark
-              ? 'translate-x-5 bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950'
-              : 'translate-x-0 bg-gradient-to-r from-amber-300 to-sky-400 text-slate-900'
+              ? 'translate-x-5 bg-white text-slate-900'
+              : 'translate-x-0 bg-slate-900 text-white'
           }`}
         >
           {isDark ? (

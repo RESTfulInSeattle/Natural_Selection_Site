@@ -85,7 +85,7 @@ export default function ClaytonTheChemist() {
             </a>
             <Link 
               href="/contact" 
-              className="inline-block gradient-accent text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:scale-105 transition-all duration-200 shadow-md"
+              className="inline-block brand-btn-glass px-6 py-2.5 rounded-xl text-sm font-bold"
             >
               Get In Touch
             </Link>

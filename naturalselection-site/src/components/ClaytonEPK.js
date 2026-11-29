@@ -78,7 +78,7 @@ export default function ClaytonEPK() {
           <a
             href={pdfDownloadUrl}
             download="Dave-Clayton-Clayton-The-Chemist-EPK.pdf"
-            className="flex-1 sm:flex-initial px-5 py-2.5 gradient-accent text-white rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 shadow-md shadow-sky-950/20 hover:scale-105"
+            className="flex-1 sm:flex-initial px-5 py-2.5 brand-btn-glass rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -89,7 +89,7 @@ export default function ClaytonEPK() {
           {/* Print Button */}
           <button
             onClick={() => window.print()}
-            className="px-4 py-2.5 theme-card-subtle theme-heading hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-xl text-sm font-medium transition-colors border border-slate-200 dark:border-slate-700 flex items-center gap-2"
+            className="px-4 py-2.5 theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 rounded-xl text-sm font-medium transition-colors flex items-center gap-2"
             title="Print or Save as PDF"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -112,7 +112,7 @@ export default function ClaytonEPK() {
               <p><span className="font-bold theme-heading">Location:</span> Seattle, WA</p>
               <p>
                 <span className="font-bold theme-heading">Affiliations:</span>{' '}
-                <a href="https://naturalselectionmusic.com" className="text-sky-600 dark:text-sky-400 hover:text-emerald-600 dark:hover:text-emerald-300 underline underline-offset-2">NaturalSelectionMusic.com</a>, SEMPA
+                <a href="https://naturalselectionmusic.com" className="theme-heading hover:opacity-75 underline underline-offset-2 transition-opacity">NaturalSelectionMusic.com</a>, SEMPA
               </p>
             </div>
           </div>
@@ -180,7 +180,7 @@ export default function ClaytonEPK() {
             {labels.map((label) => (
               <span
                 key={label}
-                className="px-3.5 py-1.5 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 rounded-lg text-xs sm:text-sm font-medium border border-sky-200 dark:border-sky-800/60 shadow-sm"
+                className="px-3.5 py-1.5 theme-card-subtle theme-body rounded-lg text-xs sm:text-sm font-medium shadow-sm"
               >
                 {label}
               </span>
@@ -197,7 +197,7 @@ export default function ClaytonEPK() {
             {openingGigs.map((gig) => (
               <span
                 key={gig}
-                className="px-3.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs sm:text-sm font-semibold border border-emerald-200 dark:border-emerald-800/60 shadow-sm"
+                className="px-3.5 py-1.5 theme-card-subtle theme-heading rounded-lg text-xs sm:text-sm font-semibold shadow-sm"
               >
                 {gig}
               </span>
@@ -207,13 +207,13 @@ export default function ClaytonEPK() {
 
         {/* Press Assets Links */}
         <div className="pt-6 grid sm:grid-cols-2 gap-4 text-sm">
-          <div className="p-4 rounded-xl theme-card-subtle border border-slate-200 dark:border-slate-700 hover:border-emerald-500/40 transition-colors">
+          <div className="p-4 rounded-xl theme-card-subtle hover:border-slate-900/20 dark:hover:border-white/25 transition-colors">
             <span className="font-bold theme-heading block mb-1">📸 Photos:</span>
             <a
               href={DRIVE_FOLDER_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sky-600 dark:text-sky-400 hover:text-emerald-600 dark:hover:text-emerald-300 underline underline-offset-2 flex items-center gap-1.5 text-sm"
+              className="theme-heading hover:opacity-75 underline underline-offset-2 flex items-center gap-1.5 text-sm transition-opacity"
             >
               <span>View & Download Photos on Google Drive</span>
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

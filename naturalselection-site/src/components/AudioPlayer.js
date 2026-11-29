@@ -136,8 +136,8 @@ export function AudioPlayer({
   return (
     <div className={`theme-card rounded-2xl p-5 transition-all duration-200 ${
       isCurrent
-        ? 'border-emerald-500/60 dark:border-emerald-500/50 shadow-md shadow-emerald-950/10 ring-1 ring-emerald-500/30'
-        : 'hover:border-emerald-500/40'
+        ? 'border-slate-900/30 dark:border-white/30 shadow-md ring-1 ring-slate-900/15 dark:ring-white/20'
+        : 'hover:border-slate-900/20 dark:hover:border-white/25'
     }`}>
       {/* Top section: Artwork + Title + Description */}
       <div className="flex items-start gap-4">
@@ -162,7 +162,7 @@ export function AudioPlayer({
 
           {cardLoading && !cardError && (
             <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-              <div className="animate-spin rounded-full h-7 w-7 border-2 border-emerald-400 border-t-transparent"></div>
+              <div className="animate-spin rounded-full h-7 w-7 border-2 border-white border-t-transparent"></div>
             </div>
           )}
 
@@ -175,7 +175,7 @@ export function AudioPlayer({
 
           {/* Playing indicator badge on artwork */}
           {cardPlaying && (
-            <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-bold uppercase tracking-wider shadow-sm flex items-center gap-1">
+            <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-md border border-white/25 text-white text-[10px] font-bold uppercase tracking-wider shadow-sm flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
               LIVE
             </div>
@@ -187,7 +187,7 @@ export function AudioPlayer({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h4 className="theme-heading font-bold text-lg sm:text-xl truncate leading-snug">{mixTitle}</h4>
-              <p className="text-sky-600 dark:text-sky-400 text-sm font-semibold">{artistName}</p>
+              <p className="theme-muted text-sm font-semibold">{artistName}</p>
             </div>
             {/* Direct Download Button */}
             <a
@@ -195,7 +195,7 @@ export function AudioPlayer({
               download={`${mixTitle}.mp3`}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors duration-150"
+              className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 rounded-lg transition-colors duration-150"
               title="Download Mix (MP3)"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -231,7 +231,7 @@ export function AudioPlayer({
           >
             {/* Progress Fill */}
             <div
-              className="gradient-accent h-full rounded-full transition-all duration-75 relative"
+              className="brand-progress-fill h-full rounded-full transition-all duration-75 relative"
               style={{ width: `${progressPercent}%` }}
             >
               <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -269,7 +269,7 @@ export function AudioPlayer({
             <button
               onClick={handlePlayToggle}
               disabled={cardLoading || cardError}
-              className="w-11 h-11 gradient-accent rounded-full flex items-center justify-center text-white shadow-md shadow-sky-950/20 dark:shadow-sky-950/50 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50"
+              className="w-11 h-11 brand-btn-glass rounded-full flex items-center justify-center disabled:opacity-50"
               title={cardError ? 'Audio Error' : cardPlaying ? 'Pause' : 'Play'}
             >
               {cardLoading && !cardError ? (
@@ -341,7 +341,7 @@ export function AudioPlayer({
                 step="0.05"
                 value={isMuted ? 0 : volume}
                 onChange={handleVolumeChange}
-                className="w-16 h-1 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                className="w-16 h-1 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-slate-800 dark:accent-white"
                 title="Volume"
               />
             </div>

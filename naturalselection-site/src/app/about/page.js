@@ -114,7 +114,7 @@ export default async function About() {
           </p>
           <Link 
             href="/contact" 
-            className="inline-block gradient-accent text-white px-8 py-3.5 rounded-xl font-bold hover:scale-105 transition-all duration-200 shadow-md"
+            className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
           >
             Get In Touch
           </Link>
@@ -215,7 +215,7 @@ function ExistingAboutContent() {
           </p>
           <Link 
             href="/contact" 
-            className="inline-block gradient-accent text-white px-8 py-3.5 rounded-xl font-bold hover:scale-105 transition-all duration-200 shadow-md"
+            className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
           >
             Get In Touch
           </Link>

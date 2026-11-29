@@ -31,17 +31,17 @@ export default function DJServices() {
       <div className="relative z-10">
         {/* Hero Header */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-12 pb-10 sm:pt-14 sm:pb-12">
-          <h1 className="text-xl sm:text-xl md:text-2xl lg:text-3xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+          <h1 className="text-xl sm:text-xl md:text-1xl lg:text-2xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
             A great DJ plays the right song at the right time
           </h1>
-          <p className="text-base sm:text-lg md:text-xl text-slate-200 max-w-3xl mx-auto mb-6 font-normal leading-relaxed drop-shadow-md">
+          <p className="text-base sm:text-lg md:text-lg lg:text-lg text-slate-200 max-w-3xl mx-auto mb-6 font-normal leading-relaxed drop-shadow-md">
             With 28 years of experience across nightclubs, weddings, corporate events, fundraisers, 
             lounges, casinos, and outdoor races, Dave Clayton brings the expertise and passion to make your event a success.
           </p>
           <div className="flex flex-col sm:flex-row gap-2 justify-center items-center">
             <Link 
               href="/contact" 
-              className="inline-block gradient-accent text-white px-8 py-3.5 rounded-xl font-semibold hover:scale-105 transition-all duration-200 shadow-xl shadow-sky-950/30"
+              className="inline-block brand-btn-glass-hero px-8 py-3.5 rounded-xl font-semibold"
             >
               Get Quote
             </Link>
@@ -190,7 +190,7 @@ export default function DJServices() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link 
               href="/contact" 
-              className="inline-block gradient-accent text-white px-8 py-3.5 rounded-xl font-bold hover:scale-105 transition-all duration-200 shadow-md"
+              className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
             >
               Get Quote
             </Link>

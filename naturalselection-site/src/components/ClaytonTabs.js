@@ -55,8 +55,8 @@ export default function ClaytonTabs() {
                 title={tab.description}
                 className={`py-2 px-1 sm:px-3 rounded-xl text-center transition-all duration-200 flex items-center justify-center gap-1 sm:gap-1.5 ${
                   isActive
-                    ? 'gradient-accent text-white shadow-md shadow-emerald-950/30 font-semibold'
-                    : 'theme-muted hover:theme-heading hover:bg-emerald-500/10 font-medium'
+                    ? 'brand-pill-active font-semibold'
+                    : 'theme-muted hover:theme-heading hover:bg-slate-900/5 dark:hover:bg-white/10 font-medium'
                 }`}
                 aria-selected={isActive}
                 role="tab"
