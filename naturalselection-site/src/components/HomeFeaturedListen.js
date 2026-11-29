@@ -29,7 +29,7 @@ export default function HomeFeaturedListen() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold theme-heading">
-                Listen to Natural Selection
+                Listen on this site
               </h2>
               <p className="text-sm theme-muted mt-1">
                 Stream mixes and productions directly in the top player — free downloads across the catalog
