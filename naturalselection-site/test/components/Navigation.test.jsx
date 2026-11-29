@@ -11,8 +11,24 @@ describe('Navigation component', () => {
     mockPathname.mockReturnValue('/');
   });
 
-  it('renders default music logo when on root path', () => {
+  it('renders parent brand logo when on root path', () => {
     mockPathname.mockReturnValue('/');
+
+    render(
+      <ThemeProvider>
+        <AudioProvider>
+          <Navigation />
+        </AudioProvider>
+      </ThemeProvider>
+    );
+
+    const logo = screen.getByAltText('Natural Selection');
+    expect(logo).toBeInTheDocument();
+    expect(logo).toHaveAttribute('src', '/images/ns-white.png');
+  });
+
+  it('renders music logo when on /music or /publishing path', () => {
+    mockPathname.mockReturnValue('/music');
 
     render(
       <ThemeProvider>

@@ -44,8 +44,8 @@ vi.mock('next/link', () => ({
 
 // Mock Next.js Google Fonts
 vi.mock('next/font/google', () => ({
-  Geist: () => ({ variable: '--font-geist-sans' }),
-  Geist_Mono: () => ({ variable: '--font-geist-mono' }),
+  Ubuntu: () => ({ variable: '--font-ubuntu' }),
+  Ubuntu_Mono: () => ({ variable: '--font-ubuntu-mono' }),
 }));
 
 // Mock HTMLMediaElement for <audio> testing

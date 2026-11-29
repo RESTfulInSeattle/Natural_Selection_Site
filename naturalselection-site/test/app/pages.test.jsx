@@ -27,11 +27,15 @@ describe('App Router Pages and Layout', () => {
   });
 
   describe('Home Page', () => {
-    it('renders hero title and primary call to action links', () => {
+    it('renders hero mark, title, and brand structure cards', () => {
       render(<Home />);
       expect(
         screen.getByText(/Dedicated to the Art of Deejaying, Music Production, Audio Engineering, and Acoustics/i)
       ).toBeInTheDocument();
+      expect(screen.getAllByAltText('Natural Selection').length).toBeGreaterThan(0);
+      expect(screen.getAllByAltText('Natural Selection Music').length).toBeGreaterThan(0);
+      expect(screen.getAllByAltText('Natural Selection Mastering').length).toBeGreaterThan(0);
+      expect(screen.getAllByAltText('Natural Selection Deejaying').length).toBeGreaterThan(0);
     });
   });
 

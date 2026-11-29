@@ -1,17 +1,23 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Ubuntu, Ubuntu_Mono } from "next/font/google";
 import "./globals.css";
 import Navigation from "../components/Navigation";
 import { ThemeProvider } from "../components/ThemeProvider";
 import { AudioProvider } from "@/context/AudioContext";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const ubuntu = Ubuntu({
+  weight: ["300", "400", "500", "700"],
+  style: ["normal", "italic"],
   subsets: ["latin"],
+  variable: "--font-ubuntu",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const ubuntuMono = Ubuntu_Mono({
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
   subsets: ["latin"],
+  variable: "--font-ubuntu-mono",
+  display: "swap",
 });
 
 export const metadata = {
@@ -43,7 +49,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${ubuntu.variable} ${ubuntuMono.variable} font-sans antialiased`}
       >
         <ThemeProvider>
           <AudioProvider>

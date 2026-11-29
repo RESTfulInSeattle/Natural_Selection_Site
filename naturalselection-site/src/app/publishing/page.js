@@ -62,7 +62,7 @@ export default function Publishing() {
                 src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/playlists/soundcloud%253Aplaylists%253A1538598&color=%230284c7&auto_play=false&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true&visual=true"
                 className="rounded-lg"
               />
-              <div style={{fontSize: '10px', color: '#94a3b8', lineBreak: 'anywhere', wordBreak: 'normal', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', fontFamily: 'Interstate,Lucida Grande,Lucida Sans Unicode,Lucida Sans,Garuda,Verdana,Tahoma,sans-serif', fontWeight: 100, marginTop: '8px'}}>
+              <div style={{fontSize: '10px', color: '#94a3b8', lineBreak: 'anywhere', wordBreak: 'normal', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', fontWeight: 300, marginTop: '8px'}}>
                 <a href="https://soundcloud.com/naturalselection" title="NaturalSelection" target="_blank" style={{color: '#94a3b8', textDecoration: 'none'}}>NaturalSelection</a> · <a href="https://soundcloud.com/naturalselection/sets/publishing-versions" title="Publishing Versions" target="_blank" style={{color: '#94a3b8', textDecoration: 'none'}}>Publishing Versions</a>
               </div>
             </div>
