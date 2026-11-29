@@ -78,9 +78,6 @@ export default function NavbarTransport() {
         >
           <span className="hidden xs:inline sm:inline">Player</span>
           <span className="hidden md:inline theme-muted font-normal">• Library</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-900/10 dark:bg-white/15 theme-heading font-mono">
-            {allCatalogTracks.length}
-          </span>
         </button>
       </div>
     );
@@ -262,9 +259,6 @@ export default function NavbarTransport() {
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 10h16M4 14h10M4 18h6" />
         </svg>
-        {queue.length > 1 && (
-          <span className="text-[9px] font-mono leading-none pr-0.5">{queue.length}</span>
-        )}
       </button>
 
       {/* Dismiss / Close Player Button */}

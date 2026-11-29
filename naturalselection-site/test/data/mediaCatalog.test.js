@@ -59,7 +59,13 @@ describe('mediaCatalog and S3 data modules', () => {
   });
 
   it('aggregates and filters catalog tracks and collections', () => {
-    expect(SOURCE_CATEGORIES.length).toBeGreaterThanOrEqual(5);
+    expect(SOURCE_CATEGORIES.map((c) => c.label)).toEqual([
+      'Clayton DJ Mixes',
+      'Clayton Releases',
+      'DJ Services',
+      'Natural Selection Albums',
+      'Catalog',
+    ]);
     expect(allCatalogTracks).toHaveLength(43);
     expect(allCatalogCollections.length).toBeGreaterThanOrEqual(7);
 

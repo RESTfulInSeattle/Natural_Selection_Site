@@ -326,10 +326,10 @@ export default function AggregatedMusicPlayer() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold theme-heading">
-                Unified Natural Selection Music Player
+                Natural Selection Music Player
               </h2>
               <p className="text-sm theme-muted mt-1">
-                Browse {allCatalogTracks.length} S3 tracks &amp; mixes plus album and release collections across all Natural Selection properties.
+                Browse {allCatalogTracks.length} tracks &amp; mixes plus album and release collections across all Natural Selection properties.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">

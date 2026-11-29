@@ -5,7 +5,7 @@ import AggregatedMusicPlayer from "@/components/AggregatedMusicPlayer";
 export const metadata = {
   title: "Music Player | Natural Selection",
   description:
-    "Unified music player aggregating Clayton The Chemist DJ mixes, DJ Services event sets, Natural Selection albums, and releases.",
+    "Play DJ mixes and releases from Clayton The Chemist and Clayton & Fulcrum",
 };
 
 export default function MusicPlayerPage() {

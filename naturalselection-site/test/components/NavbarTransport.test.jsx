@@ -37,6 +37,7 @@ describe('NavbarTransport component', () => {
     expect(launcher).toBeInTheDocument();
     expect(screen.getByLabelText('Quick play music')).toBeInTheDocument();
     expect(screen.getByLabelText('Open music library and queue')).toBeInTheDocument();
+    expect(screen.queryByText('43')).toBeNull();
   });
 
   it('renders transport controls when a track is active', () => {

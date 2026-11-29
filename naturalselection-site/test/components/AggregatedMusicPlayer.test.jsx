@@ -12,13 +12,13 @@ describe('AggregatedMusicPlayer component', () => {
       </AudioProvider>
     );
 
-    expect(screen.getByText(/Unified Natural Selection Music Player/i)).toBeInTheDocument();
+    expect(screen.getByText(/Natural Selection Music Player/i)).toBeInTheDocument();
     expect(screen.getByText('Just Do You')).toBeInTheDocument();
     expect(screen.getByText('Natural Selection Disco')).toBeInTheDocument();
 
-    // Filter to DJ Services Sets
+    // Filter to DJ Services
     act(() => {
-      screen.getByText(/DJ Services Sets/i).click();
+      screen.getByRole('button', { name: /DJ Services/i }).click();
     });
     expect(screen.getByText('Natural Selection Disco')).toBeInTheDocument();
     expect(screen.queryByText('Just Do You')).toBeNull();
@@ -35,9 +35,9 @@ describe('AggregatedMusicPlayer component', () => {
     });
     expect(screen.getByText('DJ Services — Event Sample Mixes')).toBeInTheDocument();
 
-    // Switch to All Catalog, switch back to Tracks & Mixes, and search for We Like It Hot
+    // Switch to Catalog, switch back to Tracks & Mixes, and search for We Like It Hot
     act(() => {
-      screen.getByText(/All Catalog/i).click();
+      screen.getByRole('button', { name: /Catalog/i }).click();
       screen.getByText(/Tracks & Mixes/i).click();
     });
     const searchInput = screen.getByPlaceholderText(/Search by mix title/i);

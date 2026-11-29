@@ -134,8 +134,8 @@ describe('App Router Pages and Layout', () => {
           <MusicPlayerPage />
         </AudioProvider>
       );
-      expect(screen.getByRole('heading', { name: 'Natural Selection Music Player' })).toBeInTheDocument();
-      expect(screen.getByText(/Unified Natural Selection Music Player/i)).toBeInTheDocument();
+      expect(screen.getAllByRole('heading', { name: 'Natural Selection Music Player' }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/Start Listening/i)).toBeInTheDocument();
     });
   });
 

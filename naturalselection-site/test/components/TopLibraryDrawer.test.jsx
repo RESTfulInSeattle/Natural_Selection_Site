@@ -63,9 +63,9 @@ describe('TopLibraryDrawer component', () => {
     expect(screen.getByText('We Like It Hot')).toBeInTheDocument();
     expect(screen.getByText('Loving The Sunshine')).toBeInTheDocument();
 
-    // Reset filter to All Catalog and search Disco to add to queue
+    // Reset filter to Catalog and search Disco to add to queue
     act(() => {
-      screen.getByText(/All Catalog/i).click();
+      screen.getByRole('button', { name: /Catalog/i }).click();
     });
     fireEvent.change(searchInput, { target: { value: 'Disco' } });
 
