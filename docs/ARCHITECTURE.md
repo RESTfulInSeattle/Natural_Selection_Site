@@ -33,6 +33,9 @@ Natural_Selction_Site/
 ├── docs/                        # Comprehensive architectural documentation
 │   ├── ARCHITECTURE.md          # System design & component contracts (this file)
 │   ├── AUDIO_STREAMING.md       # Audio streaming engine, S3 architecture & player enhancements
+│   ├── MUSIC_PLAYER_PLAN.md     # Full-featured top-bar player, page integrations & /music-player plan
+│   ├── S3_BUCKET_GUIDE.md       # AWS S3 bucket layout, naming, CORS, and CloudFront guide
+│   ├── MEDIA_INVENTORY.md       # Existing media metadata & placeholders for S3/DSP content
 │   ├── CONTENT_GUIDE.md         # Content management & Markdown schema guide
 │   ├── DEVELOPMENT_GUIDE.md     # Local development, scripts & conventions
 │   ├── ROADMAP.md               # Upcoming feature specifications & roadmap
@@ -77,7 +80,7 @@ Natural_Selction_Site/
 
 ### 1. Global Navigation & Transport Bar
 - **`Navigation.js`**: Site-wide header supporting responsive desktop menus and mobile drawer navigation with theme toggle.
-- **`NavbarTransport.js`**: Persistent global audio transport bar docked at the bottom of the viewport. Displays track title, artist, play/pause controls, seek bar, time display, and volume slider. Synchronizes across page navigations without interrupting audio playback.
+- **`NavbarTransport.js`**: Persistent global audio transport bar mounted in the top navigation bar next to the brand logo. Displays track title, artist, play/pause controls, +/-10s skip, seek bar, elapsed time, and mute toggle, synchronizing across page navigations without interrupting audio playback. See [MUSIC_PLAYER_PLAN.md](./MUSIC_PLAYER_PLAN.md) for the planned queue and library drawer expansion.
 
 ### 2. Audio State Management (`AudioContext.js`)
 - Houses the global HTML5 audio engine.

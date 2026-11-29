@@ -43,10 +43,10 @@ An application-wide React Context that wraps the entire tree in `src/app/layout.
 
 ### 3. Audio UI Components
 - **`AudioPlayer.js`**: Card-level player showing cover art, playback progress, track info, and play/pause controls.
-- **`NavbarTransport.js`**: Viewport-docked persistent bottom player bar with seek scrubber, track details, and volume controls.
+- **`NavbarTransport.js`**: Top-navigation persistent audio transport bar with seek scrubber, track details, and mute controls.
 - **`TabbedDJMixes.js`**: Tabbed genre browser (`House`, `Drum & Bass`, `Funk & Soul`) rendering sets of mixes.
 - **`MusicPlayers.js`**: Third-party embed components:
-  - `MixcloudPlayer`: Embedded Mixcloud widget (`/username/mix-name/`)
+  - `MixcloudPlayer`: Embedded Mixcloud widget (`/username/mix-name/`) *(planned for replacement with S3 playback on `/dj-services` per [MUSIC_PLAYER_PLAN.md](./MUSIC_PLAYER_PLAN.md))*
   - `SoundCloudPlayer`: Embedded SoundCloud playlist or track iframe
   - `SpotifyPlayer`: Embedded Spotify album, playlist, or track iframe
   - `AppleMusicPlayer`: Embedded Apple Music player iframe
@@ -87,9 +87,14 @@ export function buildMixUrls(folderName, mixName, options = {}) {
 
 ## Next-Gen Audio Player Features (Roadmap)
 
-With AWS S3 delivering stable audio streaming, upcoming player development focuses on enhanced listener experience:
+With AWS S3 delivering stable audio streaming, upcoming player development expands into a site-wide unified music player and media catalog. See the complete architectural plan and S3 storage guide:
+- **[Full-Featured Music Player Plan](./MUSIC_PLAYER_PLAN.md)**: Top-bar transport & library controls, queue/shuffle/repeat engine, page-by-page S3 contributions (`/dj-services`, `/music`, `/clayton-the-chemist`, `/publishing`), Amazon Music integration, and the aggregated `/music-player` page.
+- **[AWS S3 Bucket Organization & Operations Guide](./S3_BUCKET_GUIDE.md)**: Best-practice `natural-selection-media` + CloudFront (`media.naturalselectionmusic.com`) architecture, migration from `clayton-the-chemist-dj-mixes`, canonical key hierarchy, naming/encoding standards, pre-computed waveforms, and CORS/OAC security.
+- **[Media Catalog Inventory & Placeholders](./MEDIA_INVENTORY.md)**: Complete inventory of existing track/album/mix/ASCAP IDs and `[TBD]` placeholders for S3 files, tracklists, artwork, and Amazon Music links.
 
+Key upcoming capabilities:
+- **Top-Bar Transport & Library Drawer**: Always-available top-bar launcher/transport with queue management and catalog browsing.
+- **Aggregated `/music-player` Hub**: Unified player page linked from the `Music` navigation dropdown aggregating albums, releases, DJ mixes, and event sets.
 - **Tracklist & Interactive Cue Points**: Time-coded tracklists where clicking any individual track seeks directly to that timestamp in the mix.
-- **Waveform Visualization**: Interactive audio waveforms (e.g. via Web Audio API `AudioBuffer` or pre-calculated peak data) providing visual cues for breakdowns, drops, and transitions.
-- **Direct Download Triggers**: Seamless client-side download triggers with sanitized filenames and clean `Content-Disposition`.
-- **Enhanced Queue & Playlist Controls**: Continuous playback queue across genres with forward/back skip across mixes.
+- **Waveform Visualization**: Pre-computed `waveform.json` peak data providing instant visual cues for breakdowns, drops, and transitions.
+- **Enhanced Queue & Playlist Controls**: Continuous playback queue across genres, albums, and collections with forward/back skip, shuffle, and repeat.
