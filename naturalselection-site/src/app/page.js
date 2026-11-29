@@ -25,8 +25,16 @@ export default function Home() {
       {/* Foreground Content */}
       <div className="relative z-10">
         {/* Hero Header */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-10 sm:pt-16 sm:pb-12 text-center">
-          <h1 className="text-xl sm:text-xl md:text-xl lg:text-xl font-extrabold mb-6 tracking-tight text-white max-w-4xl mx-auto leading-tight drop-shadow-lg">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-10 sm:pt-14 sm:pb-12 text-center">
+          <Image
+            src="/images/ns-mark-white.png"
+            alt="Natural Selection"
+            width={1000}
+            height={1000}
+            priority
+            className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 drop-shadow-lg"
+          />
+          <h1 className="text-xl sm:text-xl md:text-xl lg:text-xl font-bold mb-6 tracking-tight text-white max-w-4xl mx-auto leading-tight drop-shadow-lg">
             Dedicated to the Art of Deejaying, Music Production, Audio Engineering, and Acoustics.
           </h1>
 
@@ -61,8 +69,8 @@ export default function Home() {
                 description: "Professional mastering services to make your music sound its best",
                 logo: "ns-mastering",
                 alt: "Natural Selection Mastering",
-                width: 1024,
-                height: 473,
+                width: 1025,
+                height: 474,
               },
               {
                 href: "/music",
@@ -77,9 +85,9 @@ export default function Home() {
                 href: "/about",
                 title: "Consultation",
                 description: "Acoustical consultation and studio design expertise",
-                logo: "ns-music",
-                alt: "Natural Selection Music",
-                width: 1006,
+                logo: "ns",
+                alt: "Natural Selection",
+                width: 1000,
                 height: 474,
               },
             ].map((service) => (

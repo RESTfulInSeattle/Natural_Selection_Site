@@ -29,11 +29,19 @@ export default function Navigation() {
         height: 188,
       };
     }
+    if (pathname?.startsWith('/music') || pathname?.startsWith('/publishing')) {
+      return {
+        src: '/images/ns-music_header_white.png',
+        alt: 'Natural Selection Music',
+        width: 399,
+        height: 188,
+      };
+    }
     return {
-      src: '/images/ns-music_header_white.png',
-      alt: 'Natural Selection Music',
-      width: 399,
-      height: 188,
+      src: '/images/ns-white.png',
+      alt: 'Natural Selection',
+      width: 1000,
+      height: 474,
     };
   };
 
