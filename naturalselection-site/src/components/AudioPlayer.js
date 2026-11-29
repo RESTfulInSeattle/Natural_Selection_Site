@@ -13,6 +13,11 @@ export function AudioPlayer({
   downloadUrl,
   description,
   genre,
+  sourceSection,
+  sourceLabel,
+  sourceRoute,
+  collectionTitle,
+  collectionTracks,
   onPlay,
 }) {
   const {
@@ -26,6 +31,7 @@ export function AudioPlayer({
     playbackRate,
     audioError,
     playTrack,
+    addToQueue,
     togglePlayPause,
     seek,
     skip,
@@ -47,20 +53,26 @@ export function AudioPlayer({
   const cardCurrentTime = isCurrent ? currentTime : 0;
   const cardDuration = isCurrent ? duration : 0;
 
+  const trackPayload = {
+    id: id || mixTitle,
+    mixTitle,
+    artistName,
+    mp3Url,
+    artworkUrl,
+    downloadUrl,
+    description,
+    genre,
+    sourceSection,
+    sourceLabel,
+    sourceRoute,
+    collectionTitle,
+  };
+
   const handlePlayToggle = () => {
     if (isCurrent) {
       togglePlayPause();
     } else {
-      playTrack({
-        id: id || mixTitle,
-        mixTitle,
-        artistName,
-        mp3Url,
-        artworkUrl,
-        downloadUrl,
-        description,
-        genre,
-      });
+      playTrack(trackPayload, collectionTracks || null);
       if (onPlay) onPlay();
     }
   };
@@ -71,16 +83,7 @@ export function AudioPlayer({
     const clickX = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
 
     if (!isCurrent) {
-      playTrack({
-        id: id || mixTitle,
-        mixTitle,
-        artistName,
-        mp3Url,
-        artworkUrl,
-        downloadUrl,
-        description,
-        genre,
-      });
+      playTrack(trackPayload, collectionTracks || null);
       return;
     }
 
@@ -189,19 +192,31 @@ export function AudioPlayer({
               <h4 className="theme-heading font-bold text-lg sm:text-xl truncate leading-snug">{mixTitle}</h4>
               <p className="theme-muted text-sm font-semibold">{artistName}</p>
             </div>
-            {/* Direct Download Button */}
-            <a
-              href={downloadUrl || mp3Url}
-              download={`${mixTitle}.mp3`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 rounded-lg transition-colors duration-150"
-              title="Download Mix (MP3)"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-            </a>
+            {/* Queue & Direct Download Buttons */}
+            <div className="flex items-center gap-1 shrink-0">
+              {addToQueue && (
+                <button
+                  onClick={() => addToQueue(trackPayload)}
+                  className="px-2 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 rounded-lg transition-colors duration-150"
+                  title="Add to Queue"
+                  aria-label={`Add ${mixTitle} to queue`}
+                >
+                  + Queue
+                </button>
+              )}
+              <a
+                href={downloadUrl || mp3Url}
+                download={`${mixTitle}.mp3`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 rounded-lg transition-colors duration-150"
+                title="Download Mix (MP3)"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+              </a>
+            </div>
           </div>
 
           {description && (
