@@ -1,10 +1,11 @@
 // Centralized DJ mix data for Clayton The Chemist artist page
-// Hosted on AWS S3 in bucket: clayton-the-chemist-dj-mixes (us-west-2)
+// Hosted in AWS S3 bucket: natural-selection-media (us-west-2)
 
-const S3_BASE_URL = 'https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com';
+import { MEDIA_BASE_URL } from './mediaConfig';
 
 /**
  * Helper to build properly encoded S3 URLs for a mix's MP3 and artwork
+ * under `clayton-the-chemist/dj-mixes/<folder>/`.
  */
 export function buildMixUrls(folderName, mixName, options = {}) {
   const artworkExt = options.artworkExt || 'jpg';
@@ -12,13 +13,17 @@ export function buildMixUrls(folderName, mixName, options = {}) {
   const artworkPrefix = options.artworkPrefix || 'Clayton the Chemist';
   const mp3Name = options.mp3Name || `${mp3Prefix} - ${mixName}.mp3`;
   const artworkName = options.artworkName || `${artworkPrefix} - ${mixName}.${artworkExt}`;
+  const basePrefix = options.basePrefix !== undefined ? options.basePrefix : 'clayton-the-chemist/dj-mixes';
+  const encodedPrefix = basePrefix
+    ? `${basePrefix.split('/').map(encodeURIComponent).join('/')}/`
+    : '';
   const encodedFolder = encodeURIComponent(folderName);
   const encodedMp3 = encodeURIComponent(mp3Name);
   const encodedArtwork = encodeURIComponent(artworkName);
   return {
-    mp3Url: `${S3_BASE_URL}/${encodedFolder}/${encodedMp3}`,
-    artworkUrl: `${S3_BASE_URL}/${encodedFolder}/${encodedArtwork}`,
-    downloadUrl: `${S3_BASE_URL}/${encodedFolder}/${encodedMp3}`
+    mp3Url: `${MEDIA_BASE_URL}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
+    artworkUrl: `${MEDIA_BASE_URL}/${encodedPrefix}${encodedFolder}/${encodedArtwork}`,
+    downloadUrl: `${MEDIA_BASE_URL}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
   };
 }
 
@@ -28,70 +33,112 @@ export const djMixData = {
       id: 'just-do-you',
       mixTitle: 'Just Do You',
       artistName: 'Deep and Funky House',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
       description: 'Nice deep, soulful, and funky flavors of house.',
       genre: 'House',
-      ...buildMixUrls('Just Do You', 'Just Do You')
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
+      ...buildMixUrls('Just Do You', 'Just Do You'),
     },
     {
       id: 'purr-neitherworld-2024',
       mixTitle: 'PURR Neitherworld 2024',
       artistName: 'Deep and Funky House',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
       description: "Replay of Clayton's set for PURR's Neitherworld event in 2024.",
       genre: 'House',
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
       ...buildMixUrls('PURR Neitherworld 2024', 'PURR Neitherworld 2024', {
         artworkExt: 'JPG',
         mp3Prefix: 'Clayton The Chemist',
-        artworkPrefix: 'Clayton the Chemist'
-      })
+        artworkPrefix: 'Clayton the Chemist',
+      }),
     },
     {
       id: 'moments-of-gratitude',
       mixTitle: 'Moments of Gratitude',
       artistName: 'Deep and Soulful House',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
       description: 'Deep and Soulful romp through house music.',
       genre: 'House',
-      ...buildMixUrls('Moments of Gratitude', 'Moments of Gratitude')
-    }
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
+      ...buildMixUrls('Moments of Gratitude', 'Moments of Gratitude'),
+    },
   ],
   'Drum & Bass': [
     {
       id: 'in-the-lab-podcast-003',
       mixTitle: 'In The Lab Podcast 003',
       artistName: 'Drum & Bass',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
       description: 'Soulful, deep, with rollers, reggae and dub influenced DnB.',
       genre: 'Drum & Bass',
-      ...buildMixUrls('In The Lab Podcast 003', 'In The Lab Podcast 003')
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
+      ...buildMixUrls('In The Lab Podcast 003', 'In The Lab Podcast 003'),
     },
     {
       id: 'sci-clone-tribute-mix',
       mixTitle: 'Sci-Clone Tribute Mix',
       artistName: 'Drum & Bass',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
       description: "Sci Clone's catalog of Jazzy and Soulful DnB.",
       genre: 'Drum & Bass',
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
       ...buildMixUrls('Sci Clone Tribute Mix', 'Sci-Clone Tribute Mix', {
         mp3Name: 'Clayton The Chemist - Sci-Clone Mix.mp3',
-        artworkName: 'Clayton the Chemist - Sci-Clone Mix.jpg'
-      })
-    }
+        artworkName: 'Clayton the Chemist - Sci-Clone Mix.jpg',
+      }),
+    },
   ],
   'Funk & Soul': [
     {
       id: 'sister-soul',
       mixTitle: 'Sister Soul',
       artistName: 'Soul, Funk, RnB',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
       description: "Recorded for International Women's Day, a mix of classic soul and modern RnB.",
       genre: 'Funk & Soul',
-      ...buildMixUrls('Sister Soul', 'Sister Soul')
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
+      ...buildMixUrls('Sister Soul', 'Sister Soul'),
     },
     {
       id: 'winchester-goose-set',
       mixTitle: 'Winchester Goose Set',
       artistName: 'Funk & Soul',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
       description: "Clayton's set recorded at The Winchester Goose.",
       genre: 'Funk & Soul',
-      ...buildMixUrls('Winchester Goose Set', 'Winchester Goose Set')
-    }
-  ]
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
+      ...buildMixUrls('Winchester Goose Set', 'Winchester Goose Set'),
+    },
+  ],
 };
 
 export const allMixes = Object.values(djMixData).flat();
