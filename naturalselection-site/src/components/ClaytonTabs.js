@@ -10,7 +10,7 @@ import ClaytonEPK from '@/components/ClaytonEPK';
 const TABS = [
   { id: 'dj-mixes', label: 'DJ Mixes', icon: '🎧', description: 'Curated sets & mixes' },
   { id: 'videos', label: 'Videos', icon: '📺', description: 'YouTube playlist & live sets' },
-  { id: 'releases', label: 'Releases', icon: '🎵', description: 'Spotify, Apple & SoundCloud' },
+  { id: 'releases', label: 'Releases', icon: '🎵', description: 'Listen here, Spotify, Apple, and SoundCloud' },
   { id: 'photos', label: 'Photos', icon: '📷', description: 'Live gigs & photography' },
   { id: 'epk', label: 'EPK', icon: '📄', description: 'Electronic Press Kit' },
 ];
@@ -61,7 +61,6 @@ export default function ClaytonTabs() {
                 aria-selected={isActive}
                 role="tab"
               >
-                <span className="text-sm sm:text-base leading-none">{tab.icon}</span>
                 <span className="text-[10px] sm:text-xs md:text-sm leading-tight">{tab.label}</span>
               </button>
             );

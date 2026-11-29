@@ -32,7 +32,7 @@ export default function TabbedDJMixes() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800 gap-4">
         <div>
           <h3 className="text-2xl font-bold theme-heading tracking-tight flex items-center gap-2">
-            <span>🎧</span> Clayton The Chemist DJ Mixes
+            Clayton The Chemist DJ Mixes
           </h3>
           <p className="text-sm theme-muted mt-1">
             Stream high-definition DJ sets directly or download for offline listening

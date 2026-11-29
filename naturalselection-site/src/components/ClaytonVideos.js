@@ -11,7 +11,7 @@ export default function ClaytonVideos() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800 gap-4">
         <div>
           <h3 className="text-2xl font-bold theme-heading tracking-tight flex items-center gap-2">
-            <span>📺</span> Clayton The Chemist Video Series
+            Clayton The Chemist Video Series
           </h3>
           <p className="text-sm theme-muted mt-1">
             Live DJ performances, mixes, and video sessions on YouTube

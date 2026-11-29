@@ -66,7 +66,7 @@ export default function ClaytonEPK() {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl theme-card-glass shadow-lg">
         <div>
           <h4 className="theme-heading font-bold text-lg flex items-center gap-2">
-            <span>📄</span> Electronic Press Kit (EPK)
+            Electronic Press Kit (EPK)
           </h4>
           <p className="theme-muted text-xs sm:text-sm">
             Official press, booking, and media kit for Dave Clayton (Clayton The Chemist)
