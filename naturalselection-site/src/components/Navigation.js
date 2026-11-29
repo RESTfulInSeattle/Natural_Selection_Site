@@ -10,6 +10,7 @@ import TopLibraryDrawer from './TopLibraryDrawer';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isAcousticsDropdownOpen, setIsAcousticsDropdownOpen] = useState(false);
   const [isMusicDropdownOpen, setIsMusicDropdownOpen] = useState(false);
   const pathname = usePathname();
 
@@ -48,12 +49,15 @@ export default function Navigation() {
 
   const currentLogo = getLogo();
 
-  const navItems = [
+  const primaryNavItems = [
     { name: 'Home', href: '/' },
-    { name: 'About', href: '/about' },
     { name: 'DJ Services', href: '/dj-services' },
     { name: 'Mastering', href: '/mastering' },
-    { name: 'Contact', href: '/contact' }
+  ];
+
+  const secondaryNavItems = [
+    { name: 'About', href: '/about' },
+    { name: 'Contact', href: '/contact' },
   ];
 
   const musicItems = [
@@ -62,6 +66,21 @@ export default function Navigation() {
     { name: 'Clayton the Chemist', href: '/clayton-the-chemist' },
     { name: 'Music Publishing', href: '/publishing' }
   ];
+
+  const acousticsItems = [
+    { name: 'Acoustics Overview', href: '/acoustics' },
+    { name: 'Apartment Room Study', href: '/acoustics/apartment-monitor-placement' },
+    { name: 'Subwoofer Design Study', href: '/acoustics/subwoofer-design-study' }
+  ];
+
+  const desktopLinkClass =
+    'px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors duration-200';
+  const dropdownItemClass =
+    'block px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200';
+  const mobileLinkClass =
+    'block px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200';
+  const mobileSubLinkClass =
+    'block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200';
 
   return (
     <nav className="bg-white/80 dark:bg-[#07090d]/78 text-slate-800 dark:text-white sticky top-0 z-50 shadow-sm dark:shadow-2xl backdrop-blur-xl border-b border-slate-900/8 dark:border-white/12 transition-colors duration-200">
@@ -89,16 +108,16 @@ export default function Navigation() {
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-4 shrink-0">
             <div className="flex items-baseline space-x-1 lg:space-x-2">
-              {navItems.map((item) => (
+              {primaryNavItems.map((item) => (
                 <Link
                   key={item.name}
                   href={item.href}
-                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors duration-200"
+                  className={desktopLinkClass}
                 >
                   {item.name}
                 </Link>
               ))}
-              
+
               {/* Music Dropdown */}
               <div 
                 className="relative"
@@ -106,7 +125,7 @@ export default function Navigation() {
                 onMouseLeave={() => setIsMusicDropdownOpen(false)}
               >
                 <button
-                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors duration-200 flex items-center gap-1"
+                  className={`${desktopLinkClass} flex items-center gap-1`}
                 >
                   Music
                   <svg className="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -125,7 +144,8 @@ export default function Navigation() {
                         <Link
                           key={item.name}
                           href={item.href}
-                          className="block px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200"
+                          onClick={() => setIsMusicDropdownOpen(false)}
+                          className={dropdownItemClass}
                         >
                           {item.name}
                         </Link>
@@ -134,6 +154,54 @@ export default function Navigation() {
                   </div>
                 )}
               </div>
+
+              {/* Acoustics Dropdown */}
+              <div
+                className="relative"
+                onMouseEnter={() => setIsAcousticsDropdownOpen(true)}
+                onMouseLeave={() => setIsAcousticsDropdownOpen(false)}
+              >
+                <Link
+                  href="/acoustics"
+                  onClick={() => setIsAcousticsDropdownOpen(false)}
+                  className={`${desktopLinkClass} flex items-center gap-1`}
+                >
+                  Acoustics
+                  <svg className="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </Link>
+
+                {isAcousticsDropdownOpen && (
+                  <div
+                    className="absolute right-0 mt-0 w-60 bg-white/92 dark:bg-[#0d1017]/92 rounded-xl shadow-xl dark:shadow-2xl border border-slate-900/10 dark:border-white/15 z-[9999] backdrop-blur-xl overflow-hidden"
+                    style={{ pointerEvents: 'auto', top: '100%' }}
+                  >
+                    <div className="py-1.5">
+                      {acousticsItems.map((item) => (
+                        <Link
+                          key={item.name}
+                          href={item.href}
+                          onClick={() => setIsAcousticsDropdownOpen(false)}
+                          className={dropdownItemClass}
+                        >
+                          {item.name}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {secondaryNavItems.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={desktopLinkClass}
+                >
+                  {item.name}
+                </Link>
+              ))}
             </div>
 
             {/* Desktop Theme Switch */}
@@ -166,17 +234,17 @@ export default function Navigation() {
       {isMenuOpen && (
         <div className="md:hidden border-t border-slate-900/10 dark:border-white/12 bg-white/95 dark:bg-[#07090d]/95 backdrop-blur-xl">
           <div className="px-3 pt-2 pb-4 space-y-1">
-            {navItems.map((item) => (
+            {primaryNavItems.map((item) => (
               <Link
                 key={item.name}
                 href={item.href}
-                className="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200"
+                className={mobileLinkClass}
                 onClick={() => setIsMenuOpen(false)}
               >
                 {item.name}
               </Link>
             ))}
-            
+
             {/* Mobile Music Section */}
             <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3">
               <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -186,7 +254,37 @@ export default function Navigation() {
                 <Link
                   key={item.name}
                   href={item.href}
-                  className="block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200"
+                  className={mobileSubLinkClass}
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {item.name}
+                </Link>
+              ))}
+            </div>
+
+            {/* Mobile Acoustics Section */}
+            <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3">
+              <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Acoustics
+              </div>
+              {acousticsItems.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={mobileSubLinkClass}
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {item.name}
+                </Link>
+              ))}
+            </div>
+
+            <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3 space-y-1">
+              {secondaryNavItems.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={mobileLinkClass}
                   onClick={() => setIsMenuOpen(false)}
                 >
                   {item.name}

@@ -89,6 +89,19 @@ describe('Navigation component', () => {
     expect(screen.getAllByText('DJ Services').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Mastering').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Contact').length).toBeGreaterThan(0);
+
+    const desktopItems = Array.from(
+      document.querySelectorAll('.hidden.md\\:flex .flex.items-baseline > a, .hidden.md\\:flex .flex.items-baseline > div.relative > a, .hidden.md\\:flex .flex.items-baseline > div.relative > button')
+    ).map((el) => el.textContent.trim());
+    expect(desktopItems).toEqual([
+      'Home',
+      'DJ Services',
+      'Mastering',
+      'Music',
+      'Acoustics',
+      'About',
+      'Contact',
+    ]);
   });
 
   it('toggles mobile drawer navigation and renders links', () => {
@@ -153,5 +166,61 @@ describe('Navigation component', () => {
 
     // Mouse leave closes dropdown
     fireEvent.mouseLeave(dropdownContainer);
+  });
+
+  it('renders clickable Acoustics link and opens Acoustics dropdown on hover', () => {
+    render(
+      <ThemeProvider>
+        <AudioProvider>
+          <Navigation />
+        </AudioProvider>
+      </ThemeProvider>
+    );
+
+    const acousticsLink = screen.getByRole('link', { name: 'Acoustics' });
+    expect(acousticsLink).toBeInTheDocument();
+    expect(acousticsLink).toHaveAttribute('href', '/acoustics');
+
+    const dropdownContainer = acousticsLink.closest('.relative');
+    expect(dropdownContainer).not.toBeNull();
+
+    fireEvent.mouseEnter(dropdownContainer);
+    expect(screen.getByRole('link', { name: 'Acoustics Overview' })).toHaveAttribute('href', '/acoustics');
+    expect(screen.getByRole('link', { name: 'Apartment Room Study' })).toHaveAttribute(
+      'href',
+      '/acoustics/apartment-monitor-placement'
+    );
+    expect(screen.getByRole('link', { name: 'Subwoofer Design Study' })).toHaveAttribute(
+      'href',
+      '/acoustics/subwoofer-design-study'
+    );
+
+    fireEvent.mouseLeave(dropdownContainer);
+    expect(screen.queryByRole('link', { name: 'Acoustics Overview' })).not.toBeInTheDocument();
+  });
+
+  it('renders Acoustics section links inside mobile drawer', () => {
+    render(
+      <ThemeProvider>
+        <AudioProvider>
+          <Navigation />
+        </AudioProvider>
+      </ThemeProvider>
+    );
+
+    const toggleBtn = screen.getByText('Open main menu').closest('button');
+    act(() => {
+      toggleBtn.click();
+    });
+
+    expect(screen.getByRole('link', { name: 'Acoustics Overview' })).toHaveAttribute('href', '/acoustics');
+    expect(screen.getByRole('link', { name: 'Apartment Room Study' })).toHaveAttribute(
+      'href',
+      '/acoustics/apartment-monitor-placement'
+    );
+    expect(screen.getByRole('link', { name: 'Subwoofer Design Study' })).toHaveAttribute(
+      'href',
+      '/acoustics/subwoofer-design-study'
+    );
   });
 });
