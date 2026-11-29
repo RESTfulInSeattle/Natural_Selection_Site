@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { MixcloudPlayer } from "@/components/MusicPlayers";
+import DJServicesMixes from "@/components/DJServicesMixes";
 import { getDJEventPhotos } from "@/lib/djGallery";
 import TabbedEventGallery from "@/components/TabbedEventGallery";
 
@@ -63,38 +63,8 @@ export default function DJServices() {
           {/* Event Experience Tabbed Gallery */}
           <TabbedEventGallery categories={eventCategories} />
 
-          {/* Mixcloud Section */}
-          <div className="theme-card-glass rounded-2xl p-8 mb-10">
-          <h2 className="text-2xl font-bold mb-2 text-center theme-heading">Sample DJ Mixes</h2>
-          <p className="text-center theme-muted mb-8 text-sm">
-            Curated event sets across Disco, 80s, 90s, and Top 40 by Dave Clayton
-          </p>
-          <div className="space-y-6">          
-            <MixcloudPlayer 
-              url="https://www.mixcloud.com/ClaytontheChemist/natural-selection-disco/"
-              title="Natural Selection Disco"
-              height="120"
-            />
-            
-            <MixcloudPlayer 
-              url="https://www.mixcloud.com/ClaytontheChemist/natural-selection-80s/"
-              title="Natural Selection 80s"
-              height="120"
-            />
-            
-            <MixcloudPlayer 
-              url="https://www.mixcloud.com/ClaytontheChemist/natural-selection-90s/"
-              title="Natural Selection 90s"
-              height="120"
-            />
-            
-            <MixcloudPlayer 
-              url="https://www.mixcloud.com/ClaytontheChemist/natural-selection-top-40/"
-              title="Natural Selection Top 40"
-              height="120"
-            />
-          </div>
-        </div>
+          {/* Sample DJ Mixes (S3 Audio) */}
+          <DJServicesMixes />
         {/* Equipment & Capabilities */}
         <div className="theme-card-glass rounded-2xl p-8 mb-14">
           <h2 className="text-xl md:text-xl font-bold mb-4 text-center theme-heading">Equipment & Capabilities</h2>

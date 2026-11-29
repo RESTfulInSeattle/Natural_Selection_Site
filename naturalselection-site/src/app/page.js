@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import HomeFeaturedListen from "@/components/HomeFeaturedListen";
 
 export default function Home() {
   return (
@@ -120,6 +121,9 @@ export default function Home() {
         </div>
       </div>
       
+      {/* Featured Listen Strip */}
+      <HomeFeaturedListen />
+
       {/* Equipment & Capabilities */}
       <div className="py-5">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">

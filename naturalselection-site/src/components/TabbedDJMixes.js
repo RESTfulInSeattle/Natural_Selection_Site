@@ -1,13 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AudioPlayer } from './AudioPlayer';
-import { djMixData } from '@/data/djMixes';
+import { djMixData, allMixes } from '@/data/djMixes';
+import { useAudio } from '@/context/AudioContext';
 
 export default function TabbedDJMixes() {
+  const { playCollection, addToQueue, registerPageTracks } = useAudio();
   const tabs = Object.keys(djMixData);
   const [activeTab, setActiveTab] = useState(tabs[0] || 'House');
   const [loadedTabs, setLoadedTabs] = useState(new Set([tabs[0] || 'House']));
+
+  useEffect(() => {
+    registerPageTracks?.({
+      title: 'Clayton The Chemist — DJ Mixes',
+      route: '/clayton-the-chemist#dj-mixes',
+      tracks: allMixes,
+    });
+  }, [registerPageTracks]);
 
   // Handle tab switching (does NOT interrupt currently playing audio)
   const handleTabSwitch = (tab) => {
@@ -19,7 +29,7 @@ export default function TabbedDJMixes() {
 
   return (
     <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800 gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-6 pb-4 border-b border-slate-200/80 dark:border-slate-800 gap-4">
         <div>
           <h3 className="text-2xl font-bold theme-heading tracking-tight flex items-center gap-2">
             <span>🎧</span> Clayton The Chemist DJ Mixes
@@ -27,10 +37,24 @@ export default function TabbedDJMixes() {
           <p className="text-sm theme-muted mt-1">
             Stream high-definition DJ sets directly or download for offline listening
           </p>
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            <button
+              onClick={() => playCollection(activeMixes, 0)}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass"
+            >
+              ▶ Play {activeTab} Sets
+            </button>
+            <button
+              onClick={() => addToQueue(activeMixes)}
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 transition-colors"
+            >
+              + Queue {activeTab}
+            </button>
+          </div>
         </div>
 
         {/* Tab Selection */}
-        <div className="flex flex-wrap gap-2 theme-card-subtle p-1.5 rounded-xl">
+        <div className="flex flex-wrap gap-2 theme-card-subtle p-1.5 rounded-xl self-start lg:self-center">
           {tabs.map((tab) => {
             const count = djMixData[tab]?.length || 0;
             const isActive = activeTab === tab;
@@ -74,6 +98,11 @@ export default function TabbedDJMixes() {
               downloadUrl={mix.downloadUrl}
               description={mix.description}
               genre={mix.genre || activeTab}
+              sourceSection={mix.sourceSection}
+              sourceLabel={mix.sourceLabel}
+              sourceRoute={mix.sourceRoute}
+              collectionTitle={mix.collectionTitle}
+              collectionTracks={activeMixes}
             />
           ))}
       </div>
@@ -86,7 +115,7 @@ export function DJMixGrid({ mixes }) {
   return (
     <div className="grid gap-4 sm:gap-6">
       {mixes.map((mix, index) => (
-        <AudioPlayer key={mix.id || index} {...mix} />
+        <AudioPlayer key={mix.id || index} {...mix} collectionTracks={mixes} />
       ))}
     </div>
   );
