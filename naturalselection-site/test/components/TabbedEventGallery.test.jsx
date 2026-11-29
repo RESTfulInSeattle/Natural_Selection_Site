@@ -34,30 +34,105 @@ const mockCategories = {
 };
 
 describe('TabbedEventGallery component', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it('renders category tabs with labels and image count badges', () => {
+  it('renders category tabs without icons', () => {
     render(<TabbedEventGallery categories={mockCategories} />);
 
-    expect(screen.getByRole('tab', { name: /Weddings/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Nightclubs/i })).toBeInTheDocument();
-    expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getByText('0')).toBeInTheDocument();
+    const weddingsTab = screen.getByRole('tab', { name: 'Weddings' });
+    const nightclubsTab = screen.getByRole('tab', { name: 'Nightclubs' });
+
+    expect(weddingsTab).toBeInTheDocument();
+    expect(nightclubsTab).toBeInTheDocument();
+    expect(weddingsTab.textContent).toBe('Weddings');
+    expect(nightclubsTab.textContent).toBe('Nightclubs');
+    expect(screen.queryByText('💒')).not.toBeInTheDocument();
+    expect(screen.queryByText('🎵')).not.toBeInTheDocument();
   });
 
-  it('displays gallery images for the active category', () => {
+  it('displays active slideshow image, counter, and thumbnails', () => {
     render(<TabbedEventGallery categories={mockCategories} />);
 
-    expect(screen.getByAltText('Wedding Photo One')).toBeInTheDocument();
-    expect(screen.getByAltText('Wedding Photo Two')).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Wedding Photo One')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View Wedding Photo One/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Go to Wedding Photo One/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Go to Wedding Photo Two/i })).toBeInTheDocument();
+  });
+
+  it('supports manual slide navigation via buttons, thumbnails, keyboard, and touch swipe', () => {
+    render(<TabbedEventGallery categories={mockCategories} />);
+
+    // Next slide button
+    fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Wedding Photo Two')).toBeInTheDocument();
+
+    // Previous slide button
+    fireEvent.click(screen.getByRole('button', { name: 'Previous slide' }));
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Wedding Photo One')).toBeInTheDocument();
+
+    // Thumbnail button
+    fireEvent.click(screen.getByRole('button', { name: /Go to Wedding Photo Two/i }));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Wedding Photo Two')).toBeInTheDocument();
+
+    // Keyboard navigation on slideshow region
+    const region = screen.getByRole('region', { name: /Weddings photo slideshow/i });
+    fireEvent.keyDown(region, { key: 'ArrowLeft' });
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+
+    // Touch swipe on slideshow viewport
+    const viewBtn = screen.getByRole('button', { name: /View Wedding Photo One/i });
+    const viewport = viewBtn.parentElement;
+    fireEvent.touchStart(viewport, { targetTouches: [{ clientX: 200 }] });
+    fireEvent.touchMove(viewport, { targetTouches: [{ clientX: 100 }] });
+    fireEvent.touchEnd(viewport);
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+  });
+
+  it('advances slides automatically and allows pausing and resuming autoplay', () => {
+    render(<TabbedEventGallery categories={mockCategories} />);
+
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pause slideshow' })).toBeInTheDocument();
+
+    // Advances automatically after 4500ms
+    act(() => {
+      vi.advanceTimersByTime(4500);
+    });
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Wedding Photo Two')).toBeInTheDocument();
+
+    // Pause autoplay
+    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
+    expect(screen.getByRole('button', { name: 'Play slideshow' })).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(9000);
+    });
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+
+    // Resume autoplay
+    fireEvent.click(screen.getByRole('button', { name: 'Play slideshow' }));
+    act(() => {
+      vi.advanceTimersByTime(4500);
+    });
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
   });
 
   it('switches tabs and displays empty state when category has no images', () => {
     render(<TabbedEventGallery categories={mockCategories} />);
 
-    const nightclubTab = screen.getByRole('tab', { name: /Nightclubs/i });
+    const nightclubTab = screen.getByRole('tab', { name: 'Nightclubs' });
     fireEvent.click(nightclubTab);
 
     expect(screen.getByText(/Nightclubs Gallery/i)).toBeInTheDocument();
@@ -65,47 +140,35 @@ describe('TabbedEventGallery component', () => {
     expect(screen.getByText(/Ready for images in: public\/images\/pages\/dj-services\/nightclubs/i)).toBeInTheDocument();
   });
 
-  it('opens lightbox modal when image card is clicked and allows closing', () => {
+  it('opens lightbox modal when slide is clicked and allows closing', () => {
     render(<TabbedEventGallery categories={mockCategories} />);
 
-    const firstImageCard = screen.getByRole('button', { name: /View Wedding Photo One/i });
-    fireEvent.click(firstImageCard);
+    const viewButton = screen.getByRole('button', { name: /View Wedding Photo One/i });
+    fireEvent.click(viewButton);
 
-    // Lightbox modal should now be open
     expect(screen.getByRole('dialog', { name: /Wedding Photo One/i })).toBeInTheDocument();
     expect(screen.getByText(/1 \/ 2 • Weddings/i)).toBeInTheDocument();
 
-    // Close via close button
-    const closeBtn = screen.getByLabelText('Close lightbox');
-    fireEvent.click(closeBtn);
-
+    fireEvent.click(screen.getByLabelText('Close lightbox'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('supports lightbox navigation via next, previous, and keyboard keys', () => {
     render(<TabbedEventGallery categories={mockCategories} />);
 
-    // Open lightbox via keyboard Enter
-    const firstImageCard = screen.getByRole('button', { name: /View Wedding Photo One/i });
-    fireEvent.keyDown(firstImageCard, { key: 'Enter' });
-
+    fireEvent.click(screen.getByRole('button', { name: 'Open fullscreen slideshow' }));
     expect(screen.getByRole('dialog', { name: /Wedding Photo One/i })).toBeInTheDocument();
 
-    // Click next photo button
-    const nextBtn = screen.getByLabelText('Next photo');
-    fireEvent.click(nextBtn);
+    fireEvent.click(screen.getByLabelText('Next photo'));
     expect(screen.getByRole('dialog', { name: /Wedding Photo Two/i })).toBeInTheDocument();
     expect(screen.getByText(/2 \/ 2 • Weddings/i)).toBeInTheDocument();
 
-    // ArrowLeft keyboard navigation
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(screen.getByRole('dialog', { name: /Wedding Photo One/i })).toBeInTheDocument();
 
-    // ArrowRight keyboard navigation
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByRole('dialog', { name: /Wedding Photo Two/i })).toBeInTheDocument();
 
-    // Escape key closes modal
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -116,14 +179,12 @@ describe('TabbedEventGallery component', () => {
     fireEvent.click(screen.getByRole('button', { name: /View Wedding Photo One/i }));
     const dialog = screen.getByRole('dialog');
 
-    // Swipe left (next)
     fireEvent.touchStart(dialog, { targetTouches: [{ clientX: 200 }] });
     fireEvent.touchMove(dialog, { targetTouches: [{ clientX: 100 }] });
     fireEvent.touchEnd(dialog);
 
     expect(screen.getByRole('dialog', { name: /Wedding Photo Two/i })).toBeInTheDocument();
 
-    // Swipe right (prev)
     fireEvent.touchStart(dialog, { targetTouches: [{ clientX: 100 }] });
     fireEvent.touchMove(dialog, { targetTouches: [{ clientX: 200 }] });
     fireEvent.touchEnd(dialog);

@@ -99,7 +99,7 @@ describe('App Router Pages and Layout', () => {
       expect(screen.getByText(/Professional DJ Services/i)).toBeInTheDocument();
       expect(screen.getByText(/Equipment & Capabilities/i)).toBeInTheDocument();
       expect(screen.getByText('Natural Selection Disco')).toBeInTheDocument();
-      expect(screen.getByText('Natural Selection Top 40')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Top 40' })).toBeInTheDocument();
     });
   });
 

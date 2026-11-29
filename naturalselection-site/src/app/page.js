@@ -33,7 +33,7 @@ export default function Home() {
             width={1000}
             height={1000}
             priority
-            className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 drop-shadow-lg"
+            className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-8 drop-shadow-lg"
           />
           <h1 className="text-xl sm:text-xl md:text-xl lg:text-2xl font-bold mb-6 tracking-tight text-white max-w-4xl mx-auto leading-tight drop-shadow-lg">
             Bridging the art of music and the science of sound.
@@ -114,11 +114,8 @@ export default function Home() {
       </div>
 
       {/* Call to Action */}
-      <div className="py-5 theme-cta border-t">
+
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p className="text-lg md:text-xl theme-muted mb-8 max-w-2xl mx-auto">
-            Contact us to discuss your needs and how we can help.
-          </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link 
               href="/contact" 
@@ -128,7 +125,7 @@ export default function Home() {
             </Link>
           </div>
         </div>
-      </div>
+
       </div>
     </div>
   );

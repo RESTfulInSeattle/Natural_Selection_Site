@@ -1,13 +1,21 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AudioPlayer } from './AudioPlayer';
 import { djServicesMixes } from '@/data/djServicesMixes';
 import { useAudio } from '@/context/AudioContext';
 
+const TAB_LABELS = {
+  'natural-selection-disco': 'Disco',
+  'natural-selection-80s': '80s',
+  'natural-selection-90s': '90s',
+  'natural-selection-top-40': 'Top 40',
+};
+
 export default function DJServicesMixes() {
   const { playCollection, addToQueue, registerPageTracks } = useAudio();
+  const [activeTab, setActiveTab] = useState(djServicesMixes[0]?.id || '');
 
   useEffect(() => {
     registerPageTracks?.({
@@ -16,6 +24,14 @@ export default function DJServicesMixes() {
       tracks: djServicesMixes,
     });
   }, [registerPageTracks]);
+
+  const mixTabs = djServicesMixes.map((mix) => ({
+    key: mix.id,
+    label: TAB_LABELS[mix.id] || mix.mixTitle.replace(/^Natural Selection\s+/i, ''),
+    mix,
+  }));
+
+  const activeEntry = mixTabs.find((tab) => tab.key === activeTab) || mixTabs[0];
 
   return (
     <div id="sample-mixes" className="theme-card-glass rounded-2xl p-6 sm:p-8 mb-10">
@@ -29,14 +45,16 @@ export default function DJServicesMixes() {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
+            type="button"
             onClick={() => playCollection(djServicesMixes, 0)}
-            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold brand-btn-glass"
+            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold brand-btn-glass cursor-pointer"
           >
             ▶ Play All Sets
           </button>
           <button
+            type="button"
             onClick={() => addToQueue(djServicesMixes)}
-            className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 transition-colors"
+            className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             + Queue All
           </button>
@@ -49,15 +67,43 @@ export default function DJServicesMixes() {
         </div>
       </div>
 
-      <div className="space-y-4">
-        {djServicesMixes.map((mix) => (
+      {/* Mix Category Tabs */}
+      <div
+        className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-6"
+        role="tablist"
+        aria-label="Sample DJ mix categories"
+      >
+        {mixTabs.map((tab) => {
+          const isActive = activeEntry?.key === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                isActive
+                  ? 'brand-pill-active scale-[1.02]'
+                  : 'theme-card-subtle theme-body hover:theme-heading'
+              }`}
+            >
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Active Mix Player */}
+      {activeEntry && (
+        <div role="tabpanel" aria-label={activeEntry.label}>
           <AudioPlayer
-            key={mix.id}
-            {...mix}
+            key={activeEntry.mix.id}
+            {...activeEntry.mix}
             collectionTracks={djServicesMixes}
           />
-        ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
