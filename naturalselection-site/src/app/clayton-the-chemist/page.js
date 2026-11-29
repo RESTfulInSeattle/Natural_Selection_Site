@@ -24,7 +24,7 @@ export default function ClaytonTheChemist() {
 
         {/* Ambient Scrim & Smooth Vertical Fade into Page Background */}
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/45 to-white/20 dark:from-black/80 dark:via-black/55 dark:to-black/40 backdrop-blur-[0.5px]" />
-        <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-[#02070a] dark:via-[#02070a]/75 dark:to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-[#07090d] dark:via-[#07090d]/75 dark:to-transparent" />
       </div>
 
       {/* Foreground Content */}
@@ -45,7 +45,7 @@ export default function ClaytonTheChemist() {
                 {/* Quote & Bio */}
                 <blockquote className="text-sm sm:text-base text-slate-100 italic font-light drop-shadow-md">
                   &quot;You look like a mad scientist up there mixing records, like some crazy chemist&quot;
-                  <span className="text-emerald-300 not-italic ml-2 font-medium">— JJ Brown</span>
+                  <span className="text-slate-300 not-italic ml-2 font-medium">— JJ Brown</span>
                 </blockquote>
               </div>
             </div>

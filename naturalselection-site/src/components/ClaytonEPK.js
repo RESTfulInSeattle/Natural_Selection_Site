@@ -130,7 +130,7 @@ export default function ClaytonEPK() {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:border-emerald-500/40 transition-all duration-150 flex flex-col ${item.color}`}
+                className={`p-3 rounded-xl theme-card-subtle hover:border-slate-900/20 dark:hover:border-white/25 transition-all duration-150 flex flex-col ${item.color}`}
               >
                 <span className="font-semibold theme-heading">{item.name}</span>
                 <span className="text-xs theme-muted truncate mt-0.5">{item.handle}</span>

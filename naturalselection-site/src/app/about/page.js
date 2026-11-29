@@ -20,7 +20,7 @@ function AboutShell({ children }) {
 
         {/* Ambient Scrim & Smooth Vertical Fade into Page Background */}
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/35 to-white/25 dark:from-black/80 dark:via-black/50 dark:to-black/40 backdrop-blur-[0.5px]" />
-        <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-[#02070a] dark:via-[#02070a]/75 dark:to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-[#07090d] dark:via-[#07090d]/75 dark:to-transparent" />
       </div>
 
       {/* Foreground Content */}
@@ -83,23 +83,23 @@ export default async function About() {
             His underground moniker, Clayton the Chemist, features vibes that run the gamut of House, 
             Bass Music, Drum & Bass, Nu Funk, Nu Jazz, and Nu Soul.
           </p>
-          <div className="space-y-4 pt-4 border-t border-slate-300/80 dark:border-emerald-500/20">
+          <div className="space-y-4 pt-4 border-t border-slate-900/10 dark:border-white/12">
             <h3 className="text-xl font-semibold theme-heading">Core Expertise:</h3>
             <ul className="grid sm:grid-cols-2 gap-3 theme-body">
               <li className="flex items-center">
-                <span className="text-emerald-700 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                <span className="theme-heading mr-3 font-bold">✓</span>
                 Professional Event DJ Services
               </li>
               <li className="flex items-center">
-                <span className="text-emerald-700 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                <span className="theme-heading mr-3 font-bold">✓</span>
                 Audio Mastering & Engineering
               </li>
               <li className="flex items-center">
-                <span className="text-emerald-700 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                <span className="theme-heading mr-3 font-bold">✓</span>
                 Sound System Design & Setup
               </li>
               <li className="flex items-center">
-                <span className="text-emerald-700 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                <span className="theme-heading mr-3 font-bold">✓</span>
                 Acoustical Consultation
               </li>
             </ul>
@@ -143,11 +143,11 @@ function ExistingAboutContent() {
       </div>
 
         {/* Services Section */}
-        <div className="theme-card rounded-2xl p-8">
+        <div className="theme-card-glass rounded-2xl p-8">
           <h2 className="text-2xl md:text-3xl font-bold mb-8 text-center theme-heading">Our Services</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="text-center p-4">
-              <div className="gradient-accent text-white rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 shadow-md">
+              <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4">
                 <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 20 20">
                   <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.369 4.369 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z"/>
                 </svg>
@@ -157,7 +157,7 @@ function ExistingAboutContent() {
             </div>
             
             <div className="text-center p-4">
-              <div className="gradient-accent text-white rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 shadow-md">
+              <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4">
                 <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM15.657 6.343a1 1 0 011.414 0A9.972 9.972 0 0119 12a9.972 9.972 0 01-1.929 5.657 1 1 0 11-1.414-1.414A7.971 7.971 0 0017 12c0-2.21-.896-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.983 5.983 0 0115 12a5.983 5.983 0 01-.757 2.829 1 1 0 11-1.415-1.415A3.987 3.987 0 0014 12a3.987 3.987 0 00-1.172-2.829 1 1 0 010-1.414z" clipRule="evenodd"/>
                 </svg>
@@ -167,7 +167,7 @@ function ExistingAboutContent() {
             </div>
             
             <div className="text-center p-4">
-              <div className="gradient-accent text-white rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 shadow-md">
+              <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4">
                 <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 20 20">
                   <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z"/>
                 </svg>
@@ -177,7 +177,7 @@ function ExistingAboutContent() {
             </div>
             
             <div className="text-center p-4">
-              <div className="gradient-accent text-white rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 shadow-md">
+              <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4">
                 <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 20 20">
                   <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/>
                 </svg>
@@ -189,19 +189,19 @@ function ExistingAboutContent() {
         </div>
 
         {/* Experience Section */}
-        <div className="theme-card rounded-2xl p-8 text-center">
+        <div className="theme-card-glass rounded-2xl p-8 text-center">
           <h2 className="text-2xl md:text-3xl font-bold mb-8 theme-heading">Experience & Expertise</h2>
           <div className="grid md:grid-cols-3 gap-8">
             <div>
-              <div className="text-4xl font-extrabold mb-2 bg-gradient-to-r from-emerald-600 to-sky-600 dark:from-emerald-400 dark:to-sky-400 bg-clip-text text-transparent">28</div>
+              <div className="text-4xl font-extrabold mb-2 theme-heading">28</div>
               <div className="theme-muted font-medium">Years Experience</div>
             </div>
             <div>
-              <div className="text-4xl font-extrabold mb-2 bg-gradient-to-r from-sky-600 to-emerald-600 dark:from-sky-400 dark:to-emerald-400 bg-clip-text text-transparent">100+</div>
+              <div className="text-4xl font-extrabold mb-2 theme-heading">100+</div>
               <div className="theme-muted font-medium">Events Completed</div>
             </div>
             <div>
-              <div className="text-4xl font-extrabold mb-2 bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">∞</div>
+              <div className="text-4xl font-extrabold mb-2 theme-heading">∞</div>
               <div className="theme-muted font-medium">Musical Passion</div>
             </div>
           </div>

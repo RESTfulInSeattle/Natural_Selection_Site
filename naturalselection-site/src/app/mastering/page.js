@@ -19,7 +19,7 @@ export default function Mastering() {
         {/* Ambient Dark Scrim & Smooth Vertical Fade into Page Background */}
         <div className="absolute inset-0 bg-slate-950/45 dark:bg-black/55 backdrop-blur-[0.5px]" />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/20 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-48 sm:h-56 bg-gradient-to-t from-white via-white/65 to-transparent dark:from-[#02070a] dark:via-[#02070a]/65 dark:to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-48 sm:h-56 bg-gradient-to-t from-white via-white/65 to-transparent dark:from-[#07090d] dark:via-[#07090d]/65 dark:to-transparent" />
       </div>
 
       {/* Foreground Content */}
@@ -59,7 +59,7 @@ export default function Mastering() {
               alt="Natural Selection Mastering Chain"
               width={960}
               height={512}
-              className="mx-auto w-full max-w-2xl h-auto rounded-xl shadow-lg border border-emerald-500/20"
+              className="mx-auto w-full max-w-2xl h-auto rounded-xl shadow-lg border border-slate-900/10 dark:border-white/15"
             />
           </div>
           <p className="text-center theme-muted text-sm max-w-xl mx-auto">
@@ -75,7 +75,7 @@ export default function Mastering() {
             {/* Digital Formats */}
             <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
               <h3 className="text-xl font-bold mb-4 theme-heading flex items-center">
-                <div className="gradient-accent text-white rounded-xl w-9 h-9 flex items-center justify-center mr-3 shadow-sm">
+                <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd"/>
                   </svg>
@@ -84,19 +84,19 @@ export default function Mastering() {
               </h3>
               <ul className="space-y-3 theme-body">
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   High quality MP3s optimized for compression
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Lossless delivery (.WAV, FLAC, Apple Lossless)
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Multiple format options for different platforms
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Streaming platform optimization
                 </li>
               </ul>
@@ -105,7 +105,7 @@ export default function Mastering() {
             {/* CD Production */}
             <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
               <h3 className="text-xl font-bold mb-4 theme-heading flex items-center">
-                <div className="gradient-accent text-white rounded-xl w-9 h-9 flex items-center justify-center mr-3 shadow-sm">
+                <div className="brand-icon-glass rounded-xl w-9 h-9 flex items-center justify-center mr-3">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
                     <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.798 7.45c.512-.67 1.135-.95 1.702-.95s1.19.28 1.702.95a.75.75 0 001.192-.91C12.637 5.55 11.596 5 10.5 5s-2.137.55-2.894 1.54a.75.75 0 001.192.91z" clipRule="evenodd"/>
@@ -115,19 +115,19 @@ export default function Mastering() {
               </h3>
               <ul className="space-y-3 theme-body">
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Full Redbook compliant CD creation
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   SRC codes and CD Text implementation
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   DDP 2.0 with CD Text Addendum
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Professional disc preparation
                 </li>
               </ul>
@@ -141,7 +141,7 @@ export default function Mastering() {
           <div className="grid md:grid-cols-3 gap-8">
             
             <div className="text-center">
-              <div className="gradient-accent text-white rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold shadow-md">1</div>
+              <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold">1</div>
               <h3 className="text-lg font-semibold mb-2 theme-heading">Critical Analysis</h3>
               <p className="theme-muted text-sm leading-relaxed">
                 Unbiased evaluation of your mix in an acoustically neutral environment
@@ -149,7 +149,7 @@ export default function Mastering() {
             </div>
             
             <div className="text-center">
-              <div className="gradient-accent text-white rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold shadow-md">2</div>
+              <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold">2</div>
               <h3 className="text-lg font-semibold mb-2 theme-heading">Professional Processing</h3>
               <p className="theme-muted text-sm leading-relaxed">
                 World-class digital mastering technology to enhance your vision
@@ -157,7 +157,7 @@ export default function Mastering() {
             </div>
             
             <div className="text-center">
-              <div className="gradient-accent text-white rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold shadow-md">3</div>
+              <div className="brand-icon-glass rounded-2xl w-14 h-14 flex items-center justify-center mx-auto mb-4 text-xl font-bold">3</div>
               <h3 className="text-lg font-semibold mb-2 theme-heading">Quality Delivery</h3>
               <p className="theme-muted text-sm leading-relaxed">
                 Multiple format delivery ensuring translation across all systems
@@ -209,25 +209,25 @@ export default function Mastering() {
               <h3 className="text-xl font-semibold mb-4 theme-heading">Professional Monitoring Environment</h3>
               <ul className="space-y-3 theme-body">
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Acoustically treated monitoring room
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Reference-grade studio monitors
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Multiple playback system testing
                 </li>
                 <li className="flex items-start">
-                  <span className="text-emerald-600 dark:text-emerald-400 mr-3 font-bold">✓</span>
+                  <span className="theme-heading mr-3 font-bold">✓</span>
                   Calibrated monitoring chain
                 </li>
               </ul>
             </div>
             <div className="text-center">
-              <div className="theme-card-subtle rounded-2xl p-8 border border-emerald-500/20">
+              <div className="theme-card-subtle rounded-2xl p-8">
                 <div className="text-4xl mb-4">🏠</div>
                 <h4 className="text-lg font-semibold mb-2 theme-heading">The Natural Selection Lab</h4>
                 <p className="theme-muted text-sm leading-relaxed">

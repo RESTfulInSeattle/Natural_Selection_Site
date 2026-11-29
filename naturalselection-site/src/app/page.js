@@ -19,7 +19,7 @@ export default function Home() {
         {/* Ambient Dark Scrim & Smooth Vertical Fade into Page Background */}
         <div className="absolute inset-0 bg-slate-950/45 dark:bg-black/55 backdrop-blur-[0.5px]" />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/20 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-48 sm:h-56 bg-gradient-to-t from-white via-white/65 to-transparent dark:from-[#02070a] dark:via-[#02070a]/65 dark:to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-48 sm:h-56 bg-gradient-to-t from-white via-white/65 to-transparent dark:from-[#07090d] dark:via-[#07090d]/65 dark:to-transparent" />
       </div>
 
       {/* Foreground Content */}
@@ -109,7 +109,7 @@ export default function Home() {
                       className="h-14 w-auto object-contain hidden dark:block"
                     />
                   </div>
-                  <h3 className="text-xl font-semibold mb-2 theme-heading group-hover:text-emerald-500 transition-colors">
+                  <h3 className="text-xl font-semibold mb-2 theme-heading group-hover:opacity-75 transition-opacity">
                     {service.title}
                   </h3>
                   <p className="theme-muted text-sm leading-relaxed">{service.description}</p>
@@ -127,7 +127,7 @@ export default function Home() {
           <div className="grid md:grid-cols-2 gap-8">
             <div className="theme-card-glass rounded-2xl p-8">
               <h3 className="text-xl font-semibold mb-4 flex items-center theme-heading">
-                <span className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mr-3">
+                <span className="w-8 h-8 rounded-lg brand-icon-glass flex items-center justify-center mr-3">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217z" clipRule="evenodd"/>
                   </svg>
@@ -135,16 +135,16 @@ export default function Home() {
                 Audio Systems
               </h3>
               <ul className="space-y-3 theme-body">
-                <li className="flex items-center"><span className="text-emerald-600 dark:text-emerald-400 mr-2 font-bold">✓</span> 2 Simultaneous wireless microphones</li>
-                <li className="flex items-center"><span className="text-emerald-600 dark:text-emerald-400 mr-2 font-bold">✓</span> 3 Separate audio zones</li>
-                <li className="flex items-center"><span className="text-emerald-600 dark:text-emerald-400 mr-2 font-bold">✓</span> Subwoofer reinforced sound system</li>
-                <li className="flex items-center"><span className="text-emerald-600 dark:text-emerald-400 mr-2 font-bold">✓</span> Digital audio processing</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> 2 Simultaneous wireless microphones</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> 3 Separate audio zones</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> Subwoofer reinforced sound system</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> Digital audio processing</li>
               </ul>
             </div>
 
             <div className="theme-card-glass rounded-2xl p-8">
               <h3 className="text-xl font-semibold mb-4 flex items-center theme-heading">
-                <span className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center mr-3">
+                <span className="w-8 h-8 rounded-lg brand-icon-glass flex items-center justify-center mr-3">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 6.343a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1z"/>
                   </svg>
@@ -152,10 +152,10 @@ export default function Home() {
                 Lighting Systems
               </h3>
               <ul className="space-y-3 theme-body">
-                <li className="flex items-center"><span className="text-sky-600 dark:text-sky-400 mr-2 font-bold">✓</span> Dance lighting that moves to the beat</li>
-                <li className="flex items-center"><span className="text-sky-600 dark:text-sky-400 mr-2 font-bold">✓</span> Color-changing up-lighting</li>
-                <li className="flex items-center"><span className="text-sky-600 dark:text-sky-400 mr-2 font-bold">✓</span> Atmosphere enhancement</li>
-                <li className="flex items-center"><span className="text-sky-600 dark:text-sky-400 mr-2 font-bold">✓</span> Venue-appropriate scaling</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> Dance lighting that moves to the beat</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> Color-changing up-lighting</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> Atmosphere enhancement</li>
+                <li className="flex items-center"><span className="theme-heading mr-2 font-bold">✓</span> Venue-appropriate scaling</li>
               </ul>
             </div>
           </div>
