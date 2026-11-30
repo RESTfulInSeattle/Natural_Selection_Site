@@ -329,7 +329,7 @@ export default function AggregatedMusicPlayer() {
                 Natural Selection Music Player
               </h2>
               <p className="text-sm theme-muted mt-1">
-                Browse {allCatalogTracks.length} tracks &amp; mixes plus album and release collections across all Natural Selection properties.
+                DJ mixes and releases from Clayton the Chemist and Clayton & Fulcrum
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
