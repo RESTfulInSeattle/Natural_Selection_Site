@@ -41,7 +41,7 @@ describe('App Router Pages and Layout', () => {
       expect(screen.getAllByAltText('Natural Selection Music').length).toBeGreaterThan(0);
       expect(screen.getAllByAltText('Natural Selection Mastering').length).toBeGreaterThan(0);
       expect(screen.getAllByAltText('Natural Selection Deejaying').length).toBeGreaterThan(0);
-      expect(screen.getByText(/Listen to Natural Selection/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Get Your Quote/i })).toHaveAttribute('href', '/contact');
     });
   });
 
@@ -49,7 +49,8 @@ describe('App Router Pages and Layout', () => {
     it('resolves markdown content and renders about narrative', async () => {
       const PageJSX = await About();
       render(PageJSX);
-      expect(screen.getByText(/About Natural Selection/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Meet Dave Clayton/i })).toBeInTheDocument();
+      expect(screen.getByText(/Natural Selection was created by Dave Clayton in October 2003/i)).toBeInTheDocument();
       expect(screen.getByAltText(/Natural Selection Mural by Bret Seyfert/i)).toBeInTheDocument();
       expect(screen.queryByAltText('muralleveled')).not.toBeInTheDocument();
     });

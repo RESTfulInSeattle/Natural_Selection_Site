@@ -44,4 +44,50 @@ describe('AggregatedMusicPlayer component', () => {
     fireEvent.change(searchInput, { target: { value: 'We Like It Hot' } });
     expect(screen.getByText('We Like It Hot')).toBeInTheDocument();
   });
+
+  it('exercises transport controls, playback speed, volume, and queue management', () => {
+    render(
+      <AudioProvider>
+        <AggregatedMusicPlayer />
+      </AudioProvider>
+    );
+
+    // Shuffle All from idle state
+    act(() => {
+      screen.getByRole('button', { name: /Shuffle All/i }).click();
+    });
+    expect(screen.getByText('Now Playing')).toBeInTheDocument();
+
+    // Transport controls: next, prev, speed, repeat, shuffle, mute, volume
+    act(() => {
+      screen.getByLabelText('Next track').click();
+      screen.getByLabelText('Previous track').click();
+      screen.getByText('1x').click();
+      screen.getByText(/Repeat:/i).click();
+      screen.getByRole('button', { name: 'Shuffle' }).click();
+      screen.getByLabelText('Toggle mute').click();
+    });
+    expect(screen.getByText('1.25x')).toBeInTheDocument();
+
+    const volumeSlider = screen.getByLabelText('Player volume');
+    fireEvent.change(volumeSlider, { target: { value: '0.5' } });
+
+    // Queue management: move down, move up, remove, clear
+    const moveDownButtons = screen.getAllByTitle('Move down');
+    act(() => {
+      moveDownButtons[0].click();
+    });
+    const moveUpButtons = screen.getAllByTitle('Move up');
+    act(() => {
+      moveUpButtons[1].click();
+    });
+    const removeButtons = screen.getAllByTitle('Remove');
+    act(() => {
+      removeButtons[0].click();
+    });
+    act(() => {
+      screen.getByRole('button', { name: 'Clear' }).click();
+    });
+    expect(screen.getByText('1 queued')).toBeInTheDocument();
+  });
 });

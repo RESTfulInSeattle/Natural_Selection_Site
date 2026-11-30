@@ -83,10 +83,10 @@ describe('Clayton The Chemist Artist Components', () => {
 
       expect(screen.getByText(/Releases & Streaming/i)).toBeInTheDocument();
 
-      // Filter to S3 Audio
-      const s3Buttons = screen.getAllByText('S3 Audio');
+      // Filter to This site (S3 releases)
+      const hereButtons = screen.getAllByText('This site');
       act(() => {
-        s3Buttons[0].closest('button').click();
+        hereButtons[0].closest('button').click();
       });
       expect(screen.getByText('Introspectral EP')).toBeInTheDocument();
       expect(screen.getByText('Any Means EP')).toBeInTheDocument();
