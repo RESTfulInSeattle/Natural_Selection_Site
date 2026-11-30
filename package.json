@@ -2,10 +2,7 @@
   "name": "natural-selection-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Monorepo workspace for Natural Selection web platform powering naturalselectionmusic.com, naturalselectiondeejaying.com, and claytonthechemist.com",
-  "workspaces": [
-    "naturalselection-site"
-  ],
+  "description": "Root script runner for Natural Selection web platform powering naturalselectionmusic.com, naturalselectiondeejaying.com, and claytonthechemist.com",
   "scripts": {
     "dev": "npm --prefix naturalselection-site run dev",
     "build": "npm --prefix naturalselection-site run build",
