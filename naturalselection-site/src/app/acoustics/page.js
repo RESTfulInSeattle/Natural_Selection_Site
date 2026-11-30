@@ -43,29 +43,21 @@ const CASE_STUDIES = [
   {
     href: "/acoustics/apartment-monitor-placement",
     tag: "Room Acoustics Study",
-    date: "November 2019",
-    title: "Apartment Room Sound Treatment & Monitor Placement",
-    subtitle: "Studio Monitor Placement and Acoustical Treatment of a Bedroom",
-    description:
-      "A practical acoustic case study detailing how a 9' × 12' rectangular apartment bedroom was converted into a balanced mastering, production, and DJ studio using the 38% rule, equilateral monitor geometry, and rigid fiberglass bass traps.",
+    title: "Room Acoustics Study",
+    subtitle: "Studio monitor placement and acoustic treatment",
     image: "/images/blog/apartment-monitor-placement/studio_overview.jpg",
     imageAlt:
-      "The Natural Selection Lab studio featuring treated walls, ceiling cloud, and reference monitors",
-    specs: ["9' × 12' Room", "54.72\" Sweet Spot", "Rigid Fiberglass Traps"],
+      "Treated walls, ceiling cloud, and reference monitors",
   },
   {
     href: "/acoustics/subwoofer-design-study",
     tag: "Speaker Design Study",
-    date: "July 2020",
-    title: "NSC15 Subwoofer Design & Build Study",
-    subtitle: "Natural Selection Compact 15\" Subwoofer (1,000W RMS)",
-    description:
-      "Design, WinISD modeling, and cabinet build study for a compact 15-inch vented PA subwoofer tuned to 37 Hz in a 3.16 ft³ enclosure—built in collaboration with Shaun of Get Down Sound.",
+    title: "NSC15 Compact Subwoofer",
+    subtitle: "Design and build of a 15\" PA subwoofer enclosure",
     image:
       "/images/blog/subwoofer-design-study/92694920_10157788420928005_5214924822374514688_n.jpg",
     imageAlt:
       "Completed pair of Natural Selection NSC15 compact 15-inch subwoofers",
-    specs: ["1,000W RMS / 8 Ω", "3.16 ft³ Enclosure", "37 Hz Vent Tuning"],
   },
 ];
 
@@ -75,18 +67,18 @@ export default function Acoustics() {
       {/* Flowing Hero Studio Background */}
       <div className="absolute inset-x-0 top-0 h-[620px] sm:h-[720px] md:h-[860px] overflow-hidden pointer-events-none select-none">
         <Image
-          src="/images/blog/apartment-monitor-placement/studio_overview.jpg"
-          alt="Natural Selection acoustically treated studio room with ceiling cloud and reference monitors"
+          src="/images/pages/mastering/mastering-studio-hero.jpg"
+          alt="Natural Selection acoustically treated studio with ceiling clouds, wall absorbers, and reference monitors"
           fill
           priority
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-[center_45%]"
           quality={90}
         />
 
         {/* Ambient Dark Scrim & Smooth Vertical Fade into Page Background */}
-        <div className="absolute inset-0 bg-slate-950/50 dark:bg-black/60 backdrop-blur-[0.5px]" />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/25 to-transparent" />
+        <div className="absolute inset-0 bg-slate-950/45 dark:bg-black/55 backdrop-blur-[0.5px]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/20 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-48 sm:h-56 bg-gradient-to-t from-white via-white/65 to-transparent dark:from-[#07090d] dark:via-[#07090d]/65 dark:to-transparent" />
       </div>
 
@@ -175,17 +167,6 @@ export default function Acoustics() {
                     <p className="text-sm theme-body leading-relaxed mb-6">
                       {study.description}
                     </p>
-
-                    <div className="flex flex-wrap gap-2 mb-6 mt-auto">
-                      {study.specs.map((spec) => (
-                        <span
-                          key={spec}
-                          className="theme-card-subtle px-3 py-1 rounded-full text-xs font-mono theme-heading"
-                        >
-                          {spec}
-                        </span>
-                      ))}
-                    </div>
 
                     <span className="inline-flex items-center gap-1.5 text-sm font-bold theme-heading group-hover:translate-x-1 transition-transform">
                       Read Full Study
