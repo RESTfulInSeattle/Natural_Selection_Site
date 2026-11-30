@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Node.js**: `20.x` or higher (Active LTS recommended)
+- **Node.js**: `24.x` (Active LTS recommended; `>=22.22.2` required by Vitest 5.1 / JSDOM 31)
 - **Package Manager**: `npm` (v10+)
 - **Git**: Installed with clean CRLF/LF handling (`core.autocrlf = true` on Windows, or `.editorconfig`)
 
@@ -23,6 +23,12 @@ npm run lint
 # Auto-fix linting issues where possible
 npm run lint:fix
 
+# Run Vitest unit & component tests
+npm run test
+
+# Run tests with coverage thresholds
+npm run test:coverage
+
 # Compile production build
 npm run build
 
@@ -36,6 +42,7 @@ cd naturalselection-site
 
 npm run dev
 npm run lint
+npm run test:coverage
 npm run build
 npm run start
 ```
@@ -77,6 +84,9 @@ Prior to committing or submitting a pull request, run the following verification
 # 1. Lint check (must exit with code 0 and 0 warnings)
 npm run lint
 
-# 2. Production build check (must complete static generation cleanly)
+# 2. Test suite & coverage thresholds
+npm run test:coverage
+
+# 3. Production build check (must complete static generation cleanly)
 npm run build
 ```

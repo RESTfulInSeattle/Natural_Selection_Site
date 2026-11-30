@@ -29,7 +29,7 @@ The Natural Selection web platform is a unified Next.js 16 application engineere
 Natural_Selction_Site/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml               # GitHub Actions CI quality gate (lint + build)
+│       └── ci.yml               # GitHub Actions CI quality gate (lint + test:coverage + build)
 ├── docs/                        # Comprehensive architectural documentation
 │   ├── ARCHITECTURE.md          # System design & component contracts (this file)
 │   ├── AUDIO_STREAMING.md       # Audio streaming engine, S3 architecture & player enhancements
@@ -70,7 +70,7 @@ Natural_Selction_Site/
 ├── .gitignore                   # Tailored Git ignore rules
 ├── AGENTS.md                    # Core AI coding agent instructions & ground truth
 ├── CONTRIBUTING.md               # Contribution, AI-First SDLC & commit guidelines
-├── package.json                 # Monorepo root workspace scripts
+├── package.json                 # Root script proxy (dev, lint, test, build)
 └── README.md                    # Project overview & quickstart
 ```
 
