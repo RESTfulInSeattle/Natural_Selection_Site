@@ -52,23 +52,11 @@ export default async function About() {
 
   return (
     <AboutShell>
-      <div className="theme-card-glass rounded-2xl p-5 sm:p-8">
-        <p className={`text-lg theme-body leading-relaxed ${galleryImages.length > 0 ? 'mb-6' : ''}`}>
-          Natural Selection was created by Dave Clayton in October 2003, and has remained an outlet for his passion for music.
-        </p>        
-        {galleryImages.length > 0 && (
-          <ImageGallery 
-            images={galleryImages}
-            className="grid-cols-1"
-          />
-        )}
-      </div>
 
       {/* Enhanced About Section with Dave's Background */}
       <div className="theme-card-glass rounded-2xl p-5 sm:p-10">
-          <h2 className="text-3xl font-bold theme-heading mb-6">Meet Dave Clayton</h2>
           <p className="text-lg theme-body mb-4 leading-relaxed">
-            With 28 years of industry experience, Dave is a renaissance man in the music industry 
+            With 28 years of industry experience, Dave Clayton is a renaissance man in the music industry 
             who is adept at DJing, producing, live performance, mastering, acoustical design, 
             and enjoys sharing his knowledge and mentoring others.
           </p>
@@ -78,7 +66,6 @@ export default async function About() {
             Bass Music, Drum & Bass, Nu Funk, Nu Jazz, and Nu Soul.
           </p>
           <div className="space-y-4 pt-4 border-t border-slate-900/10 dark:border-white/12">
-            <h3 className="text-xl font-semibold theme-heading">Core Expertise:</h3>
             <ul className="grid sm:grid-cols-2 gap-3 theme-body">
               <li className="flex items-center">
                 <span className="theme-heading mr-3 font-bold">✓</span>
@@ -102,10 +89,6 @@ export default async function About() {
 
         {/* Call to Action */}
         <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to Make Your Event Unforgettable?</h2>
-          <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
-            Let&apos;s discuss how Natural Selection can bring the perfect sound to your next event.
-          </p>
           <Link 
             href="/contact" 
             className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
@@ -203,10 +186,6 @@ function ExistingAboutContent() {
 
         {/* Call to Action */}
         <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to Make Your Event Unforgettable?</h2>
-          <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
-            Let&apos;s discuss how Natural Selection Deejaying can bring the perfect sound to your next event.
-          </p>
           <Link 
             href="/contact" 
             className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
