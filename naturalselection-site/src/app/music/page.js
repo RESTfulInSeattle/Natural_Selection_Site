@@ -26,12 +26,9 @@ export default function Music() {
       <div className="relative z-10">
         {/* Hero Header */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 pb-10 sm:pt-20 sm:pb-12">
-          <h1 className="text-xl sm:text-xl md:text-2xl lg:text-3xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+          <h1 className="text-xl sm:text-xl md:text-xl lg:text-2xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
             Music for your soul, as well as your backside
           </h1>
-          <p className="text-base sm:text-lg md:text-xl text-slate-200 max-w-3xl mx-auto font-normal leading-relaxed drop-shadow-md">
-            Clayton and Fulcrum&apos;s 2 albums spanning multiple genres and moods.
-          </p>
         </div>
 
         {/* Main Content */}
