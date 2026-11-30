@@ -6,34 +6,45 @@ on:
   pull_request:
     branches: [ "main", "Antigravity_Agentic_Coding" ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     name: Lint & Build Validation
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: ./naturalselection-site
+
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: 'naturalselection-site/package-lock.json'
 
       - name: Install dependencies
-        working-directory: ./naturalselection-site
         run: npm ci
 
       - name: Run ESLint
-        working-directory: ./naturalselection-site
         run: npm run lint
 
       - name: Run Tests with Coverage
-        working-directory: ./naturalselection-site
         run: npm run test:coverage
 
       - name: Run Next.js Build
-        working-directory: ./naturalselection-site
         run: npm run build

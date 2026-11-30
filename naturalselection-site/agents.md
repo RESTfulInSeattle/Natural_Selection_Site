@@ -147,6 +147,12 @@ npm run lint
 # Auto-fix linting issues
 npm run lint:fix
 
+# Run Vitest unit & component tests
+npm run test
+
+# Run tests with coverage thresholds
+npm run test:coverage
+
 # Build production bundle
 npm run build
 

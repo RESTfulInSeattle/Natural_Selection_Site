@@ -28,8 +28,8 @@ describe('Acoustics Section & Studies', () => {
       screen.getByRole('heading', { name: /Acoustics & Sound System Engineering/i })
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Room Acoustics' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'PA Speaker & Subwoofer Design' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Event Sound Acoustics' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Speaker Design' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Event Sound' })).toBeInTheDocument();
 
     const apartmentLink = screen
       .getByRole('heading', { name: /Apartment Room Sound Treatment/i })
@@ -47,12 +47,12 @@ describe('Acoustics Section & Studies', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: /Studio Monitor Placement and Acoustical Treatment of a Bedroom/i,
+        name: /Monitor placement and acoustical treatment of a room/i,
       })
     ).toBeInTheDocument();
     expect(screen.getByText(/Wes Lachot/i)).toBeInTheDocument();
     expect(screen.getByText(/The Natural Selection Lab, foam is being slowly phased out/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Back to Acoustics/i })).toHaveAttribute('href', '/acoustics');
+    expect(screen.getByRole('link', { name: /All Acoustics Studies/i })).toHaveAttribute('href', '/acoustics');
     expect(screen.getByRole('link', { name: /Next Study: NSC15 Subwoofer Design/i })).toHaveAttribute(
       'href',
       '/acoustics/subwoofer-design-study'
@@ -62,11 +62,13 @@ describe('Acoustics Section & Studies', () => {
   it('renders NSC15 Subwoofer Design study with specs, WinISD details, and build steps', () => {
     render(<SubwooferDesignStudyPage />);
 
-    expect(screen.getByRole('heading', { name: 'Subwoofer Design Study' })).toBeInTheDocument();
-    expect(screen.getByText(/1,000W RMS/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /NSC15 Subwoofer Design and Build Study/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2,000 Watts RMS/i)).toBeInTheDocument();
     expect(screen.getAllByText(/3.16 ft³/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Get Down Sound/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Back to Acoustics/i })).toHaveAttribute('href', '/acoustics');
+    expect(screen.getByRole('link', { name: /All Acoustics Studies/i })).toHaveAttribute('href', '/acoustics');
     expect(
       screen.getByRole('link', { name: /Previous Study: Apartment Room Treatment/i })
     ).toHaveAttribute('href', '/acoustics/apartment-monitor-placement');
@@ -95,6 +97,18 @@ describe('Acoustics Section & Studies', () => {
 
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(screen.getByText('1 / 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous image' }));
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close lightbox' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(openBtn);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

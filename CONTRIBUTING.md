@@ -22,6 +22,7 @@ Research & Inspect ➔ Formulate Plan ➔ Execute Clean Edits ➔ Automated Veri
    - Use semantic Tailwind tokens (`theme-page`, `theme-card`, `gradient-accent`, etc.) instead of hardcoded hex values.
 4. **Automated Verification**:
    - Run `npm run lint` and verify exit code 0 with zero warnings.
+   - Run `npm run test:coverage` and verify all tests and coverage thresholds pass.
    - Run `npm run build` and verify that all static pages compile cleanly.
 
 ---
@@ -39,6 +40,9 @@ npm run lint
 
 # Auto-fix linting issues
 npm run lint:fix
+
+# Run unit & component tests with coverage
+npm run test:coverage
 
 # Compile production build
 npm run build
@@ -65,6 +69,7 @@ npm run build
 
 Before pushing changes or opening a Pull Request:
 - [ ] `npm run lint` passes with 0 errors and 0 warnings.
+- [ ] `npm run test:coverage` passes with all tests green and coverage thresholds met.
 - [ ] `npm run build` completes successfully.
 - [ ] All new images are placed in `public/images/[pages|blog]/[slug]/`.
 - [ ] Any newly created components are fully responsive across mobile, tablet, and desktop viewports.
