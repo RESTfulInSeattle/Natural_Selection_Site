@@ -162,6 +162,10 @@ describe('Navigation component', () => {
     // Mouse enter opens dropdown
     fireEvent.mouseEnter(dropdownContainer);
     expect(screen.getAllByText('Music Player').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Clayton & Fulcrum' })).toHaveAttribute(
+      'href',
+      '/clayton-and-fulcrum'
+    );
     expect(screen.getAllByText('Music Publishing').length).toBeGreaterThan(0);
 
     // Mouse leave closes dropdown
