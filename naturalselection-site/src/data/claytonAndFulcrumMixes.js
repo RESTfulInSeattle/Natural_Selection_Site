@@ -14,8 +14,8 @@ export const CLAYTON_FULCRUM_MIXES_BASE_URL = (
  * inside `clayton-and-fulcrum-dj-mixes` (us-west-2).
  */
 export function buildClaytonFulcrumMixUrls(folderName, mixName, options = {}) {
-  const artworkExt = options.artworkExt || 'jpg';
-  const mp3Prefix = options.mp3Prefix || 'Clayton & Fulcrum';
+  const artworkExt = options.artworkExt || 'jpeg';
+  const mp3Prefix = options.mp3Prefix || 'C&F ';
   const artworkPrefix = options.artworkPrefix || mp3Prefix;
   const mp3Name = options.mp3Name || `${mp3Prefix} - ${mixName}.mp3`;
   const artworkName = options.artworkName || `${artworkPrefix} - ${mixName}.${artworkExt}`;
@@ -25,7 +25,8 @@ export function buildClaytonFulcrumMixUrls(folderName, mixName, options = {}) {
   const encodedMp3 = encodeURIComponent(mp3Name);
   const encodedArtwork = encodeURIComponent(artworkName);
   const mp3Url = `${CLAYTON_FULCRUM_MIXES_BASE_URL}/${encodedFolder}${encodedMp3}`;
-  const artworkUrl = options.artworkUrl || `${CLAYTON_FULCRUM_MIXES_BASE_URL}/${encodedFolder}${encodedArtwork}`;
+  const artworkUrl =
+    options.artworkUrl || `${CLAYTON_FULCRUM_MIXES_BASE_URL}/${encodedFolder}${encodedArtwork}`;
 
   return {
     mp3Url,
@@ -34,30 +35,46 @@ export function buildClaytonFulcrumMixUrls(folderName, mixName, options = {}) {
   };
 }
 
-/**
- * Populate with mix objects grouped by genre/category once the exact object keys
- * in `s3://clayton-and-fulcrum-dj-mixes` are confirmed.
- *
- * Example:
- * export const claytonAndFulcrumMixData = {
- *   'Nu Funk & Breaks': [
- *     {
- *       id: 'cf-example-mix',
- *       mixTitle: 'Example Mix Title',
- *       artistName: 'Clayton & Fulcrum',
- *       collectionTitle: 'Clayton & Fulcrum DJ Mixes',
- *       description: 'Live or studio mix description.',
- *       genre: 'Nu Funk & Breaks',
- *       sourceSection: 'clayton-and-fulcrum-mixes',
- *       sourceLabel: 'Clayton & Fulcrum Mixes',
- *       sourceRoute: '/clayton-and-fulcrum#dj-mixes',
- *       mediaType: 'dj-mix',
- *       downloadable: true,
- *       ...buildClaytonFulcrumMixUrls('Example Folder', 'Example Mix Title'),
- *     },
- *   ],
- * };
- */
-export const claytonAndFulcrumMixData = {};
+function buildEpisodeMix(episodeNumber, folderName, side) {
+  const mixTitle = `Natural Selection - Episode ${episodeNumber} Side ${side}`;
+  return {
+    id: `cf-ns-ep-${episodeNumber}-side-${side.toLowerCase()}`,
+    mixTitle,
+    artistName: 'Clayton & Fulcrum',
+    collectionTitle: 'Clayton & Fulcrum — Natural Selection DJ Mixes',
+    description: `Clayton & Fulcrum — Natural Selection Episode ${episodeNumber}, Side ${side}.`,
+    genre: `Episode ${episodeNumber}`,
+    sourceSection: 'clayton-and-fulcrum-mixes',
+    sourceLabel: 'Clayton & Fulcrum Mixes',
+    sourceRoute: '/clayton-and-fulcrum#dj-mixes',
+    mediaType: 'dj-mix',
+    downloadable: true,
+    ...buildClaytonFulcrumMixUrls(folderName, mixTitle, {
+      artworkExt: 'jpeg',
+      mp3Prefix: 'C&F ',
+      artworkPrefix: 'C&F ',
+    }),
+  };
+}
+
+export const claytonAndFulcrumMixData = {
+  'Episode 1': [
+    // Note: S3 folder name is spelled `clayton-and-fulctrum-ns-ep-1` in the bucket
+    buildEpisodeMix(1, 'clayton-and-fulctrum-ns-ep-1', 'A'),
+    buildEpisodeMix(1, 'clayton-and-fulctrum-ns-ep-1', 'B'),
+  ],
+  'Episode 2': [
+    buildEpisodeMix(2, 'clayton-and-fulcrum-ns-ep-2', 'A'),
+    buildEpisodeMix(2, 'clayton-and-fulcrum-ns-ep-2', 'B'),
+  ],
+  'Episode 3': [
+    buildEpisodeMix(3, 'clayton-and-fulcrum-ns-ep-3', 'A'),
+    buildEpisodeMix(3, 'clayton-and-fulcrum-ns-ep-3', 'B'),
+  ],
+  'Episode 4': [
+    buildEpisodeMix(4, 'clayton-and-fulcrum-ns-ep-4', 'A'),
+    buildEpisodeMix(4, 'clayton-and-fulcrum-ns-ep-4', 'B'),
+  ],
+};
 
 export const allClaytonAndFulcrumMixes = Object.values(claytonAndFulcrumMixData).flat();

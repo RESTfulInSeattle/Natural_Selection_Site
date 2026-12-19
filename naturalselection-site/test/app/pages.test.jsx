@@ -83,7 +83,7 @@ describe('App Router Pages and Layout', () => {
   });
 
   describe('Clayton & Fulcrum Page', () => {
-    it('renders artist header, S3 mixes empty state, and section tabs', () => {
+    it('renders artist header, S3 mixes, and section tabs', () => {
       render(
         <ThemeProvider>
           <AudioProvider>
@@ -92,7 +92,8 @@ describe('App Router Pages and Layout', () => {
         </ThemeProvider>
       );
       expect(screen.getAllByText(/Clayton & Fulcrum/i).length).toBeGreaterThan(0);
-      expect(screen.getByText(/clayton-and-fulcrum-dj-mixes/i)).toBeInTheDocument();
+      expect(screen.getByText('Natural Selection - Episode 1 Side A')).toBeInTheDocument();
+      expect(screen.getByText('Natural Selection - Episode 1 Side B')).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Releases' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Photos' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Profile & Press' })).toBeInTheDocument();
