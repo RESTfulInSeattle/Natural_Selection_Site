@@ -15,12 +15,12 @@ export default function ClaytonAndFulcrum() {
       {/* Flowing Hero Backdrop */}
       <div className="absolute inset-x-0 top-0 h-[440px] sm:h-[500px] md:h-[560px] overflow-hidden pointer-events-none select-none">
         <Image
-          src="/images/pages/clayton-and-fulcrum/hero-claycrum.jpg"
-          alt="Clayton & Fulcrum setting up turntables and vinyl crates outdoors in Philadelphia"
+          src="/images/pages/clayton-and-fulcrum/hero-rooftop.jpg"
+          alt="Black and white portrait of Clayton & Fulcrum on a rooftop overlooking Center City Philadelphia"
           fill
           priority
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-[center_18%]"
           quality={90}
         />
 
