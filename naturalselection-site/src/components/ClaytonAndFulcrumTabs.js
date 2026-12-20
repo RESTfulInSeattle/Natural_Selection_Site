@@ -8,8 +8,8 @@ import ClaytonAndFulcrumProfile from '@/components/ClaytonAndFulcrumProfile';
 import { claytonAndFulcrumPhotos } from '@/data/claytonAndFulcrumData';
 
 const TABS = [
-  { id: 'dj-mixes', label: 'DJ Mixes', description: 'Live and studio DJ sets from S3' },
   { id: 'releases', label: 'Releases', description: 'Studio albums, remixes, and discography' },
+  { id: 'dj-mixes', label: 'DJ Mixes', description: 'Live and studio DJ sets from S3' },
   { id: 'photos', label: 'Photos', description: 'Archival studio and Philadelphia photography' },
   { id: 'profile', label: 'Profile & Press', description: 'Artist bio, members, press, and credits' },
 ];

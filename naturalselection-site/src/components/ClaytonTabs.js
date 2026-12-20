@@ -8,9 +8,9 @@ import PhotoSlideshow from '@/components/PhotoSlideshow';
 import ClaytonEPK from '@/components/ClaytonEPK';
 
 const TABS = [
+  { id: 'releases', label: 'Releases', icon: '🎵', description: 'Listen here, Spotify, Apple, and SoundCloud' },
   { id: 'dj-mixes', label: 'DJ Mixes', icon: '🎧', description: 'Curated sets & mixes' },
   { id: 'videos', label: 'Videos', icon: '📺', description: 'YouTube playlist & live sets' },
-  { id: 'releases', label: 'Releases', icon: '🎵', description: 'Listen here, Spotify, Apple, and SoundCloud' },
   { id: 'photos', label: 'Photos', icon: '📷', description: 'Live gigs & photography' },
   { id: 'epk', label: 'EPK', icon: '📄', description: 'Electronic Press Kit' },
 ];
