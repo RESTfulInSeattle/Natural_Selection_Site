@@ -27,10 +27,10 @@ export const claytonAndFulcrumSoundCloudPlaylists = [
 
 export const claytonAndFulcrumPhotos = [
   {
-    id: 'cf-dusk-skyline',
-    title: 'Philadelphia Skyline & Rail Lines',
-    src: '/images/pages/clayton-and-fulcrum/gallery/dusk-3.jpg',
-    alt: 'Clayton & Fulcrum standing beneath Philadelphia train catenary lines with the city skyline in the distance',
+    id: 'cf-umuisc',
+    title: 'Performing at the Diesel U Music Awards',
+    src: '/images/pages/clayton-and-fulcrum/gallery/diesel-u-music-awards.jpg',
+    alt: 'Clayton & Fulcrum won the 2003 Diesel U Music Award for the dance category with their song Soul Fan',
   },
   {
     id: 'cf-rooftop',
@@ -38,23 +38,47 @@ export const claytonAndFulcrumPhotos = [
     src: '/images/pages/clayton-and-fulcrum/gallery/rooftop.jpg',
     alt: 'Black and white portrait of Clayton & Fulcrum on a rooftop overlooking Center City Philadelphia',
   },
+    {
+    id: 'massive-attack-tower',
+    title: 'Opening for Massive Attack at the Tower Theater',
+    src: '/images/pages/clayton-and-fulcrum/gallery/massive-attack-tower-theatre.jpg',
+    alt: 'Philadelphia\'s Tower Theater marquee with Massive Attack and Clayton & Fulcrum listed as performers',
+  },
   {
     id: 'cf-park-setup',
-    title: 'Outdoor Park DJ Session',
+    title: 'Outdoor Park Free Event',
     src: '/images/pages/clayton-and-fulcrum/gallery/claycrum-1.jpg',
     alt: 'Clayton & Fulcrum playing at a free event in a Philadelphia park',
   },
-  {
-    id: 'cf-studio-portrait',
-    title: 'Studio Portrait',
-    src: '/images/pages/clayton-and-fulcrum/gallery/sup.jpg',
-    alt: 'Dave Clayton and Patrick McCunney seated in front of the studio mixing console and E-mu E6400 Ultra sampler',
+    {
+    id: 'dj-krush-opening-seet',
+    title: 'Opening for DJ Krush',
+    src: '/images/pages/clayton-and-fulcrum/gallery/dj-krush-opening-set.jpg',
+    alt: 'The flyer for opening for DJ Krush at Phildelphia\'s Fluid nightclub',
+  },
+    {
+    id: 'natural-selection-front',
+    title: 'Natural Selection Event Flyer Front',
+    src: '/images/pages/clayton-and-fulcrum/gallery/natural-selection-flyer-front.jpg',
+    alt: 'Natural Selection was a monthly event at Fluid nightclub in Philadelphia',
+  },
+      {
+    id: 'natural-selection-back',
+    title: 'Natural Selection Event Flyer Back',
+    src: '/images/pages/clayton-and-fulcrum/gallery/natural-selection-flyer-back.jpg',
+    alt: 'Natural Selection was a monthly event at Fluid nightclub in Philadelphia',
+  },
+      {
+    id: 'cf-dusk-skyline',
+    title: 'Philadelphia Skyline & Rail Lines',
+    src: '/images/pages/clayton-and-fulcrum/gallery/dusk-3.jpg',
+    alt: 'Clayton & Fulcrum standing beneath Philadelphia train catenary lines with the city skyline in the distance',
   },
   {
-    id: 'cf-dusk-1',
-    title: 'Dusk Under the Catenary',
-    src: '/images/pages/clayton-and-fulcrum/gallery/dusk-1.jpg',
-    alt: 'Silhouette of Clayton & Fulcrum against a dusk sky and overhead rail lines in Philadelphia',
+    id: 'cf-studio-portrait',
+    title: 'Early Studio Portrait',
+    src: '/images/pages/clayton-and-fulcrum/gallery/sup.jpg',
+    alt: 'Dave Clayton and Patrick McCunney seated in front of the studio mixing console',
   },
   {
     id: 'cf-dusk-2',
@@ -62,6 +86,7 @@ export const claytonAndFulcrumPhotos = [
     src: '/images/pages/clayton-and-fulcrum/gallery/dusk-2.jpg',
     alt: 'Clayton & Fulcrum overlooking the Philadelphia skyline and industrial rooftops at dusk',
   }
+
 ];
 
 export const claytonAndFulcrumDiscography = [
