@@ -4,7 +4,13 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { claytonPhotos, DRIVE_FOLDER_URL } from '@/data/claytonPhotos';
 
-export default function PhotoSlideshow({ photos = claytonPhotos }) {
+export default function PhotoSlideshow({
+  photos = claytonPhotos,
+  title = 'Clayton The Chemist Photo Gallery',
+  subtitle = 'Live DJ sets, club gigs, and artist photography',
+  ariaLabel = 'Clayton The Chemist Photo Slideshow',
+  driveUrl = DRIVE_FOLDER_URL,
+}) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -98,17 +104,17 @@ export default function PhotoSlideshow({ photos = claytonPhotos }) {
     <div
       ref={containerRef}
       className="bg-slate-950/75 backdrop-blur-md rounded-2xl p-4 sm:p-6 border border-white/10 shadow-2xl"
-      aria-label="Clayton The Chemist Photo Slideshow"
+      aria-label={ariaLabel}
       role="region"
     >
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 pb-4 border-b border-gray-700/60 gap-3">
         <div>
           <h3 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            Clayton The Chemist Photo Gallery
+            {title}
           </h3>
           <p className="text-sm text-gray-400 mt-1">
-            Live DJ sets, club gigs, and artist photography
+            {subtitle}
           </p>
         </div>
 
@@ -141,18 +147,20 @@ export default function PhotoSlideshow({ photos = claytonPhotos }) {
           </button>
 
           {/* Google Drive Link */}
-          <a
-            href={DRIVE_FOLDER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-1.5 bg-blue-600/80 hover:bg-blue-600 text-white rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 shadow-md shadow-blue-900/30"
-            title="Open full Google Drive folder"
-          >
-            <span>Google Drive</span>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-          </a>
+          {driveUrl && (
+            <a
+              href={driveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 bg-blue-600/80 hover:bg-blue-600 text-white rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 shadow-md shadow-blue-900/30"
+              title="Open full Google Drive folder"
+            >
+              <span>Google Drive</span>
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+          )}
         </div>
       </div>
 

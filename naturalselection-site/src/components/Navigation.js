@@ -64,6 +64,7 @@ export default function Navigation() {
     { name: 'Music Player', href: '/music-player' },
     { name: 'Natural Selection Music', href: '/music' },
     { name: 'Clayton the Chemist', href: '/clayton-the-chemist' },
+    { name: 'Clayton & Fulcrum', href: '/clayton-and-fulcrum' },
     { name: 'Music Publishing', href: '/publishing' }
   ];
 

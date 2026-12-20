@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import Home from '@/app/page';
 import About from '@/app/about/page';
 import ClaytonTheChemist from '@/app/clayton-the-chemist/page';
+import ClaytonAndFulcrum from '@/app/clayton-and-fulcrum/page';
 import Contact from '@/app/contact/page';
 import DJServices from '@/app/dj-services/page';
 import Mastering from '@/app/mastering/page';
@@ -78,6 +79,24 @@ describe('App Router Pages and Layout', () => {
       expect(screen.getAllByText(/Clayton the Chemist/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/The Chemist's Philosophy/i)).toBeInTheDocument();
       expect(screen.getByAltText(/Seattle skyline and Space Needle/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('Clayton & Fulcrum Page', () => {
+    it('renders artist header, S3 mixes, and section tabs', () => {
+      render(
+        <ThemeProvider>
+          <AudioProvider>
+            <ClaytonAndFulcrum />
+          </AudioProvider>
+        </ThemeProvider>
+      );
+      expect(screen.getAllByText(/Clayton & Fulcrum/i).length).toBeGreaterThan(0);
+      expect(screen.getByText('Natural Selection - Episode 1 Side A')).toBeInTheDocument();
+      expect(screen.getByText('Natural Selection - Episode 1 Side B')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Releases' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Photos' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Profile & Press' })).toBeInTheDocument();
     });
   });
 

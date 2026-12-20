@@ -61,16 +61,20 @@ describe('mediaCatalog and S3 data modules', () => {
   it('aggregates and filters catalog tracks and collections', () => {
     expect(SOURCE_CATEGORIES.map((c) => c.label)).toEqual([
       'Clayton DJ Mixes',
+      'Clayton & Fulcrum Mixes',
       'Clayton Releases',
       'DJ Services',
       'Natural Selection Albums',
       'Catalog',
     ]);
-    expect(allCatalogTracks).toHaveLength(43);
-    expect(allCatalogCollections.length).toBeGreaterThanOrEqual(7);
+    expect(allCatalogTracks).toHaveLength(51);
+    expect(allCatalogCollections.length).toBeGreaterThanOrEqual(11);
 
     const djServiceResults = filterCatalogTracks({ source: 'dj-services' });
     expect(djServiceResults).toHaveLength(4);
+
+    const cfResults = filterCatalogTracks({ source: 'clayton-and-fulcrum-mixes' });
+    expect(cfResults).toHaveLength(8);
 
     const searchResults = filterCatalogTracks({ query: 'Disco' });
     expect(searchResults.some((t) => t.id === 'natural-selection-disco')).toBe(true);
