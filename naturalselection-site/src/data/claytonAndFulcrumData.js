@@ -42,13 +42,7 @@ export const claytonAndFulcrumPhotos = [
     id: 'cf-park-setup',
     title: 'Outdoor Park DJ Session',
     src: '/images/pages/clayton-and-fulcrum/gallery/claycrum-1.jpg',
-    alt: 'Clayton & Fulcrum setting up turntables, mixer, CDJ, and vinyl crates at an outdoor Philadelphia park',
-  },
-  {
-    id: 'cf-studio-lab',
-    title: 'The Natural Selection Lab',
-    src: '/images/pages/clayton-and-fulcrum/gallery/studio.jpg',
-    alt: 'Clayton & Fulcrum inside The Natural Selection Lab studio with mixing console, monitors, and rack gear',
+    alt: 'Clayton & Fulcrum playing at a free event in a Philadelphia park',
   },
   {
     id: 'cf-studio-portrait',
@@ -67,25 +61,7 @@ export const claytonAndFulcrumPhotos = [
     title: 'City of Soul at Dusk',
     src: '/images/pages/clayton-and-fulcrum/gallery/dusk-2.jpg',
     alt: 'Clayton & Fulcrum overlooking the Philadelphia skyline and industrial rooftops at dusk',
-  },
-  {
-    id: 'cf-studio-fromabove',
-    title: 'Behind the Console (Overhead)',
-    src: '/images/pages/clayton-and-fulcrum/gallery/fromabove.jpg',
-    alt: 'Overhead shot of Clayton & Fulcrum at The Natural Selection Lab studio desk',
-  },
-  {
-    id: 'cf-studio-angle',
-    title: 'Studio Session (Wide Angle)',
-    src: '/images/pages/clayton-and-fulcrum/gallery/angle.jpg',
-    alt: 'Wide-angle studio portrait of Clayton & Fulcrum surrounded by studio gear',
-  },
-  {
-    id: 'cf-studio-70s',
-    title: 'Relaxing in the Lab',
-    src: '/images/pages/clayton-and-fulcrum/gallery/70s.jpg',
-    alt: 'Clayton & Fulcrum relaxing between sessions in front of studio monitors and hardware rack',
-  },
+  }
 ];
 
 export const claytonAndFulcrumDiscography = [
