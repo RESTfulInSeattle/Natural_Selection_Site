@@ -85,6 +85,22 @@ export function buildMixUrls(folderName, mixName, options = {}) {
 
 ---
 
+## Listener Presence & Play Count Tracking
+
+The unified music player tracks:
+1. **Active listeners** (`activeListeners` and `activeByTrack`): anonymous heartbeat-based presence per playing browser tab (`HEARTBEAT_INTERVAL_MS = 20s`, `LISTENER_TTL_MS = 45s`). Pauses, track completion, closing the player, and `pagehide` / `beforeunload` send an immediate `leave` event via `navigator.sendBeacon`.
+2. **Per-track play counts** (`plays[trackId]`): incremented once per playback start of an audio file (resuming from pause sends a `heartbeat` instead of double-counting; repeating a track via `repeatMode === 'one'` counts a new play).
+
+### API Endpoint: `/api/audio-stats`
+- `GET /api/audio-stats` — returns `{ activeListeners, plays, activeByTrack, updatedAt, storage }` (`Cache-Control: no-store`).
+- `POST /api/audio-stats` — accepts JSON `{ action: 'play' | 'heartbeat' | 'leave', trackId?, sessionId? }`.
+
+### Storage Backends (`src/lib/audioStatsStore.js`)
+- **Zero-config local / Node server**: persists play counts to `.data/audio-stats.json` (or `AUDIO_STATS_FILE`) and holds active listener sessions in memory, automatically falling back to memory if the filesystem is read-only.
+- **Serverless / Multi-instance production (optional)**: set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` + `KV_REST_API_TOKEN`) to store play counts and active listener presence in Redis/Vercel KV via REST with no extra npm packages.
+
+---
+
 ## Next-Gen Audio Player Features (Roadmap)
 
 With AWS S3 delivering stable audio streaming, upcoming player development expands into a site-wide unified music player and media catalog. See the complete architectural plan and S3 storage guide:

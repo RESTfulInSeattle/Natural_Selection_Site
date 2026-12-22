@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { useAudio } from '@/context/AudioContext';
+import { formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import {
   SOURCE_CATEGORIES,
@@ -67,6 +68,9 @@ export default function AggregatedMusicPlayer() {
     toggleShuffle,
     cycleRepeatMode,
     registerPageTracks,
+    playCounts = {},
+    activeListeners = 0,
+    getPlayCount,
   } = useAudio();
 
   const [sourceFilter, setSourceFilter] = useState(
@@ -139,6 +143,12 @@ export default function AggregatedMusicPlayer() {
     setPlaybackRate(speeds[nextIdx]);
   };
 
+  const resolvePlayCount = useCallback((track) => {
+    if (getPlayCount) return getPlayCount(track);
+    const key = getTrackAnalyticsId(track);
+    return key ? playCounts[key] || 0 : 0;
+  }, [getPlayCount, playCounts]);
+
   const progressPercent = duration ? (currentTime / duration) * 100 : 0;
 
   return (
@@ -160,9 +170,22 @@ export default function AggregatedMusicPlayer() {
             <div className="flex-1 w-full min-w-0 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-900/10 dark:bg-white/15 theme-heading">
                       Now Playing
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      aria-label={`${activeListeners} listening now`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${activeListeners > 0 ? 'animate-pulse' : 'opacity-50'}`}
+                        aria-hidden="true"
+                      />
+                      {formatListenerLabel(activeListeners)}
+                    </span>
+                    <span className="text-xs font-mono theme-muted">
+                      {formatPlayCount(resolvePlayCount(currentTrack))}
                     </span>
                     {currentTrack.sourceLabel && (
                       <span className="text-xs theme-muted">{currentTrack.sourceLabel}</span>
@@ -325,9 +348,21 @@ export default function AggregatedMusicPlayer() {
         ) : (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div>
-              <h2 className="text-xl sm:text-2xl font-bold theme-heading">
-                Natural Selection Music Player
-              </h2>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                <h2 className="text-xl sm:text-2xl font-bold theme-heading">
+                  Natural Selection Music Player
+                </h2>
+                <span
+                  className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  aria-label={`${activeListeners} listening now`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${activeListeners > 0 ? 'animate-pulse' : 'opacity-50'}`}
+                    aria-hidden="true"
+                  />
+                  {formatListenerLabel(activeListeners)}
+                </span>
+              </div>
               <p className="text-sm theme-muted mt-1">
                 DJ mixes and releases from Clayton the Chemist and Clayton & Fulcrum
               </p>
@@ -488,7 +523,8 @@ export default function AggregatedMusicPlayer() {
                             {track.mixTitle}
                           </h3>
                           <p className="text-xs theme-muted truncate">
-                            {track.artistName} • {track.genre} • {track.sourceLabel}
+                            {track.artistName} • {track.genre} • {track.sourceLabel} •{' '}
+                            <span className="font-mono">{formatPlayCount(resolvePlayCount(track))}</span>
                           </p>
                         </div>
                       </div>

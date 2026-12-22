@@ -203,6 +203,56 @@ describe('Navigation component', () => {
     expect(screen.queryByRole('link', { name: 'Acoustics Overview' })).not.toBeInTheDocument();
   });
 
+  it('pins Music dropdown on click (even after hover), toggles closed, and dismisses on outside click or Escape', () => {
+    render(
+      <div>
+        <ThemeProvider>
+          <AudioProvider>
+            <Navigation />
+          </AudioProvider>
+        </ThemeProvider>
+        <div data-testid="outside">Outside</div>
+      </div>
+    );
+
+    const musicBtn = screen.getByRole('button', { name: 'Music' });
+    const dropdownContainer = musicBtn.closest('.relative');
+    expect(musicBtn).toHaveAttribute('aria-expanded', 'false');
+
+    // Simulate desktop hover immediately followed by click — menu should stay pinned open
+    fireEvent.mouseEnter(dropdownContainer);
+    fireEvent.click(musicBtn);
+    expect(musicBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseLeave(dropdownContainer);
+    expect(screen.getByRole('link', { name: 'Music Player' })).toBeInTheDocument();
+
+    // Clicking outside closes it
+    fireEvent.mouseDown(screen.getByTestId('outside'));
+    expect(musicBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'Music Player' })).not.toBeInTheDocument();
+
+    // Clicking Music opens it, Escape closes it
+    fireEvent.click(musicBtn);
+    expect(screen.getByRole('link', { name: 'Music Player' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('link', { name: 'Music Player' })).not.toBeInTheDocument();
+
+    // ArrowDown opens Acoustics dropdown
+    const acousticsLink = screen.getByRole('link', { name: 'Acoustics' });
+    fireEvent.keyDown(acousticsLink, { key: 'ArrowDown' });
+    expect(acousticsLink).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Acoustics Overview' })).toBeInTheDocument();
+
+    // Clicking Music closes Acoustics and opens Music
+    fireEvent.click(musicBtn);
+    expect(acousticsLink).toHaveAttribute('aria-expanded', 'false');
+    expect(musicBtn).toHaveAttribute('aria-expanded', 'true');
+
+    // Clicking Music again closes it
+    fireEvent.click(musicBtn);
+    expect(musicBtn).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('renders Acoustics section links inside mobile drawer', () => {
     render(
       <ThemeProvider>

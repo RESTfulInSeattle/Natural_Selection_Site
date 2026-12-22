@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
+import { formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import {
   allCatalogTracks,
@@ -61,6 +62,9 @@ export default function TopLibraryDrawer() {
     setVolume,
     toggleMute,
     setPlaybackRate,
+    playCounts = {},
+    activeListeners = 0,
+    getPlayCount,
   } = useAudio();
 
   const [activeTab, setActiveTab] = useState('library'); // 'queue' | 'library' | 'page'
@@ -115,6 +119,15 @@ export default function TopLibraryDrawer() {
             <span className="text-xs font-bold uppercase tracking-wider theme-muted shrink-0">
               Library &amp; Transport
             </span>
+            {activeListeners > 0 && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0"
+                aria-label={`${activeListeners} listening now`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+                {formatListenerLabel(activeListeners)}
+              </span>
+            )}
             {currentTrack && (
               <span className="text-xs theme-heading font-semibold truncate max-w-[160px] sm:max-w-xs">
                 • {currentTrack.mixTitle}
@@ -295,7 +308,14 @@ export default function TopLibraryDrawer() {
                               {track.mixTitle}
                             </p>
                             <p className="text-[11px] theme-muted truncate">
-                              {track.artistName} • {track.sourceLabel || track.genre}
+                              {track.artistName} • {track.sourceLabel || track.genre} •{' '}
+                              <span className="font-mono">
+                                {formatPlayCount(
+                                  getPlayCount
+                                    ? getPlayCount(track)
+                                    : (getTrackAnalyticsId(track) ? playCounts[getTrackAnalyticsId(track)] || 0 : 0)
+                                )}
+                              </span>
                             </p>
                           </div>
                         </div>

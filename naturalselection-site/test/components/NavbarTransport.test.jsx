@@ -146,6 +146,7 @@ describe('NavbarTransport component', () => {
       volume: 0,
       isMuted: true,
       audioError: null,
+      activeListeners: 3,
       togglePlayPause: mockTogglePlayPause,
       seek: mockSeek,
       skip: mockSkip,
@@ -155,9 +156,10 @@ describe('NavbarTransport component', () => {
 
     const { container } = render(<NavbarTransport />);
 
-    // Check title, artist, genre
+    // Check title, artist, genre, live listeners
     expect(screen.getByText('Long Journey Mix')).toBeInTheDocument();
     expect(screen.getByText('Drum & Bass')).toBeInTheDocument();
+    expect(screen.getByLabelText('3 listening now')).toBeInTheDocument();
 
     // Timestamp with hour format
     expect(screen.getByText('1:01:05')).toBeInTheDocument();

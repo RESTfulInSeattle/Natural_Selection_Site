@@ -60,6 +60,9 @@ Thumbs.db
 # Vercel & Deployment
 .vercel/
 
+# Runtime audio stats persistence
+.data/
+
 # WordPress & Legacy Backup Archives
 *.wpress
 *.tar.gz
