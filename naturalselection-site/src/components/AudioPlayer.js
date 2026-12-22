@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
+import { formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
 
 export function AudioPlayer({
   id,
@@ -38,6 +39,8 @@ export function AudioPlayer({
     setVolume,
     toggleMute,
     setPlaybackRate,
+    playCounts = {},
+    getPlayCount,
   } = useAudio();
 
   const [artworkError, setArtworkError] = useState(false);
@@ -135,6 +138,8 @@ export function AudioPlayer({
   };
 
   const progressPercent = cardDuration ? (cardCurrentTime / cardDuration) * 100 : 0;
+  const trackKey = getTrackAnalyticsId({ id, mp3Url });
+  const trackPlayCount = getPlayCount ? getPlayCount({ id, mp3Url }) : (trackKey ? playCounts[trackKey] || 0 : 0);
 
   return (
     <div className={`theme-card rounded-2xl p-4 sm:p-5 overflow-hidden transition-all duration-200 ${
@@ -190,7 +195,13 @@ export function AudioPlayer({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 flex-1 basis-36">
               <h4 className="theme-heading font-bold text-base sm:text-xl leading-snug break-words">{mixTitle}</h4>
-              <p className="theme-muted text-xs sm:text-sm font-semibold break-words">{artistName}</p>
+              <p className="theme-muted text-xs sm:text-sm font-semibold break-words">
+                {artistName}
+                <span className="mx-1.5 opacity-50">•</span>
+                <span className="font-mono text-[11px] sm:text-xs font-normal" data-testid="track-play-count">
+                  {formatPlayCount(trackPlayCount)}
+                </span>
+              </p>
             </div>
             {/* Queue & Direct Download Buttons */}
             <div className="flex items-center gap-1 shrink-0">

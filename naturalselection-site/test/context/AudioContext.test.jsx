@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, waitFor } from '@testing-library/react';
 import { AudioProvider, useAudio } from '@/context/AudioContext';
 
 function TestAudioConsumer() {
@@ -437,5 +437,98 @@ describe('AudioContext & AudioProvider', () => {
       screen.getByText('Clear Queue').click();
     });
     expect(screen.getByTestId('q-len').textContent).toBe('1');
+  });
+
+  it('tracks active listeners and per-track play counts across play, pause, resume, and leave', async () => {
+    const sentEvents = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init = {}) => {
+      if (init.method === 'POST') {
+        const payload = JSON.parse(init.body);
+        sentEvents.push(payload);
+        return {
+          ok: true,
+          json: async () => ({
+            activeListeners: payload.action === 'leave' ? 0 : 2,
+            plays: { 'track-1': 5 },
+            activeByTrack: payload.action === 'leave' ? {} : { 'track-1': 2 },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          activeListeners: 1,
+          plays: { 'track-1': 4 },
+          activeByTrack: { 'track-1': 1 },
+        }),
+      };
+    });
+
+    function StatsConsumer() {
+      const { activeListeners, getPlayCount, playTrack, pauseTrack, closePlayer } = useAudio();
+      return (
+        <div>
+          <span data-testid="listeners">{activeListeners}</span>
+          <span data-testid="plays-1">{getPlayCount('track-1')}</span>
+          <button
+            onClick={() =>
+              playTrack({
+                id: 'track-1',
+                mixTitle: 'Mix One',
+                mp3Url: 'https://test.com/1.mp3',
+              })
+            }
+          >
+            Play Track
+          </button>
+          <button onClick={pauseTrack}>Pause Track</button>
+          <button onClick={closePlayer}>Close Track</button>
+        </div>
+      );
+    }
+
+    render(
+      <AudioProvider>
+        <StatsConsumer />
+      </AudioProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('listeners').textContent).toBe('1');
+      expect(screen.getByTestId('plays-1').textContent).toBe('4');
+    });
+
+    // First play sends "play"
+    await act(async () => {
+      screen.getByText('Play Track').click();
+      await Promise.resolve();
+    });
+    expect(sentEvents.filter((e) => e.action === 'play')).toHaveLength(1);
+    expect(screen.getByTestId('plays-1').textContent).toBe('5');
+    expect(screen.getByTestId('listeners').textContent).toBe('2');
+
+    // Pause sends "leave"
+    await act(async () => {
+      screen.getByText('Pause Track').click();
+      await Promise.resolve();
+    });
+    expect(sentEvents.filter((e) => e.action === 'leave')).toHaveLength(1);
+
+    // Resuming same track sends "heartbeat" instead of incrementing play again
+    await act(async () => {
+      screen.getByText('Play Track').click();
+      await Promise.resolve();
+    });
+    expect(sentEvents.filter((e) => e.action === 'play')).toHaveLength(1);
+    expect(sentEvents.filter((e) => e.action === 'heartbeat')).toHaveLength(1);
+
+    // Close sends "leave"
+    await act(async () => {
+      screen.getByText('Close Track').click();
+      await Promise.resolve();
+    });
+    expect(sentEvents.filter((e) => e.action === 'leave')).toHaveLength(2);
+
+    fetchSpy.mockRestore();
   });
 });

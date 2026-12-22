@@ -2,17 +2,97 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { useAudio } from '@/context/AudioContext';
 import ThemeToggle from './ThemeToggle';
 import NavbarTransport from './NavbarTransport';
 import TopLibraryDrawer from './TopLibraryDrawer';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isAcousticsDropdownOpen, setIsAcousticsDropdownOpen] = useState(false);
-  const [isMusicDropdownOpen, setIsMusicDropdownOpen] = useState(false);
+  const [pinnedDropdown, setPinnedDropdown] = useState(null); // 'music' | 'acoustics' | null
+  const [hoveredDropdown, setHoveredDropdown] = useState(null); // 'music' | 'acoustics' | null
   const pathname = usePathname();
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  const navRef = useRef(null);
+  const { setLibraryOpen } = useAudio();
+
+  // Close menus whenever route changes without needing an effect setState
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setIsMenuOpen(false);
+    setPinnedDropdown(null);
+    setHoveredDropdown(null);
+  }
+
+  const isMusicDropdownOpen = pinnedDropdown === 'music' || hoveredDropdown === 'music';
+  const isAcousticsDropdownOpen = pinnedDropdown === 'acoustics' || hoveredDropdown === 'acoustics';
+
+  const closeAllDropdowns = () => {
+    setPinnedDropdown(null);
+    setHoveredDropdown(null);
+  };
+
+  const handleDropdownMouseEnter = (menu) => {
+    setHoveredDropdown(menu);
+    if (pinnedDropdown && pinnedDropdown !== menu) {
+      setPinnedDropdown(null);
+    }
+  };
+
+  const handleDropdownMouseLeave = (menu) => {
+    setHoveredDropdown((prev) => (prev === menu ? null : prev));
+  };
+
+  const handleMusicButtonClick = () => {
+    setLibraryOpen?.(false);
+    if (pinnedDropdown === 'music') {
+      closeAllDropdowns();
+    } else {
+      setPinnedDropdown('music');
+      setHoveredDropdown(null);
+    }
+  };
+
+  const handleDropdownBlur = (e, menu) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      setPinnedDropdown((prev) => (prev === menu ? null : prev));
+      setHoveredDropdown((prev) => (prev === menu ? null : prev));
+    }
+  };
+
+  const handleDropdownKeyDown = (e, menu) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setLibraryOpen?.(false);
+      setPinnedDropdown(menu);
+    }
+  };
+
+  useEffect(() => {
+    const handlePointerDown = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setPinnedDropdown(null);
+        setHoveredDropdown(null);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setPinnedDropdown(null);
+        setHoveredDropdown(null);
+        setIsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const getLogo = () => {
     if (pathname?.startsWith('/dj-services')) {
@@ -84,7 +164,10 @@ export default function Navigation() {
     'block px-4 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200';
 
   return (
-    <nav className="bg-white/80 dark:bg-[#07090d]/78 text-slate-800 dark:text-white sticky top-0 z-50 shadow-sm dark:shadow-2xl backdrop-blur-xl border-b border-slate-900/8 dark:border-white/12 transition-colors duration-200">
+    <nav
+      ref={navRef}
+      className="bg-white/80 dark:bg-[#07090d]/78 text-slate-800 dark:text-white sticky top-0 z-50 shadow-sm dark:shadow-2xl backdrop-blur-xl border-b border-slate-900/8 dark:border-white/12 transition-colors duration-200"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16 gap-2 sm:gap-4">
           {/* Logo & Transport Controls Group */}
@@ -120,32 +203,40 @@ export default function Navigation() {
               ))}
 
               {/* Music Dropdown */}
-              <div 
+              <div
                 className="relative"
-                onMouseEnter={() => setIsMusicDropdownOpen(true)}
-                onMouseLeave={() => setIsMusicDropdownOpen(false)}
+                onMouseEnter={() => handleDropdownMouseEnter('music')}
+                onMouseLeave={() => handleDropdownMouseLeave('music')}
+                onBlur={(e) => handleDropdownBlur(e, 'music')}
+                onKeyDown={(e) => handleDropdownKeyDown(e, 'music')}
               >
                 <button
-                  className={`${desktopLinkClass} flex items-center gap-1`}
+                  type="button"
+                  onClick={handleMusicButtonClick}
+                  aria-expanded={isMusicDropdownOpen}
+                  aria-haspopup="true"
+                  className={`${desktopLinkClass} flex items-center gap-1 cursor-pointer`}
                 >
                   Music
-                  <svg className="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg
+                    className={`w-4 h-4 transition-transform duration-200 ${isMusicDropdownOpen ? 'rotate-180' : ''}`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
                 </button>
-                
-                {/* Dropdown Menu */}
+
+                {/* Dropdown Menu (pt-1.5 acts as seamless hover bridge) */}
                 {isMusicDropdownOpen && (
-                  <div
-                    className="absolute right-0 mt-0 w-56 bg-white/92 dark:bg-[#0d1017]/92 rounded-xl shadow-xl dark:shadow-2xl border border-slate-900/10 dark:border-white/15 z-[9999] backdrop-blur-xl overflow-hidden"
-                    style={{ pointerEvents: 'auto', top: '100%' }}
-                  >
-                    <div className="py-1.5">
+                  <div className="absolute right-0 top-full pt-1.5 w-56 z-[9999]">
+                    <div className="bg-white dark:bg-[#0d1017] rounded-xl shadow-xl dark:shadow-2xl border border-slate-900/10 dark:border-white/15 ring-1 ring-black/5 dark:ring-white/10 overflow-hidden py-1.5">
                       {musicItems.map((item) => (
                         <Link
                           key={item.name}
                           href={item.href}
-                          onClick={() => setIsMusicDropdownOpen(false)}
+                          onClick={closeAllDropdowns}
                           className={dropdownItemClass}
                         >
                           {item.name}
@@ -159,31 +250,38 @@ export default function Navigation() {
               {/* Acoustics Dropdown */}
               <div
                 className="relative"
-                onMouseEnter={() => setIsAcousticsDropdownOpen(true)}
-                onMouseLeave={() => setIsAcousticsDropdownOpen(false)}
+                onMouseEnter={() => handleDropdownMouseEnter('acoustics')}
+                onMouseLeave={() => handleDropdownMouseLeave('acoustics')}
+                onBlur={(e) => handleDropdownBlur(e, 'acoustics')}
+                onKeyDown={(e) => handleDropdownKeyDown(e, 'acoustics')}
               >
                 <Link
                   href="/acoustics"
-                  onClick={() => setIsAcousticsDropdownOpen(false)}
+                  onClick={closeAllDropdowns}
+                  aria-expanded={isAcousticsDropdownOpen}
+                  aria-haspopup="true"
                   className={`${desktopLinkClass} flex items-center gap-1`}
                 >
                   Acoustics
-                  <svg className="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg
+                    className={`w-4 h-4 transition-transform duration-200 ${isAcousticsDropdownOpen ? 'rotate-180' : ''}`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
                 </Link>
 
+                {/* Dropdown Menu (pt-1.5 acts as seamless hover bridge) */}
                 {isAcousticsDropdownOpen && (
-                  <div
-                    className="absolute right-0 mt-0 w-60 bg-white/92 dark:bg-[#0d1017]/92 rounded-xl shadow-xl dark:shadow-2xl border border-slate-900/10 dark:border-white/15 z-[9999] backdrop-blur-xl overflow-hidden"
-                    style={{ pointerEvents: 'auto', top: '100%' }}
-                  >
-                    <div className="py-1.5">
+                  <div className="absolute right-0 top-full pt-1.5 w-60 z-[9999]">
+                    <div className="bg-white dark:bg-[#0d1017] rounded-xl shadow-xl dark:shadow-2xl border border-slate-900/10 dark:border-white/15 ring-1 ring-black/5 dark:ring-white/10 overflow-hidden py-1.5">
                       {acousticsItems.map((item) => (
                         <Link
                           key={item.name}
                           href={item.href}
-                          onClick={() => setIsAcousticsDropdownOpen(false)}
+                          onClick={closeAllDropdowns}
                           className={dropdownItemClass}
                         >
                           {item.name}

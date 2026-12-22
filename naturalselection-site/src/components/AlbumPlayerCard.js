@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
+import { formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import { SoundCloudPlayer, SpotifyPlayer, AppleMusicPlayer } from './MusicPlayers';
 
 export default function AlbumPlayerCard({ collection }) {
-  const { currentTrack, isPlaying, playCollection, addToQueue } = useAudio();
+  const { currentTrack, isPlaying, playCollection, addToQueue, playCounts = {}, getPlayCount } = useAudio();
   const [artworkError, setArtworkError] = useState(false);
   const [showEmbeds, setShowEmbeds] = useState(
     !collection.tracks || collection.tracks.length === 0
@@ -122,6 +123,13 @@ export default function AlbumPlayerCard({ collection }) {
                 </button>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] font-mono theme-muted hidden sm:inline">
+                    {formatPlayCount(
+                      getPlayCount
+                        ? getPlayCount(track)
+                        : (getTrackAnalyticsId(track) ? playCounts[getTrackAnalyticsId(track)] || 0 : 0)
+                    )}
+                  </span>
                   {track.durationLabel && (
                     <span className="text-xs font-mono theme-muted hidden sm:inline">
                       {track.durationLabel}

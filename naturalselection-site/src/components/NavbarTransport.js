@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { allCatalogTracks } from '@/data/mediaCatalog';
+import { formatCompactCount } from '@/lib/audioStats';
 
 export default function NavbarTransport() {
   const {
@@ -18,6 +19,7 @@ export default function NavbarTransport() {
     audioError,
     queue = [],
     isLibraryOpen = false,
+    activeListeners = 0,
     setLibraryOpen,
     playCollection,
     nextTrack,
@@ -78,6 +80,16 @@ export default function NavbarTransport() {
         >
           <span className="hidden xs:inline sm:inline">Player</span>
           <span className="hidden md:inline theme-muted font-normal">• Library</span>
+          {activeListeners > 0 && (
+            <span
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono tabular-nums"
+              title={`${activeListeners} ${activeListeners === 1 ? 'listener' : 'listeners'} playing now`}
+              aria-label={`${activeListeners} listening now`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+              {formatCompactCount(activeListeners)}
+            </span>
+          )}
         </button>
       </div>
     );
@@ -243,6 +255,18 @@ export default function NavbarTransport() {
           </svg>
         )}
       </button>
+
+      {/* Live Listener Count Badge */}
+      {activeListeners > 0 && (
+        <span
+          className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono tabular-nums shrink-0"
+          title={`${activeListeners} ${activeListeners === 1 ? 'listener' : 'listeners'} playing now`}
+          aria-label={`${activeListeners} listening now`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+          {formatCompactCount(activeListeners)}
+        </span>
+      )}
 
       {/* Library & Queue Drawer Toggle */}
       <button

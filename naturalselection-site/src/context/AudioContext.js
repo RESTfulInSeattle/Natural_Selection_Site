@@ -1,6 +1,13 @@
 'use client';
 
 import { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
+import {
+  AUDIO_STATS_ENDPOINT,
+  HEARTBEAT_INTERVAL_MS,
+  STATS_POLL_INTERVAL_MS,
+  getTrackAnalyticsId,
+  createListenerSessionId,
+} from '@/lib/audioStats';
 
 const AudioContext = createContext(null);
 
@@ -30,16 +37,106 @@ export function AudioProvider({ children }) {
   const [pageCollection, setPageCollection] = useState(null);
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
 
+  // Listener presence & per-track play counts
+  const [playCounts, setPlayCounts] = useState({});
+  const [activeListeners, setActiveListeners] = useState(0);
+  const [activeListenersByTrack, setActiveListenersByTrack] = useState({});
+
   const audioRef = useRef(null);
+  const sessionIdRef = useRef(null);
+  const countedTrackKeyRef = useRef(null);
+  const isListenerActiveRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   // Keep latest state accessible inside native audio event listeners without re-binding
   const latestRef = useRef({});
+
+  const getSessionId = useCallback(() => {
+    if (!sessionIdRef.current) {
+      sessionIdRef.current = createListenerSessionId();
+    }
+    return sessionIdRef.current;
+  }, []);
+
+  const applyStatsSnapshot = useCallback((snapshot) => {
+    if (!isMountedRef.current || !snapshot || typeof snapshot !== 'object') return;
+    if (typeof snapshot.activeListeners === 'number' && Number.isFinite(snapshot.activeListeners)) {
+      setActiveListeners(Math.max(0, Math.floor(snapshot.activeListeners)));
+    }
+    if (snapshot.plays && typeof snapshot.plays === 'object') {
+      setPlayCounts(snapshot.plays);
+    }
+    if (snapshot.activeByTrack && typeof snapshot.activeByTrack === 'object') {
+      setActiveListenersByTrack(snapshot.activeByTrack);
+    }
+  }, []);
+
+  const fetchAudioStats = useCallback(async () => {
+    if (typeof fetch !== 'function') return;
+    try {
+      const response = await fetch(AUDIO_STATS_ENDPOINT, {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      if (!response?.ok) return;
+      const snapshot = await response.json();
+      applyStatsSnapshot(snapshot);
+    } catch {
+      // Ignore transient network errors or test environments without an API server
+    }
+  }, [applyStatsSnapshot]);
+
+  const sendStatsEvent = useCallback(async (payload, { useBeacon = false } = {}) => {
+    const body = JSON.stringify(payload);
+    if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try {
+        const blob = new Blob([body], { type: 'application/json' });
+        if (navigator.sendBeacon(AUDIO_STATS_ENDPOINT, blob)) {
+          return;
+        }
+      } catch {
+        // Fall through to fetch
+      }
+    }
+
+    if (typeof fetch !== 'function') return;
+    try {
+      const response = await fetch(AUDIO_STATS_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: useBeacon,
+      });
+      if (!response?.ok) return;
+      const snapshot = await response.json();
+      applyStatsSnapshot(snapshot);
+    } catch {
+      // Ignore transient network errors or test environments without an API server
+    }
+  }, [applyStatsSnapshot]);
+
+  const reportLeave = useCallback(({ useBeacon = false } = {}) => {
+    if (!isListenerActiveRef.current) return;
+    isListenerActiveRef.current = false;
+    const sessionId = sessionIdRef.current;
+    if (!sessionId) return;
+    sendStatsEvent({ action: 'leave', sessionId }, { useBeacon });
+  }, [sendStatsEvent]);
+
+  const getPlayCount = useCallback((trackOrId) => {
+    const trackId = typeof trackOrId === 'string' ? trackOrId : getTrackAnalyticsId(trackOrId);
+    if (!trackId) return 0;
+    const count = playCounts[trackId];
+    return typeof count === 'number' && Number.isFinite(count) && count >= 0 ? count : 0;
+  }, [playCounts]);
 
   const startAudioElement = useCallback((track) => {
     const audio = audioRef.current;
     if (!audio || !track) return;
 
+    countedTrackKeyRef.current = null;
     setCurrentTrack(track);
+    latestRef.current = { ...latestRef.current, currentTrack: track };
     setAudioError(false);
     setIsLoading(true);
     setCurrentTime(0);
@@ -202,6 +299,7 @@ export function AudioProvider({ children }) {
     if (!q || q.length === 0) return false;
 
     if (fromEnded && repeat === 'one' && audioRef.current) {
+      countedTrackKeyRef.current = null;
       audioRef.current.currentTime = 0;
       setCurrentTime(0);
       audioRef.current.play().catch(() => {
@@ -331,6 +429,8 @@ export function AudioProvider({ children }) {
   }, []);
 
   const closePlayer = useCallback(() => {
+    reportLeave();
+    countedTrackKeyRef.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.removeAttribute('src');
@@ -343,7 +443,7 @@ export function AudioProvider({ children }) {
     setDuration(0);
     setAudioError(false);
     setQueueIndex(-1);
-  }, []);
+  }, [reportLeave]);
 
   useEffect(() => {
     latestRef.current = {
@@ -384,18 +484,21 @@ export function AudioProvider({ children }) {
     const handleEnded = () => {
       const advanced = nextTrack(true);
       if (!advanced) {
+        reportLeave();
         setIsPlaying(false);
         setCurrentTime(0);
       }
     };
 
     const handleError = () => {
+      reportLeave();
       setIsLoading(false);
       setAudioError(true);
       setIsPlaying(false);
     };
 
     const handlePause = () => {
+      reportLeave();
       setIsPlaying(false);
     };
 
@@ -403,6 +506,24 @@ export function AudioProvider({ children }) {
       setIsPlaying(true);
       setIsLoading(false);
       setAudioError(false);
+
+      const activeTrack = latestRef.current.currentTrack;
+      const trackId = getTrackAnalyticsId(activeTrack);
+      if (!trackId) return;
+
+      const sessionId = getSessionId();
+      isListenerActiveRef.current = true;
+
+      if (countedTrackKeyRef.current !== trackId) {
+        countedTrackKeyRef.current = trackId;
+        setPlayCounts((prev) => ({
+          ...prev,
+          [trackId]: (prev[trackId] || 0) + 1,
+        }));
+        sendStatsEvent({ action: 'play', trackId, sessionId });
+      } else {
+        sendStatsEvent({ action: 'heartbeat', trackId, sessionId });
+      }
     };
 
     audio.addEventListener('loadedmetadata', handleLoadedMetadata);
@@ -424,7 +545,48 @@ export function AudioProvider({ children }) {
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('play', handlePlay);
     };
-  }, [nextTrack]);
+  }, [nextTrack, getSessionId, sendStatsEvent, reportLeave]);
+
+  // Fetch initial stats and poll periodically for live listener counts
+  useEffect(() => {
+    isMountedRef.current = true;
+    const initialTimer = setTimeout(() => {
+      void fetchAudioStats();
+    }, 0);
+    const pollTimer = setInterval(() => {
+      void fetchAudioStats();
+    }, STATS_POLL_INTERVAL_MS);
+
+    const handlePageHide = () => {
+      reportLeave({ useBeacon: true });
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
+
+    return () => {
+      isMountedRef.current = false;
+      clearTimeout(initialTimer);
+      clearInterval(pollTimer);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
+      reportLeave({ useBeacon: true });
+    };
+  }, [fetchAudioStats, reportLeave]);
+
+  // Send periodic heartbeat while audio is actively playing
+  useEffect(() => {
+    if (!isPlaying || !currentTrack) return;
+    const trackId = getTrackAnalyticsId(currentTrack);
+    if (!trackId) return;
+
+    const sessionId = getSessionId();
+    const heartbeatTimer = setInterval(() => {
+      isListenerActiveRef.current = true;
+      sendStatsEvent({ action: 'heartbeat', trackId, sessionId });
+    }, HEARTBEAT_INTERVAL_MS);
+
+    return () => clearInterval(heartbeatTimer);
+  }, [isPlaying, currentTrack, getSessionId, sendStatsEvent]);
 
   // Synchronize Media Session API for mobile lock screens and keyboard media controls
   useEffect(() => {
@@ -474,6 +636,11 @@ export function AudioProvider({ children }) {
     repeatMode,
     pageCollection,
     isLibraryOpen,
+    playCounts,
+    activeListeners,
+    activeListenersByTrack,
+    getPlayCount,
+    refreshStats: fetchAudioStats,
     playTrack,
     playCollection,
     addToQueue,
