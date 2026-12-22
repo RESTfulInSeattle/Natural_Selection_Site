@@ -31,6 +31,22 @@ describe('djMixes data module', () => {
       expect(urls.mp3Url).toContain('ExplicitTrack.mp3');
       expect(urls.artworkUrl).toContain('ExplicitCover.jpg');
     });
+
+    it('respects custom baseUrl and basePrefix options', () => {
+      const urls = buildMixUrls('winter-soulstic', 'Winter Soulstice', {
+        baseUrl: 'https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com/',
+        basePrefix: '',
+        mp3Prefix: 'Clayton The Chemist',
+        artworkPrefix: 'Clayton The Chemist',
+      });
+      expect(urls.mp3Url).toBe(
+        'https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com/winter-soulstic/Clayton%20The%20Chemist%20-%20Winter%20Soulstice.mp3'
+      );
+      expect(urls.artworkUrl).toBe(
+        'https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com/winter-soulstic/Clayton%20The%20Chemist%20-%20Winter%20Soulstice.jpg'
+      );
+      expect(urls.downloadUrl).toBe(urls.mp3Url);
+    });
   });
 
   describe('djMixData structure', () => {
@@ -68,7 +84,12 @@ describe('djMixes data module', () => {
 
       expect(allMixes.length).toBe(totalCount);
       expect(allMixes.map((m) => m.id)).toEqual(
-        expect.arrayContaining(['just-do-you', 'in-the-lab-podcast-003', 'sister-soul'])
+        expect.arrayContaining([
+          'just-do-you',
+          'in-the-lab-podcast-003',
+          'winter-soulstice',
+          'sister-soul',
+        ])
       );
     });
   });

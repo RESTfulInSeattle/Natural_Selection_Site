@@ -3,9 +3,12 @@
 
 import { MEDIA_BASE_URL } from './mediaConfig';
 
+export const CLAYTON_MIXES_BASE_URL =
+  'https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com';
+
 /**
  * Helper to build properly encoded S3 URLs for a mix's MP3 and artwork
- * under `clayton-the-chemist/dj-mixes/<folder>/`.
+ * under `clayton-the-chemist/dj-mixes/<folder>/` (or a custom bucket/prefix).
  */
 export function buildMixUrls(folderName, mixName, options = {}) {
   const artworkExt = options.artworkExt || 'jpg';
@@ -13,17 +16,18 @@ export function buildMixUrls(folderName, mixName, options = {}) {
   const artworkPrefix = options.artworkPrefix || 'Clayton the Chemist';
   const mp3Name = options.mp3Name || `${mp3Prefix} - ${mixName}.mp3`;
   const artworkName = options.artworkName || `${artworkPrefix} - ${mixName}.${artworkExt}`;
+  const baseUrl = (options.baseUrl || MEDIA_BASE_URL).replace(/\/$/, '');
   const basePrefix = options.basePrefix !== undefined ? options.basePrefix : 'clayton-the-chemist/dj-mixes';
   const encodedPrefix = basePrefix
-    ? `${basePrefix.split('/').map(encodeURIComponent).join('/')}/`
+    ? `${basePrefix.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/`
     : '';
   const encodedFolder = encodeURIComponent(folderName);
   const encodedMp3 = encodeURIComponent(mp3Name);
   const encodedArtwork = encodeURIComponent(artworkName);
   return {
-    mp3Url: `${MEDIA_BASE_URL}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
-    artworkUrl: `${MEDIA_BASE_URL}/${encodedPrefix}${encodedFolder}/${encodedArtwork}`,
-    downloadUrl: `${MEDIA_BASE_URL}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
+    mp3Url: `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
+    artworkUrl: `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodedArtwork}`,
+    downloadUrl: `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
   };
 }
 
@@ -77,6 +81,26 @@ export const djMixData = {
     },
   ],
   'Drum & Bass': [
+    {
+      id: 'winter-soulstice',
+      mixTitle: 'Winter Soulstice',
+      artistName: 'Drum & Bass',
+      collectionTitle: 'Clayton The Chemist DJ Mixes',
+      description: 'Soulful drum and bass mix by Clayton The Chemist.',
+      genre: 'Drum & Bass',
+      sourceSection: 'clayton-mixes',
+      sourceLabel: 'Clayton Mixes',
+      sourceRoute: '/clayton-the-chemist#dj-mixes',
+      mediaType: 'dj-mix',
+      downloadable: true,
+      // Note: S3 folder name is spelled `winter-soulstic` in the bucket
+      ...buildMixUrls('winter-soulstic', 'Winter Soulstice', {
+        baseUrl: CLAYTON_MIXES_BASE_URL,
+        basePrefix: '',
+        mp3Prefix: 'Clayton The Chemist',
+        artworkPrefix: 'Clayton The Chemist',
+      }),
+    },
     {
       id: 'in-the-lab-podcast-003',
       mixTitle: 'In The Lab Podcast 003',

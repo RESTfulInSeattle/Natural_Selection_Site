@@ -8,8 +8,9 @@ import { useAudio } from '@/context/AudioContext';
 export default function TabbedDJMixes() {
   const { playCollection, addToQueue, registerPageTracks } = useAudio();
   const tabs = Object.keys(djMixData);
-  const [activeTab, setActiveTab] = useState(tabs[0] || 'House');
-  const [loadedTabs, setLoadedTabs] = useState(new Set([tabs[0] || 'House']));
+  const defaultTab = djMixData['Drum & Bass'] ? 'Drum & Bass' : tabs[0] || 'House';
+  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [loadedTabs, setLoadedTabs] = useState(new Set([defaultTab]));
 
   useEffect(() => {
     registerPageTracks?.({

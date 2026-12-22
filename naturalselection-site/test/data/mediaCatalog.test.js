@@ -67,7 +67,7 @@ describe('mediaCatalog and S3 data modules', () => {
       'Natural Selection Albums',
       'Catalog',
     ]);
-    expect(allCatalogTracks).toHaveLength(51);
+    expect(allCatalogTracks).toHaveLength(52);
     expect(allCatalogCollections.length).toBeGreaterThanOrEqual(11);
 
     const djServiceResults = filterCatalogTracks({ source: 'dj-services' });

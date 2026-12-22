@@ -14,9 +14,8 @@ describe('TabbedDJMixes & DJMixGrid components', () => {
     );
 
     Object.keys(djMixData).forEach((genre) => {
-      expect(screen.getByText(genre)).toBeInTheDocument();
       const count = djMixData[genre].length.toString();
-      expect(screen.getAllByText(count).length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: new RegExp(`^${genre}\\s*${count}$`) })).toBeInTheDocument();
     });
   });
 
@@ -27,18 +26,19 @@ describe('TabbedDJMixes & DJMixGrid components', () => {
       </AudioProvider>
     );
 
-    // Initial default tab is House
-    const firstHouseMix = djMixData['House'][0].mixTitle;
-    expect(screen.getByText(firstHouseMix)).toBeInTheDocument();
+    // Initial default tab is Drum & Bass with Winter Soulstice at the top
+    const firstDnbMix = djMixData['Drum & Bass'][0].mixTitle;
+    expect(firstDnbMix).toBe('Winter Soulstice');
+    expect(screen.getAllByRole('heading', { level: 4 })[0]).toHaveTextContent('Winter Soulstice');
 
-    // Click Drum & Bass tab
-    const dnbTab = screen.getByText('Drum & Bass');
+    // Click House tab
+    const houseTab = screen.getByRole('button', { name: /^House\s*\d+$/ });
     act(() => {
-      dnbTab.click();
+      houseTab.click();
     });
 
-    const firstDnbMix = djMixData['Drum & Bass'][0].mixTitle;
-    expect(screen.getByText(firstDnbMix)).toBeInTheDocument();
+    const firstHouseMix = djMixData['House'][0].mixTitle;
+    expect(screen.getByText(firstHouseMix)).toBeInTheDocument();
   });
 
   it('DJMixGrid renders standalone mix cards', () => {
