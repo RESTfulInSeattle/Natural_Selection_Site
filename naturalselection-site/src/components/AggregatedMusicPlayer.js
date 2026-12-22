@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { useAudio } from '@/context/AudioContext';
-import { formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
+import { SHOW_PLAY_COUNTS, formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import {
   SOURCE_CATEGORIES,
@@ -184,9 +184,11 @@ export default function AggregatedMusicPlayer() {
                       />
                       {formatListenerLabel(activeListeners)}
                     </span>
-                    <span className="text-xs font-mono theme-muted">
-                      {formatPlayCount(resolvePlayCount(currentTrack))}
-                    </span>
+                    {SHOW_PLAY_COUNTS && (
+                      <span className="text-xs font-mono theme-muted">
+                        {formatPlayCount(resolvePlayCount(currentTrack))}
+                      </span>
+                    )}
                     {currentTrack.sourceLabel && (
                       <span className="text-xs theme-muted">{currentTrack.sourceLabel}</span>
                     )}
@@ -523,8 +525,13 @@ export default function AggregatedMusicPlayer() {
                             {track.mixTitle}
                           </h3>
                           <p className="text-xs theme-muted truncate">
-                            {track.artistName} • {track.genre} • {track.sourceLabel} •{' '}
-                            <span className="font-mono">{formatPlayCount(resolvePlayCount(track))}</span>
+                            {track.artistName} • {track.genre} • {track.sourceLabel}
+                            {SHOW_PLAY_COUNTS && (
+                              <>
+                                {' '}•{' '}
+                                <span className="font-mono">{formatPlayCount(resolvePlayCount(track))}</span>
+                              </>
+                            )}
                           </p>
                         </div>
                       </div>

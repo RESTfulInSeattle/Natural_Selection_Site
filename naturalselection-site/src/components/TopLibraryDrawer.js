@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
-import { formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
+import { SHOW_PLAY_COUNTS, formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import {
   allCatalogTracks,
@@ -308,14 +308,19 @@ export default function TopLibraryDrawer() {
                               {track.mixTitle}
                             </p>
                             <p className="text-[11px] theme-muted truncate">
-                              {track.artistName} • {track.sourceLabel || track.genre} •{' '}
-                              <span className="font-mono">
-                                {formatPlayCount(
-                                  getPlayCount
-                                    ? getPlayCount(track)
-                                    : (getTrackAnalyticsId(track) ? playCounts[getTrackAnalyticsId(track)] || 0 : 0)
-                                )}
-                              </span>
+                              {track.artistName} • {track.sourceLabel || track.genre}
+                              {SHOW_PLAY_COUNTS && (
+                                <>
+                                  {' '}•{' '}
+                                  <span className="font-mono">
+                                    {formatPlayCount(
+                                      getPlayCount
+                                        ? getPlayCount(track)
+                                        : (getTrackAnalyticsId(track) ? playCounts[getTrackAnalyticsId(track)] || 0 : 0)
+                                    )}
+                                  </span>
+                                </>
+                              )}
                             </p>
                           </div>
                         </div>

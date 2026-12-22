@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useAudio } from '@/context/AudioContext';
 import { allCatalogTracks } from '@/data/mediaCatalog';
-import { formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
+import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
 
 const FEATURED_TRACKS = allCatalogTracks.slice(0, 4);
 
@@ -70,13 +70,15 @@ export default function HomeFeaturedListen() {
                       {track.mixTitle}
                     </h3>
                     <p className="text-xs theme-muted truncate">{track.artistName}</p>
-                    <p className="text-[11px] font-mono theme-muted mt-0.5">
-                      {formatPlayCount(
-                        getPlayCount
-                          ? getPlayCount(track)
-                          : (getTrackAnalyticsId(track) ? playCounts[getTrackAnalyticsId(track)] || 0 : 0)
-                      )}
-                    </p>
+                    {SHOW_PLAY_COUNTS && (
+                      <p className="text-[11px] font-mono theme-muted mt-0.5">
+                        {formatPlayCount(
+                          getPlayCount
+                            ? getPlayCount(track)
+                            : (getTrackAnalyticsId(track) ? playCounts[getTrackAnalyticsId(track)] || 0 : 0)
+                        )}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <button

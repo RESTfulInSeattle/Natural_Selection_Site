@@ -35,7 +35,7 @@ describe('AudioPlayer card component', () => {
 
     expect(screen.getByText('Deep Grooves')).toBeInTheDocument();
     expect(screen.getByText('Clayton The Chemist')).toBeInTheDocument();
-    expect(screen.getByTestId('track-play-count').textContent).toBe('0 plays');
+    expect(screen.queryByTestId('track-play-count')).not.toBeInTheDocument();
     expect(screen.getByText('Deep soulful house mix for testing.')).toBeInTheDocument();
     const img = screen.getByAltText('Deep Grooves artwork');
     expect(img).toBeInTheDocument();

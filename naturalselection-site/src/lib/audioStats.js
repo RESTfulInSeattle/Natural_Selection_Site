@@ -1,6 +1,8 @@
 export const AUDIO_STATS_ENDPOINT = '/api/audio-stats';
 export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const STATS_POLL_INTERVAL_MS = 30_000;
+// Temporarily hide play counts in the UI while persistent stats storage is being set up
+export const SHOW_PLAY_COUNTS = false;
 
 export function getTrackAnalyticsId(track) {
   if (!track) return null;
