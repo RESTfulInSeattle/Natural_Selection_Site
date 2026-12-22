@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
-import { formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
+import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
 
 export function AudioPlayer({
   id,
@@ -197,10 +197,14 @@ export function AudioPlayer({
               <h4 className="theme-heading font-bold text-base sm:text-xl leading-snug break-words">{mixTitle}</h4>
               <p className="theme-muted text-xs sm:text-sm font-semibold break-words">
                 {artistName}
-                <span className="mx-1.5 opacity-50">•</span>
-                <span className="font-mono text-[11px] sm:text-xs font-normal" data-testid="track-play-count">
-                  {formatPlayCount(trackPlayCount)}
-                </span>
+                {SHOW_PLAY_COUNTS && (
+                  <>
+                    <span className="mx-1.5 opacity-50">•</span>
+                    <span className="font-mono text-[11px] sm:text-xs font-normal" data-testid="track-play-count">
+                      {formatPlayCount(trackPlayCount)}
+                    </span>
+                  </>
+                )}
               </p>
             </div>
             {/* Queue & Direct Download Buttons */}
