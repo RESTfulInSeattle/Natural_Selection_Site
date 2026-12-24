@@ -1,0 +1,152 @@
+import { NextResponse } from 'next/server';
+import { getAdminSessionFromRequest } from '@/lib/adminAuth';
+import { getStatsSnapshot } from '@/lib/audioStatsStore';
+import { getCustomTracks } from '@/lib/dynamicCatalogStore';
+import { allCatalogTracks, mergeCatalogTracks } from '@/data/mediaCatalog';
+import { getTrackAnalyticsId } from '@/lib/audioStats';
+
+export const dynamic = 'force-dynamic';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+};
+
+function buildLastNDaysSeries(dailyPlays = {}, days = 14, nowMs = Date.now()) {
+  const series = [];
+  const baseDate = new Date(nowMs);
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const d = new Date(Date.UTC(baseDate.getUTCFullYear(), baseDate.getUTCMonth(), baseDate.getUTCDate() - i));
+    const dayKey = d.toISOString().slice(0, 10);
+    series.push({
+      date: dayKey,
+      plays: Number(dailyPlays[dayKey]) || 0,
+    });
+  }
+  return series;
+}
+
+export async function GET(request) {
+  const session = getAdminSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  try {
+    const [stats, customCatalog] = await Promise.all([
+      getStatsSnapshot(),
+      getCustomTracks(),
+    ]);
+
+    const combinedTracks = mergeCatalogTracks(allCatalogTracks, customCatalog.tracks);
+    const trackMap = new Map();
+    for (const track of combinedTracks) {
+      const analyticsId = getTrackAnalyticsId(track);
+      if (analyticsId) {
+        trackMap.set(analyticsId, track);
+      }
+    }
+
+    const allTrackIds = new Set([
+      ...trackMap.keys(),
+      ...Object.keys(stats.plays || {}),
+      ...Object.keys(stats.downloads || {}),
+      ...Object.keys(stats.listeningSeconds || {}),
+      ...Object.keys(stats.activeByTrack || {}),
+    ]);
+
+    const trackRows = [];
+    const bySection = {};
+    let totalPlays = 0;
+    let totalDownloads = 0;
+    let totalListeningSeconds = 0;
+
+    for (const id of allTrackIds) {
+      const meta = trackMap.get(id);
+      const plays = Number(stats.plays?.[id]) || 0;
+      const downloads = Number(stats.downloads?.[id]) || 0;
+      const listeningSeconds = Number(stats.listeningSeconds?.[id]) || 0;
+      const activeNow = Number(stats.activeByTrack?.[id]) || 0;
+      const lastPlayedAt = stats.lastPlayedAt?.[id] || null;
+      const sourceSection = meta?.sourceSection || 'other';
+      const sourceLabel = meta?.sourceLabel || 'Other';
+
+      totalPlays += plays;
+      totalDownloads += downloads;
+      totalListeningSeconds += listeningSeconds;
+
+      if (!bySection[sourceSection]) {
+        bySection[sourceSection] = {
+          section: sourceSection,
+          label: sourceLabel,
+          plays: 0,
+          downloads: 0,
+          listeningSeconds: 0,
+          trackCount: 0,
+        };
+      }
+      bySection[sourceSection].plays += plays;
+      bySection[sourceSection].downloads += downloads;
+      bySection[sourceSection].listeningSeconds += listeningSeconds;
+      bySection[sourceSection].trackCount += 1;
+
+      trackRows.push({
+        id,
+        title: meta?.mixTitle || id,
+        artistName: meta?.artistName || 'Unknown Artist',
+        genre: meta?.genre || '—',
+        sourceSection,
+        sourceLabel,
+        artworkUrl: meta?.artworkUrl || null,
+        isCustomUpload: Boolean(meta?.isCustomUpload),
+        plays,
+        downloads,
+        listeningSeconds,
+        activeNow,
+        lastPlayedAt,
+      });
+    }
+
+    trackRows.sort((a, b) => {
+      if (b.activeNow !== a.activeNow) return b.activeNow - a.activeNow;
+      if (b.plays !== a.plays) return b.plays - a.plays;
+      if (b.listeningSeconds !== a.listeningSeconds) return b.listeningSeconds - a.listeningSeconds;
+      return a.title.localeCompare(b.title);
+    });
+
+    const dailySeries = buildLastNDaysSeries(stats.dailyPlays || {}, 14);
+    const playsLast7Days = dailySeries.slice(-7).reduce((sum, d) => sum + d.plays, 0);
+
+    return NextResponse.json(
+      {
+        summary: {
+          activeListeners: stats.activeListeners || 0,
+          totalPlays,
+          playsLast7Days,
+          totalDownloads,
+          totalListeningSeconds,
+          totalCatalogTracks: combinedTracks.length,
+          customUploadedTracks: customCatalog.tracks.length,
+          statsStorage: stats.storage,
+          catalogStorage: customCatalog.storage,
+          updatedAt: stats.updatedAt,
+        },
+        dailySeries,
+        sectionBreakdown: Object.values(bySection).sort((a, b) => b.plays - a.plays),
+        tracks: trackRows,
+        recentEvents: (stats.recentEvents || []).map((ev) => ({
+          ...ev,
+          trackTitle: trackMap.get(ev.trackId)?.mixTitle || ev.trackId,
+        })),
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      { error: err?.message || 'Unable to compile admin analytics' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
+}

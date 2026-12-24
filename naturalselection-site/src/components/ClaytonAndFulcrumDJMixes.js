@@ -1,37 +1,57 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { AudioPlayer } from './AudioPlayer';
 import {
   claytonAndFulcrumMixData,
-  allClaytonAndFulcrumMixes,
   CLAYTON_FULCRUM_MIXES_BUCKET,
   CLAYTON_FULCRUM_MIXES_REGION,
 } from '@/data/claytonAndFulcrumMixes';
 import { useAudio } from '@/context/AudioContext';
 
 export default function ClaytonAndFulcrumDJMixes() {
-  const { playCollection, addToQueue, registerPageTracks } = useAudio();
-  const tabs = Object.keys(claytonAndFulcrumMixData);
+  const { playCollection, addToQueue, registerPageTracks, customTracks = [] } = useAudio();
+
+  const mergedCfMixData = useMemo(() => {
+    const map = {};
+    for (const [ep, items] of Object.entries(claytonAndFulcrumMixData)) {
+      map[ep] = [...items];
+    }
+    for (const track of customTracks) {
+      if (track?.sourceSection !== 'clayton-and-fulcrum-mixes') continue;
+      const g = track.genre || 'Episode 1';
+      if (!map[g]) map[g] = [];
+      const existingIdx = map[g].findIndex((m) => m.id === track.id);
+      if (existingIdx >= 0) {
+        map[g][existingIdx] = track;
+      } else {
+        map[g] = [track, ...map[g]];
+      }
+    }
+    return map;
+  }, [customTracks]);
+
+  const mergedAllCfMixes = useMemo(() => Object.values(mergedCfMixData).flat(), [mergedCfMixData]);
+  const tabs = Object.keys(mergedCfMixData);
   const [activeTab, setActiveTab] = useState(tabs[0] || '');
   const [loadedTabs, setLoadedTabs] = useState(() => new Set(tabs[0] ? [tabs[0]] : []));
 
   useEffect(() => {
-    if (allClaytonAndFulcrumMixes.length > 0) {
+    if (mergedAllCfMixes.length > 0) {
       registerPageTracks?.({
         title: 'Clayton & Fulcrum — DJ Mixes',
         route: '/clayton-and-fulcrum#dj-mixes',
-        tracks: allClaytonAndFulcrumMixes,
+        tracks: mergedAllCfMixes,
       });
     }
-  }, [registerPageTracks]);
+  }, [registerPageTracks, mergedAllCfMixes]);
 
   const handleTabSwitch = (tab) => {
     setActiveTab(tab);
     setLoadedTabs((prev) => new Set([...prev, tab]));
   };
 
-  if (tabs.length === 0 || allClaytonAndFulcrumMixes.length === 0) {
+  if (tabs.length === 0 || mergedAllCfMixes.length === 0) {
     return (
       <div className="theme-card-glass rounded-2xl p-6 sm:p-8 overflow-hidden">
         <div className="mb-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
@@ -64,7 +84,7 @@ export default function ClaytonAndFulcrumDJMixes() {
     );
   }
 
-  const activeMixes = claytonAndFulcrumMixData[activeTab] || [];
+  const activeMixes = mergedCfMixData[activeTab] || [];
 
   return (
     <div className="theme-card-glass rounded-2xl p-4 sm:p-8 overflow-hidden">
@@ -95,7 +115,7 @@ export default function ClaytonAndFulcrumDJMixes() {
         {/* Tab Selection */}
         <div className="flex flex-wrap gap-2 theme-card-subtle p-1.5 rounded-xl self-start lg:self-center">
           {tabs.map((tab) => {
-            const count = claytonAndFulcrumMixData[tab]?.length || 0;
+            const count = mergedCfMixData[tab]?.length || 0;
             const isActive = activeTab === tab;
             return (
               <button

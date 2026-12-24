@@ -8,7 +8,7 @@ import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import {
-  SOURCE_CATEGORIES,
+  buildSourceCategories,
   allCatalogTracks,
   allCatalogCollections,
   filterCatalogTracks,
@@ -71,46 +71,60 @@ export default function AggregatedMusicPlayer() {
     playCounts = {},
     activeListeners = 0,
     getPlayCount,
+    trackDownload,
+    catalogTracks = allCatalogTracks,
+    catalogCollections = allCatalogCollections,
   } = useAudio();
 
+  const sourceCategories = useMemo(
+    () => buildSourceCategories(catalogTracks),
+    [catalogTracks]
+  );
+
   const [sourceFilter, setSourceFilter] = useState(
-    SOURCE_CATEGORIES.some((c) => c.id === initialSource) ? initialSource : 'all'
+    buildSourceCategories(catalogTracks).some((c) => c.id === initialSource) ? initialSource : 'all'
   );
   const [genreFilter, setGenreFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('tracks'); // 'tracks' | 'collections'
   const progressBarRef = useRef(null);
 
-  const genres = useMemo(() => getCatalogGenres(sourceFilter), [sourceFilter]);
+  const genres = useMemo(
+    () => getCatalogGenres(sourceFilter, catalogTracks),
+    [sourceFilter, catalogTracks]
+  );
 
   const filteredTracks = useMemo(
     () =>
-      filterCatalogTracks({
-        source: sourceFilter,
-        genre: genreFilter,
-        query: searchQuery,
-      }),
-    [sourceFilter, genreFilter, searchQuery]
+      filterCatalogTracks(
+        {
+          source: sourceFilter,
+          genre: genreFilter,
+          query: searchQuery,
+        },
+        catalogTracks
+      ),
+    [sourceFilter, genreFilter, searchQuery, catalogTracks]
   );
 
   const filteredCollections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allCatalogCollections.filter((col) => {
+    return catalogCollections.filter((col) => {
       if (sourceFilter !== 'all' && col.sourceSection !== sourceFilter) return false;
       if (!q) return true;
       return `${col.title} ${col.artistName} ${col.genre} ${col.description}`
         .toLowerCase()
         .includes(q);
     });
-  }, [sourceFilter, searchQuery]);
+  }, [sourceFilter, searchQuery, catalogCollections]);
 
   useEffect(() => {
     registerPageTracks?.({
       title: 'Aggregated Music Catalog',
       route: '/music-player',
-      tracks: allCatalogTracks,
+      tracks: catalogTracks,
     });
-  }, [registerPageTracks]);
+  }, [registerPageTracks, catalogTracks]);
 
   const formatTime = useCallback((timeInSeconds) => {
     if (isNaN(timeInSeconds) || timeInSeconds === null) return '0:00';
@@ -219,6 +233,7 @@ export default function AggregatedMusicPlayer() {
                   {currentTrack.downloadUrl && (
                     <a
                       href={currentTrack.downloadUrl}
+                      onClick={() => trackDownload?.(currentTrack)}
                       download={`${currentTrack.mixTitle}.mp3`}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -444,7 +459,7 @@ export default function AggregatedMusicPlayer() {
 
             {/* Source Filter Pills */}
             <div className="flex flex-wrap gap-1.5">
-              {SOURCE_CATEGORIES.map((cat) => (
+              {sourceCategories.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => {
@@ -562,6 +577,7 @@ export default function AggregatedMusicPlayer() {
                         {track.downloadUrl && (
                           <a
                             href={track.downloadUrl}
+                            onClick={() => trackDownload?.(track)}
                             download={`${track.mixTitle}.mp3`}
                             target="_blank"
                             rel="noopener noreferrer"

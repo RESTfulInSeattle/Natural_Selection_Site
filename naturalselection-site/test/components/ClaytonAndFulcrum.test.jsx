@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ClaytonAndFulcrumTabs from '@/components/ClaytonAndFulcrumTabs';
 import {
   CLAYTON_FULCRUM_MIXES_BASE_URL,
@@ -12,6 +12,47 @@ import { AudioProvider } from '@/context/AudioContext';
 describe('Clayton & Fulcrum data and components', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/clayton-and-fulcrum');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('merges dynamically uploaded Clayton & Fulcrum mixes into tabs', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).includes('/api/media-catalog')) {
+        return {
+          ok: true,
+          json: async () => ({
+            tracks: [
+              {
+                id: 'cf-uploaded-ep1',
+                mixTitle: 'Natural Selection - Episode 1 Bonus',
+                artistName: 'Clayton & Fulcrum',
+                genre: 'Episode 1',
+                sourceSection: 'clayton-and-fulcrum-mixes',
+                mp3Url: 'https://test.com/cf-bonus.mp3',
+                artworkUrl: 'https://test.com/cf-bonus.jpg',
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ activeListeners: 0, plays: {} }) };
+    });
+
+    render(
+      <AudioProvider>
+        <ClaytonAndFulcrumTabs />
+      </AudioProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Natural Selection - Episode 1 Bonus')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Play Episode 1 Sets/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\+ Queue Episode 1/i }));
   });
 
   it('builds properly encoded S3 URLs matching exact clayton-and-fulcrum-dj-mixes keys', () => {

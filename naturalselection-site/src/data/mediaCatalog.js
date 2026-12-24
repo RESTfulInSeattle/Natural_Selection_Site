@@ -10,15 +10,32 @@ import { naturalSelectionAlbums, allAlbumTracks } from './albums';
 import { claytonReleaseCollections, allReleaseTracks } from './claytonReleases';
 
 export const SOURCE_CATEGORIES = [
-  { id: 'clayton-mixes', label: 'Clayton DJ Mixes'},
+  { id: 'clayton-mixes', label: 'Clayton DJ Mixes' },
   ...(allClaytonAndFulcrumMixes.length > 0
     ? [{ id: 'clayton-and-fulcrum-mixes', label: 'Clayton & Fulcrum Mixes' }]
     : []),
   { id: 'clayton-releases', label: 'Clayton Releases' },
-  { id: 'dj-services', label: 'DJ Services'},
+  { id: 'dj-services', label: 'DJ Services' },
   { id: 'music', label: 'Natural Selection Albums' },
-  { id: 'all', label: 'Catalog'},
+  { id: 'all', label: 'Catalog' },
 ];
+
+export function buildSourceCategories(tracks = allCatalogTracks) {
+  const hasPublishing = tracks.some((t) => t.sourceSection === 'publishing');
+  const hasCf =
+    allClaytonAndFulcrumMixes.length > 0 ||
+    tracks.some((t) => t.sourceSection === 'clayton-and-fulcrum-mixes');
+
+  return [
+    { id: 'clayton-mixes', label: 'Clayton DJ Mixes' },
+    ...(hasCf ? [{ id: 'clayton-and-fulcrum-mixes', label: 'Clayton & Fulcrum Mixes' }] : []),
+    { id: 'clayton-releases', label: 'Clayton Releases' },
+    { id: 'dj-services', label: 'DJ Services' },
+    { id: 'music', label: 'Natural Selection Albums' },
+    ...(hasPublishing ? [{ id: 'publishing', label: 'Music Publishing' }] : []),
+    { id: 'all', label: 'Catalog' },
+  ];
+}
 
 export const allCatalogTracks = [
   ...allMixes,
@@ -91,12 +108,131 @@ export const allCatalogCollections = [
 ];
 
 /**
+ * Merge static catalog tracks with dynamically uploaded S3 tracks.
+ * Dynamic uploads override matching static IDs or prepend at the top of the catalog.
+ */
+export function mergeCatalogTracks(baseTracks = allCatalogTracks, customTracks = []) {
+  if (!Array.isArray(customTracks) || customTracks.length === 0) {
+    return baseTracks;
+  }
+  const customById = new Map();
+  for (const item of customTracks) {
+    if (item && item.id) {
+      customById.set(item.id, item);
+    }
+  }
+  const replacedIds = new Set();
+  const updatedBase = baseTracks.map((track) => {
+    if (customById.has(track.id)) {
+      replacedIds.add(track.id);
+      return { ...track, ...customById.get(track.id) };
+    }
+    return track;
+  });
+
+  const brandNew = customTracks.filter((item) => item && item.id && !replacedIds.has(item.id));
+  return [...brandNew, ...updatedBase];
+}
+
+/**
+ * Merge static collections with dynamically uploaded tracks so albums, EPs, and mix series
+ * automatically include newly uploaded items.
+ */
+export function mergeCatalogCollections(
+  baseCollections = allCatalogCollections,
+  customTracks = []
+) {
+  if (!Array.isArray(customTracks) || customTracks.length === 0) {
+    return baseCollections;
+  }
+
+  const collections = baseCollections.map((col) => ({
+    ...col,
+    tracks: [...(col.tracks || [])],
+  }));
+
+  for (const track of customTracks) {
+    if (!track || !track.mp3Url) continue;
+
+    let matched = collections.find(
+      (c) =>
+        (track.collectionId && c.id === track.collectionId) ||
+        (track.collectionTitle &&
+          c.title.toLowerCase() === track.collectionTitle.toLowerCase() &&
+          c.sourceSection === track.sourceSection)
+    );
+
+    if (!matched && track.sourceSection === 'dj-services') {
+      matched = collections.find((c) => c.id === 'dj-services-sample-mixes');
+    }
+
+    if (!matched && track.sourceSection === 'clayton-mixes') {
+      const genreSlug = String(track.genre || 'house')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-');
+      matched = collections.find((c) => c.id === `clayton-mixes-${genreSlug}`);
+    }
+
+    if (!matched && track.sourceSection === 'clayton-and-fulcrum-mixes') {
+      const genreSlug = String(track.genre || 'episode-1')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-');
+      matched = collections.find((c) => c.id === `clayton-and-fulcrum-mixes-${genreSlug}`);
+    }
+
+    if (matched) {
+      const existingIdx = matched.tracks.findIndex((t) => t.id === track.id);
+      if (existingIdx >= 0) {
+        matched.tracks[existingIdx] = track;
+      } else {
+        matched.tracks = [track, ...matched.tracks];
+      }
+      if (!matched.artworkUrl && track.artworkUrl) {
+        matched.artworkUrl = track.artworkUrl;
+      }
+    } else {
+      const colId =
+        track.collectionId ||
+        `${track.sourceSection}-${String(track.collectionTitle || track.mixTitle)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')}`;
+
+      collections.unshift({
+        id: colId,
+        title: track.collectionTitle || track.mixTitle,
+        artistName: track.artistName,
+        releaseYear: track.releaseYear || null,
+        genre: track.genre,
+        description: track.description || `Uploaded to ${track.sourceLabel}`,
+        artworkUrl: track.artworkUrl,
+        sourceSection: track.sourceSection,
+        sourceLabel: track.sourceLabel,
+        sourceRoute: track.sourceRoute || '/music-player',
+        collectionType:
+          track.sourceSection === 'music'
+            ? 'Album'
+            : track.sourceSection === 'clayton-releases'
+              ? 'Release'
+              : 'Mix Series',
+        tracks: [track],
+        externalLinks: track.externalLinks || {},
+      });
+    }
+  }
+
+  return collections;
+}
+
+/**
  * Filter aggregated catalog tracks by source category, genre, and search query.
  */
-export function filterCatalogTracks({ source = 'all', genre = 'all', query = '' } = {}) {
+export function filterCatalogTracks(
+  { source = 'all', genre = 'all', query = '' } = {},
+  tracksList = allCatalogTracks
+) {
   const normalizedQuery = query.trim().toLowerCase();
 
-  return allCatalogTracks.filter((track) => {
+  return tracksList.filter((track) => {
     if (source !== 'all' && track.sourceSection !== source) return false;
     if (genre !== 'all' && track.genre !== genre) return false;
     if (!normalizedQuery) return true;
@@ -118,9 +254,10 @@ export function filterCatalogTracks({ source = 'all', genre = 'all', query = '' 
   });
 }
 
-export function getCatalogGenres(source = 'all') {
-  const tracks = source === 'all'
-    ? allCatalogTracks
-    : allCatalogTracks.filter((t) => t.sourceSection === source);
+export function getCatalogGenres(source = 'all', tracksList = allCatalogTracks) {
+  const tracks =
+    source === 'all'
+      ? tracksList
+      : tracksList.filter((t) => t.sourceSection === source);
   return Array.from(new Set(tracks.map((t) => t.genre).filter(Boolean)));
 }

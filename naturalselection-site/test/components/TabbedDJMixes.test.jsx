@@ -1,11 +1,63 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, waitFor } from '@testing-library/react';
 import TabbedDJMixes, { DJMixGrid } from '@/components/TabbedDJMixes';
 import { AudioProvider } from '@/context/AudioContext';
 import { djMixData } from '@/data/djMixes';
 
 describe('TabbedDJMixes & DJMixGrid components', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('merges dynamically uploaded clayton-mixes from /api/media-catalog', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).includes('/api/media-catalog')) {
+        return {
+          ok: true,
+          json: async () => ({
+            tracks: [
+              {
+                id: 'uploaded-dnb-1',
+                mixTitle: 'Uploaded Liquid DnB Set',
+                artistName: 'Clayton The Chemist',
+                genre: 'Drum & Bass',
+                sourceSection: 'clayton-mixes',
+                mp3Url: 'https://test.com/dnb.mp3',
+                artworkUrl: 'https://test.com/dnb.jpg',
+              },
+              {
+                id: 'uploaded-breaks-1',
+                mixTitle: 'Uploaded Nu-Breaks Set',
+                artistName: 'Clayton The Chemist',
+                genre: 'Breaks',
+                sourceSection: 'clayton-mixes',
+                mp3Url: 'https://test.com/breaks.mp3',
+                artworkUrl: 'https://test.com/breaks.jpg',
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ activeListeners: 0, plays: {} }) };
+    });
+
+    render(
+      <AudioProvider>
+        <TabbedDJMixes />
+      </AudioProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Uploaded Liquid DnB Set')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Breaks/i })).toBeInTheDocument();
+    });
+
+    act(() => {
+      screen.getByRole('button', { name: /Play Drum & Bass Sets/i }).click();
+      screen.getByRole('button', { name: /\+ Queue Drum & Bass/i }).click();
+    });
+  });
   it('renders tab buttons for all genres with correct mix counts', () => {
     render(
       <AudioProvider>

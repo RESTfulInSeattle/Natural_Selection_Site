@@ -32,12 +32,12 @@ describe('Acoustics Section & Studies', () => {
     expect(screen.getByRole('heading', { name: 'Event Sound' })).toBeInTheDocument();
 
     const apartmentLink = screen
-      .getByRole('heading', { name: /Apartment Room Sound Treatment/i })
+      .getByRole('heading', { name: /Room Acoustics Study/i })
       .closest('a');
     expect(apartmentLink).toHaveAttribute('href', '/acoustics/apartment-monitor-placement');
 
     const subLink = screen
-      .getByRole('heading', { name: /NSC15 Subwoofer Design & Build Study/i })
+      .getByRole('heading', { name: /NSC15 Compact Subwoofer/i })
       .closest('a');
     expect(subLink).toHaveAttribute('href', '/acoustics/subwoofer-design-study');
   });

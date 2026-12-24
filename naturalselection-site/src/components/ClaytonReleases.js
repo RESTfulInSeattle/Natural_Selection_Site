@@ -1,29 +1,44 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { SoundCloudPlayer } from '@/components/MusicPlayers';
 import AlbumPlayerCard from '@/components/AlbumPlayerCard';
 import StreamingPlatformLinks from '@/components/StreamingPlatformLinks';
 import { useAudio } from '@/context/AudioContext';
+import { mergeCatalogCollections } from '@/data/mediaCatalog';
 import {
   claytonArtistLinks,
   claytonReleaseCollections,
-  allReleaseTracks,
 } from '@/data/claytonReleases';
 
 export default function ClaytonReleases() {
-  const { registerPageTracks } = useAudio();
+  const { registerPageTracks, customTracks = [] } = useAudio();
   const [activePlatform, setActivePlatform] = useState('all');
 
+  const releaseCollections = useMemo(() => {
+    const customRel = customTracks.filter((t) => t?.sourceSection === 'clayton-releases');
+    const base = claytonReleaseCollections.map((r) => ({
+      ...r,
+      collectionType: 'EP',
+      sourceLabel: 'Clayton Releases',
+    }));
+    return mergeCatalogCollections(base, customRel);
+  }, [customTracks]);
+
+  const releaseTracks = useMemo(
+    () => releaseCollections.flatMap((r) => r.tracks || []),
+    [releaseCollections]
+  );
+
   useEffect(() => {
-    if (allReleaseTracks.length > 0) {
+    if (releaseTracks.length > 0) {
       registerPageTracks?.({
         title: 'Clayton The Chemist — Releases',
         route: '/clayton-the-chemist#releases',
-        tracks: allReleaseTracks,
+        tracks: releaseTracks,
       });
     }
-  }, [registerPageTracks]);
+  }, [registerPageTracks, releaseTracks]);
 
   const platforms = [
     { id: 'all', label: 'All Platforms', icon: '💿' },
@@ -72,7 +87,7 @@ export default function ClaytonReleases() {
         {/* Releases Section (Introspectral EP & Any Means EP) */}
         {(activePlatform === 'all' || activePlatform === 'here') && (
           <div className="grid md:grid-cols-2 gap-6">
-            {claytonReleaseCollections.map((release) => (
+            {releaseCollections.map((release) => (
               <AlbumPlayerCard key={release.id} collection={release} />
             ))}
           </div>

@@ -4,6 +4,7 @@ import {
   formatCompactCount,
   formatPlayCount,
   formatListenerLabel,
+  formatListenDuration,
   createListenerSessionId,
 } from '@/lib/audioStats';
 
@@ -36,6 +37,11 @@ describe('audioStats client helpers', () => {
 
     expect(formatListenerLabel(0)).toBe('0 listening');
     expect(formatListenerLabel(3)).toBe('3 listening');
+
+    expect(formatListenDuration(0)).toBe('0s');
+    expect(formatListenDuration(45)).toBe('45s');
+    expect(formatListenDuration(150)).toBe('2m');
+    expect(formatListenDuration(3720)).toBe('1h 2m');
   });
 
   it('creates unique listener session ids with and without crypto.randomUUID', () => {

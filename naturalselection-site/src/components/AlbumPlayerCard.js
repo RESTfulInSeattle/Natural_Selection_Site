@@ -8,7 +8,7 @@ import StreamingPlatformLinks from './StreamingPlatformLinks';
 import { SoundCloudPlayer, SpotifyPlayer, AppleMusicPlayer } from './MusicPlayers';
 
 export default function AlbumPlayerCard({ collection }) {
-  const { currentTrack, isPlaying, playCollection, addToQueue, playCounts = {}, getPlayCount } = useAudio();
+  const { currentTrack, isPlaying, playCollection, addToQueue, playCounts = {}, getPlayCount, trackDownload } = useAudio();
   const [artworkError, setArtworkError] = useState(false);
   const [showEmbeds, setShowEmbeds] = useState(
     !collection.tracks || collection.tracks.length === 0
@@ -147,6 +147,7 @@ export default function AlbumPlayerCard({ collection }) {
                   {track.downloadUrl && (
                     <a
                       href={track.downloadUrl}
+                      onClick={() => trackDownload?.(track)}
                       download={`${track.mixTitle}.mp3`}
                       target="_blank"
                       rel="noopener noreferrer"

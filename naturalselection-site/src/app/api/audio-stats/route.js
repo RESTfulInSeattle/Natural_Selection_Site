@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   getStatsSnapshot,
   recordPlay,
+  recordDownload,
   recordHeartbeat,
   recordLeave,
   sanitizeId,
@@ -41,7 +42,7 @@ export async function POST(request) {
   const action = validateAction(body?.action);
   if (!action) {
     return NextResponse.json(
-      { error: 'Invalid action. Expected "play", "heartbeat", or "leave".' },
+      { error: 'Invalid action. Expected "play", "download", "heartbeat", or "leave".' },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
@@ -59,6 +60,14 @@ export async function POST(request) {
         );
       }
       snapshot = await recordPlay(trackId, sessionId);
+    } else if (action === 'download') {
+      if (!trackId) {
+        return NextResponse.json(
+          { error: 'trackId is required for download events' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      snapshot = await recordDownload(trackId);
     } else if (action === 'heartbeat') {
       if (!sessionId) {
         return NextResponse.json(

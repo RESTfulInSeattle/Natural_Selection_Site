@@ -9,6 +9,9 @@ import {
   filterCatalogTracks,
   getCatalogGenres,
   SOURCE_CATEGORIES,
+  mergeCatalogTracks,
+  mergeCatalogCollections,
+  buildSourceCategories,
 } from '@/data/mediaCatalog';
 
 describe('mediaCatalog and S3 data modules', () => {
@@ -81,5 +84,68 @@ describe('mediaCatalog and S3 data modules', () => {
 
     const genres = getCatalogGenres('clayton-mixes');
     expect(genres).toEqual(expect.arrayContaining(['House', 'Drum & Bass', 'Funk & Soul']));
+
+    const custom = [
+      {
+        id: 'custom-pub-1',
+        mixTitle: 'Custom Licensing Track',
+        artistName: 'Natural Selection',
+        genre: 'Downtempo',
+        sourceSection: 'publishing',
+        sourceLabel: 'Music Publishing',
+        mp3Url: 'https://example.com/pub.mp3',
+        artworkUrl: 'https://example.com/pub.jpg',
+      },
+      {
+        id: 'just-do-you',
+        mixTitle: 'Just Do You (Remastered)',
+        artistName: 'Clayton The Chemist',
+        genre: 'House',
+        sourceSection: 'clayton-mixes',
+        sourceLabel: 'Clayton Mixes',
+        mp3Url: 'https://example.com/jdy.mp3',
+        artworkUrl: 'https://example.com/jdy.jpg',
+      },
+      {
+        id: 'custom-dj-1',
+        mixTitle: 'Custom Wedding Cocktail Mix',
+        artistName: 'Dave Clayton',
+        genre: 'Lounge',
+        sourceSection: 'dj-services',
+        sourceLabel: 'DJ Services',
+        mp3Url: 'https://example.com/dj1.mp3',
+        artworkUrl: 'https://example.com/dj1.jpg',
+      },
+      {
+        id: 'custom-cf-1',
+        mixTitle: 'Episode 1 Bonus',
+        artistName: 'Clayton & Fulcrum',
+        genre: 'Episode 1',
+        sourceSection: 'clayton-and-fulcrum-mixes',
+        sourceLabel: 'Clayton & Fulcrum Mixes',
+        mp3Url: 'https://example.com/cf1.mp3',
+        artworkUrl: 'https://example.com/cf1.jpg',
+      },
+      {
+        id: 'custom-album-track',
+        mixTitle: 'New Album Cut',
+        artistName: 'Clayton and Fulcrum',
+        collectionId: 'the-soul-purpose',
+        genre: 'Jazz',
+        sourceSection: 'music',
+        sourceLabel: 'Natural Selection Music',
+        mp3Url: 'https://example.com/alb.mp3',
+        artworkUrl: 'https://example.com/alb.jpg',
+      },
+    ];
+    expect(mergeCatalogTracks(allCatalogTracks, [])).toEqual(allCatalogTracks);
+    expect(mergeCatalogCollections(allCatalogCollections, [])).toEqual(allCatalogCollections);
+
+    const merged = mergeCatalogTracks(allCatalogTracks, custom);
+    expect(merged).toHaveLength(56);
+    expect(merged.find((t) => t.id === 'just-do-you').mixTitle).toBe('Just Do You (Remastered)');
+    expect(buildSourceCategories(merged).some((c) => c.id === 'publishing')).toBe(true);
+    const mergedCols = mergeCatalogCollections(allCatalogCollections, custom);
+    expect(mergedCols.length).toBeGreaterThan(allCatalogCollections.length);
   });
 });

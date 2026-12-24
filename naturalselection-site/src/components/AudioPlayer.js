@@ -41,6 +41,7 @@ export function AudioPlayer({
     setPlaybackRate,
     playCounts = {},
     getPlayCount,
+    trackDownload,
   } = useAudio();
 
   const [artworkError, setArtworkError] = useState(false);
@@ -221,6 +222,7 @@ export function AudioPlayer({
               )}
               <a
                 href={downloadUrl || mp3Url}
+                onClick={() => trackDownload?.(trackPayload)}
                 download={`${mixTitle}.mp3`}
                 target="_blank"
                 rel="noopener noreferrer"

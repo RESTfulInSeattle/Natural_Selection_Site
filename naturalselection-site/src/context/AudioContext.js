@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   AUDIO_STATS_ENDPOINT,
   HEARTBEAT_INTERVAL_MS,
@@ -8,6 +8,12 @@ import {
   getTrackAnalyticsId,
   createListenerSessionId,
 } from '@/lib/audioStats';
+import {
+  allCatalogTracks,
+  allCatalogCollections,
+  mergeCatalogTracks,
+  mergeCatalogCollections,
+} from '@/data/mediaCatalog';
 
 const AudioContext = createContext(null);
 
@@ -41,6 +47,9 @@ export function AudioProvider({ children }) {
   const [playCounts, setPlayCounts] = useState({});
   const [activeListeners, setActiveListeners] = useState(0);
   const [activeListenersByTrack, setActiveListenersByTrack] = useState({});
+
+  // Dynamically uploaded S3 tracks merged with static catalog
+  const [customTracks, setCustomTracks] = useState([]);
 
   const audioRef = useRef(null);
   const sessionIdRef = useRef(null);
@@ -86,6 +95,33 @@ export function AudioProvider({ children }) {
     }
   }, [applyStatsSnapshot]);
 
+  const fetchCustomCatalog = useCallback(async () => {
+    if (typeof fetch !== 'function') return;
+    try {
+      const response = await fetch('/api/media-catalog', {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      if (!response?.ok) return;
+      const data = await response.json();
+      if (isMountedRef.current && Array.isArray(data?.tracks)) {
+        setCustomTracks(data.tracks);
+      }
+    } catch {
+      // Ignore transient network errors or test environments without an API server
+    }
+  }, []);
+
+  const catalogTracks = useMemo(
+    () => mergeCatalogTracks(allCatalogTracks, customTracks),
+    [customTracks]
+  );
+
+  const catalogCollections = useMemo(
+    () => mergeCatalogCollections(allCatalogCollections, customTracks),
+    [customTracks]
+  );
+
   const sendStatsEvent = useCallback(async (payload, { useBeacon = false } = {}) => {
     const body = JSON.stringify(payload);
     if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
@@ -121,6 +157,12 @@ export function AudioProvider({ children }) {
     const sessionId = sessionIdRef.current;
     if (!sessionId) return;
     sendStatsEvent({ action: 'leave', sessionId }, { useBeacon });
+  }, [sendStatsEvent]);
+
+  const trackDownload = useCallback((trackOrId) => {
+    const trackId = typeof trackOrId === 'string' ? trackOrId : getTrackAnalyticsId(trackOrId);
+    if (!trackId) return;
+    sendStatsEvent({ action: 'download', trackId }, { useBeacon: true });
   }, [sendStatsEvent]);
 
   const getPlayCount = useCallback((trackOrId) => {
@@ -552,6 +594,7 @@ export function AudioProvider({ children }) {
     isMountedRef.current = true;
     const initialTimer = setTimeout(() => {
       void fetchAudioStats();
+      void fetchCustomCatalog();
     }, 0);
     const pollTimer = setInterval(() => {
       void fetchAudioStats();
@@ -571,7 +614,7 @@ export function AudioProvider({ children }) {
       window.removeEventListener('beforeunload', handlePageHide);
       reportLeave({ useBeacon: true });
     };
-  }, [fetchAudioStats, reportLeave]);
+  }, [fetchAudioStats, fetchCustomCatalog, reportLeave]);
 
   // Send periodic heartbeat while audio is actively playing
   useEffect(() => {
@@ -639,8 +682,13 @@ export function AudioProvider({ children }) {
     playCounts,
     activeListeners,
     activeListenersByTrack,
+    customTracks,
+    catalogTracks,
+    catalogCollections,
     getPlayCount,
+    trackDownload,
     refreshStats: fetchAudioStats,
+    refreshCatalog: fetchCustomCatalog,
     playTrack,
     playCollection,
     addToQueue,

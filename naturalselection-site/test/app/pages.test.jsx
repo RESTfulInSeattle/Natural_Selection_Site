@@ -50,8 +50,8 @@ describe('App Router Pages and Layout', () => {
     it('resolves markdown content and renders about narrative', async () => {
       const PageJSX = await About();
       render(PageJSX);
-      expect(screen.getByRole('heading', { name: /Meet Dave Clayton/i })).toBeInTheDocument();
-      expect(screen.getByText(/Natural Selection was created by Dave Clayton in October 2003/i)).toBeInTheDocument();
+      expect(screen.getByText(/With 28 years of industry experience, Dave Clayton is a renaissance man/i)).toBeInTheDocument();
+      expect(screen.getByText(/Natural Selection was created in October 2003/i)).toBeInTheDocument();
       expect(screen.getByAltText(/Natural Selection Mural by Bret Seyfert/i)).toBeInTheDocument();
       expect(screen.queryByAltText('muralleveled')).not.toBeInTheDocument();
     });
