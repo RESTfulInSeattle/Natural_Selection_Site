@@ -160,6 +160,26 @@ export function mergeCatalogCollections(
   for (const track of customTracks) {
     if (!track || !track.mp3Url || track.mediaKind === 'video' || track.mediaType === 'video') continue;
 
+    // Remove stale duplicate if a built-in track was moved to a different genre/collection
+    for (const col of collections) {
+      const idx = col.tracks.findIndex((t) => t.id === track.id);
+      if (idx >= 0) {
+        const sameSection = col.sourceSection === track.sourceSection;
+        const sameMixGenre =
+          !col.genre ||
+          col.collectionType !== 'Mix Series' ||
+          col.id === 'dj-services-sample-mixes' ||
+          col.genre === track.genre;
+        const sameAlbum =
+          (col.collectionType !== 'Album' && col.collectionType !== 'EP') ||
+          !track.collectionTitle ||
+          col.title.toLowerCase() === track.collectionTitle.toLowerCase();
+        if (!sameSection || !sameMixGenre || !sameAlbum) {
+          col.tracks.splice(idx, 1);
+        }
+      }
+    }
+
     let matched = collections.find(
       (c) =>
         (track.collectionId && c.id === track.collectionId) ||

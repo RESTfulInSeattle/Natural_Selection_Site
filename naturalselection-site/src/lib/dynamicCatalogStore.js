@@ -246,7 +246,7 @@ export function normalizeCustomTrack(input) {
   const meta = SECTION_META[sourceSection];
 
   const baseId = input.id
-    ? slugifyMediaSegment(input.id)
+    ? String(input.id).trim().replace(/[\u0000-\u001f\u007f]/g, '')
     : `${sourceSection}-${slugifyMediaSegment(mixTitle)}`;
 
   const trackNumber =

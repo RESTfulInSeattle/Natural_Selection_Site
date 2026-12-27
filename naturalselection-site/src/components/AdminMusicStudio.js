@@ -5,6 +5,13 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { formatCompactCount, formatListenDuration } from '@/lib/audioStats';
+import {
+  allCatalogTracks,
+  getCatalogGenres,
+  mergeCatalogTracks,
+} from '@/data/mediaCatalog';
+
+const ADD_NEW_GENRE_VALUE = '__ADD_NEW_GENRE__';
 
 const SECTION_OPTIONS = [
   {
@@ -32,7 +39,7 @@ const SECTION_OPTIONS = [
     id: 'dj-services',
     label: 'Natural Selection Deejaying — Sample Event Mixes',
     defaultArtist: 'Dave Clayton — Event Mix',
-    defaultGenre: 'Open Format',
+    defaultGenre: 'Disco / Nu-Disco',
     defaultCollection: 'DJ Services Sample Mixes',
   },
   {
@@ -59,6 +66,8 @@ const SECTION_OPTIONS = [
   },
 ];
 
+const STATIC_TRACK_IDS = new Set(allCatalogTracks.map((t) => t.id));
+
 function uploadViaXhr(url, file, headers = {}, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -82,7 +91,11 @@ function uploadViaXhr(url, file, headers = {}, onProgress) {
       }
     };
     xhr.onerror = () => {
-      reject(new Error('Network or CORS error while uploading directly to S3. Check bucket CORS PUT permissions.'));
+      reject(
+        new Error(
+          'Network or CORS error while uploading directly to S3. Check bucket CORS PUT permissions.'
+        )
+      );
     };
     xhr.send(file);
   });
@@ -116,12 +129,15 @@ export default function AdminMusicStudio() {
   const [statsFilterSection, setStatsFilterSection] = useState('all');
   const [statsSearch, setStatsSearch] = useState('');
 
-  // Upload form state
+  // Upload & Edit form state
+  const [editingTrack, setEditingTrack] = useState(null); // null when creating new, track object when editing
   const [sourceSection, setSourceSection] = useState('clayton-mixes');
   const [selectedBucket, setSelectedBucket] = useState('');
   const [mixTitle, setMixTitle] = useState('');
   const [artistName, setArtistName] = useState('Clayton The Chemist');
   const [genre, setGenre] = useState('House');
+  const [isAddingCustomGenre, setIsAddingCustomGenre] = useState(false);
+  const [customGenreInput, setCustomGenreInput] = useState('');
   const [collectionTitle, setCollectionTitle] = useState('Clayton The Chemist DJ Mixes');
   const [trackNumber, setTrackNumber] = useState('');
   const [releaseYear, setReleaseYear] = useState('');
@@ -138,9 +154,40 @@ export default function AdminMusicStudio() {
   const [uploadError, setUploadError] = useState('');
   const [lastUploadedTrack, setLastUploadedTrack] = useState(null);
 
-  // Custom tracks management state
+  // Catalog management state (custom overrides + full catalog filter/search)
   const [managedTracks, setManagedTracks] = useState([]);
+  const [manageSectionFilter, setManageSectionFilter] = useState('all');
+  const [manageSearch, setManageSearch] = useState('');
   const [deletingId, setDeletingId] = useState(null);
+
+  // Combined catalog (built-in 52 audio tracks + any custom uploaded/edited audio & video items)
+  const allCombinedItems = useMemo(() => {
+    const mergedAudio = mergeCatalogTracks(allCatalogTracks, managedTracks);
+    const mergedIds = new Set(mergedAudio.map((t) => t.id));
+    const customVideos = managedTracks.filter(
+      (t) =>
+        t &&
+        !mergedIds.has(t.id) &&
+        (t.mediaKind === 'video' || t.mediaType === 'video' || t.sourceSection === 'videos')
+    );
+    return [...customVideos, ...mergedAudio];
+  }, [managedTracks]);
+
+  const customIdsSet = useMemo(
+    () => new Set(managedTracks.map((t) => t.id)),
+    [managedTracks]
+  );
+
+  // Dynamic genres loaded for the currently selected Target Site / Section
+  const sectionGenres = useMemo(() => {
+    const fromCatalog = getCatalogGenres(sourceSection, allCombinedItems);
+    const preset = SECTION_OPTIONS.find((s) => s.id === sourceSection);
+    const combined = [...fromCatalog];
+    if (preset?.defaultGenre && !combined.includes(preset.defaultGenre)) {
+      combined.push(preset.defaultGenre);
+    }
+    return combined;
+  }, [sourceSection, allCombinedItems]);
 
   const loadDashboardData = useCallback(async () => {
     setStatsLoading(true);
@@ -202,19 +249,112 @@ export default function AdminMusicStudio() {
     }
   }, [authenticated, loadDashboardData]);
 
+  const getGenresForSection = useCallback(
+    (sectionId) => {
+      const fromCat = getCatalogGenres(sectionId, allCombinedItems);
+      const preset = SECTION_OPTIONS.find((s) => s.id === sectionId);
+      const list = [...fromCat];
+      if (preset?.defaultGenre && !list.includes(preset.defaultGenre)) {
+        list.push(preset.defaultGenre);
+      }
+      return list;
+    },
+    [allCombinedItems]
+  );
+
+  const resetFormToNewUpload = useCallback(
+    (targetSection = 'clayton-mixes') => {
+      setEditingTrack(null);
+      setUploadError('');
+      setUploadStep('idle');
+      setSourceSection(targetSection);
+      const preset = SECTION_OPTIONS.find((s) => s.id === targetSection);
+      const genresForSec = getGenresForSection(targetSection);
+      const firstGenre = genresForSec[0] || preset?.defaultGenre || 'House';
+      setMixTitle('');
+      setArtistName(preset?.defaultArtist || 'Clayton The Chemist');
+      setGenre(firstGenre);
+      setIsAddingCustomGenre(false);
+      setCustomGenreInput('');
+      setCollectionTitle(preset?.defaultCollection || '');
+      setTrackNumber('');
+      setReleaseYear('');
+      setDescription('');
+      setSpotifyUrl('');
+      setAppleMusicUrl('');
+      setSoundcloudUrl('');
+      setAmazonMusicUrl('');
+      setMp3File(null);
+      setArtworkFile(null);
+      setSelectedBucket(primaryBucket);
+    },
+    [getGenresForSection, primaryBucket]
+  );
+
   const handleSectionChange = (nextSectionId) => {
     setSourceSection(nextSectionId);
     const preset = SECTION_OPTIONS.find((s) => s.id === nextSectionId);
-    if (preset) {
-      setArtistName(preset.defaultArtist);
-      setGenre(preset.defaultGenre);
-      setCollectionTitle(preset.defaultCollection);
+    const genresForSec = getGenresForSection(nextSectionId);
+    const nextGenre = genresForSec[0] || preset?.defaultGenre || 'Electronic';
+
+    if (!editingTrack) {
+      if (preset) {
+        setArtistName(preset.defaultArtist);
+        setCollectionTitle(preset.defaultCollection);
+      }
+      setMp3File(null);
     }
-    setMp3File(null);
-    if (nextSectionId === 'clayton-and-fulcrum-mixes' && allowedBuckets.includes('clayton-and-fulcrum-dj-mixes')) {
-      setSelectedBucket('clayton-and-fulcrum-dj-mixes');
+
+    setGenre(nextGenre);
+    setIsAddingCustomGenre(false);
+    setCustomGenreInput('');
+    setSelectedBucket(primaryBucket);
+  };
+
+  const handleStartEditTrack = (track) => {
+    const sec = track.sourceSection || (track.mediaKind === 'video' ? 'videos' : 'clayton-mixes');
+    const genresForSec = getGenresForSection(sec);
+    const trackGenre = track.genre || genresForSec[0] || 'House';
+    const genreExists = genresForSec.includes(trackGenre);
+
+    setEditingTrack(track);
+    setLastUploadedTrack(null);
+    setUploadError('');
+    setUploadStep('idle');
+    setSourceSection(sec);
+    setSelectedBucket(track.s3Bucket || primaryBucket);
+    setMixTitle(track.mixTitle || track.title || '');
+    setArtistName(track.artistName || '');
+    if (genreExists) {
+      setGenre(trackGenre);
+      setIsAddingCustomGenre(false);
+      setCustomGenreInput('');
     } else {
-      setSelectedBucket(primaryBucket);
+      setGenre(trackGenre);
+      setIsAddingCustomGenre(true);
+      setCustomGenreInput(trackGenre);
+    }
+    setCollectionTitle(track.collectionTitle || track.albumTitle || '');
+    setTrackNumber(track.trackNumber ? String(track.trackNumber) : '');
+    setReleaseYear(track.releaseYear ? String(track.releaseYear) : '');
+    setDescription(track.description || '');
+    setSpotifyUrl(track.externalLinks?.spotify || '');
+    setAppleMusicUrl(track.externalLinks?.appleMusic || '');
+    setSoundcloudUrl(track.externalLinks?.soundcloud || '');
+    setAmazonMusicUrl(track.externalLinks?.amazonMusic || '');
+    setMp3File(null);
+    setArtworkFile(null);
+    setActiveTab('upload');
+  };
+
+  const handleGenreSelectChange = (val) => {
+    if (val === ADD_NEW_GENRE_VALUE) {
+      setIsAddingCustomGenre(true);
+      setCustomGenreInput('');
+    } else {
+      setIsAddingCustomGenre(false);
+      setCustomGenreInput('');
+      setGenre(val);
     }
   };
 
@@ -265,98 +405,153 @@ export default function AdminMusicStudio() {
     setUploadError('');
     setLastUploadedTrack(null);
 
-    const isVideoUpload = sourceSection === 'videos';
+    const isVideoUpload = sourceSection === 'videos' || editingTrack?.mediaKind === 'video';
+    const isEditing = Boolean(editingTrack);
+    const resolvedGenre = (isAddingCustomGenre ? customGenreInput : genre).trim();
 
     if (!mixTitle.trim()) {
       setUploadError(`Please enter a ${isVideoUpload ? 'video' : 'track or mix'} title.`);
       return;
     }
-    if (!mp3File) {
-      setUploadError(
-        isVideoUpload
-          ? 'Please select an MP4, WebM, or MOV video file.'
-          : 'Please select an MP3 audio file.'
-      );
-      return;
-    }
-    if (!artworkFile) {
-      setUploadError(
-        `Please select a JPG (or PNG/WebP) ${isVideoUpload ? 'poster' : 'cover artwork'} file.`
-      );
+    if (!resolvedGenre) {
+      setUploadError('Please select a genre or enter a new genre name.');
       return;
     }
 
-    setUploadStep('signing');
+    if (!isEditing) {
+      if (!mp3File) {
+        setUploadError(
+          isVideoUpload
+            ? 'Please select an MP4, WebM, or MOV video file.'
+            : 'Please select an MP3 audio file.'
+        );
+        return;
+      }
+      if (!artworkFile) {
+        setUploadError(
+          `Please select a JPG (or PNG/WebP) ${isVideoUpload ? 'poster' : 'cover artwork'} file.`
+        );
+        return;
+      }
+    }
+
     setMp3Progress(0);
     setArtworkProgress(0);
 
     try {
-      const mediaType = mp3File.type || (isVideoUpload ? 'video/mp4' : 'audio/mpeg');
-      const artType = artworkFile.type || 'image/jpeg';
+      let finalMediaUrl = isVideoUpload
+        ? editingTrack?.videoUrl || ''
+        : editingTrack?.mp3Url || '';
+      let finalArtworkUrl = editingTrack?.artworkUrl || '';
+      let finalMediaKey = isVideoUpload
+        ? editingTrack?.videoKey || ''
+        : editingTrack?.mp3Key || '';
+      let finalArtworkKey = editingTrack?.artworkKey || '';
+      let finalBucket = editingTrack?.s3Bucket || selectedBucket || primaryBucket;
 
-      // 1. Request presigned S3 PUT URLs
-      const signRes = await fetch('/api/admin/upload-url', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: mixTitle.trim(),
-          sourceSection,
-          mediaKind: isVideoUpload ? 'video' : 'audio',
-          genre: genre.trim(),
-          collectionTitle: collectionTitle.trim(),
-          trackNumber: trackNumber ? Number(trackNumber) : null,
-          bucket: selectedBucket || primaryBucket,
-          mediaFileName: mp3File.name,
-          mediaContentType: mediaType,
-          mp3FileName: mp3File.name,
-          mp3ContentType: mediaType,
-          artworkFileName: artworkFile.name,
-          artworkContentType: artType,
-        }),
-      });
+      // Upload new or replacement files to S3 if provided
+      if (mp3File || artworkFile) {
+        setUploadStep('signing');
+        const mediaType = mp3File?.type || (isVideoUpload ? 'video/mp4' : 'audio/mpeg');
+        const artType = artworkFile?.type || 'image/jpeg';
 
-      const signData = await signRes.json();
-      if (!signRes.ok) {
-        throw new Error(signData.error || 'Could not generate S3 upload URLs.');
+        const signRes = await fetch('/api/admin/upload-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: mixTitle.trim(),
+            sourceSection,
+            mediaKind: isVideoUpload ? 'video' : 'audio',
+            genre: resolvedGenre,
+            collectionTitle: collectionTitle.trim(),
+            trackNumber: trackNumber ? Number(trackNumber) : null,
+            bucket: selectedBucket || primaryBucket,
+            includeMedia: Boolean(mp3File),
+            includeArtwork: Boolean(artworkFile),
+            ...(mp3File
+              ? {
+                  mediaFileName: mp3File.name,
+                  mediaContentType: mediaType,
+                  mp3FileName: mp3File.name,
+                  mp3ContentType: mediaType,
+                }
+              : {}),
+            ...(artworkFile
+              ? {
+                  artworkFileName: artworkFile.name,
+                  artworkContentType: artType,
+                }
+              : {}),
+          }),
+        });
+
+        const signData = await signRes.json();
+        if (!signRes.ok) {
+          throw new Error(signData.error || 'Could not generate S3 upload URLs.');
+        }
+
+        finalBucket = signData.bucket || finalBucket;
+        const mediaTarget = signData.media || signData.mp3;
+        const artworkTarget = signData.artwork;
+
+        setUploadStep('uploading');
+        const uploads = [];
+        if (mp3File && mediaTarget) {
+          uploads.push(
+            uploadViaXhr(mediaTarget.uploadUrl, mp3File, mediaTarget.headers, setMp3Progress).then(
+              () => {
+                finalMediaUrl = mediaTarget.publicUrl;
+                finalMediaKey = mediaTarget.key;
+              }
+            )
+          );
+        }
+        if (artworkFile && artworkTarget) {
+          uploads.push(
+            uploadViaXhr(
+              artworkTarget.uploadUrl,
+              artworkFile,
+              artworkTarget.headers,
+              setArtworkProgress
+            ).then(() => {
+              finalArtworkUrl = artworkTarget.publicUrl;
+              finalArtworkKey = artworkTarget.key;
+            })
+          );
+        }
+        await Promise.all(uploads);
       }
 
-      const mediaTarget = signData.media || signData.mp3;
-
-      // 2. Upload Audio/Video and Artwork directly from browser to S3
-      setUploadStep('uploading');
-      await Promise.all([
-        uploadViaXhr(mediaTarget.uploadUrl, mp3File, mediaTarget.headers, setMp3Progress),
-        uploadViaXhr(signData.artwork.uploadUrl, artworkFile, signData.artwork.headers, setArtworkProgress),
-      ]);
-
-      // 3. Register metadata in the dynamic S3 catalog manifest
+      // Save new or edited metadata in S3 catalog manifest
       setUploadStep('saving');
       const saveRes = await fetch('/api/admin/tracks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(isEditing ? { id: editingTrack.id } : {}),
           mediaKind: isVideoUpload ? 'video' : 'audio',
           mixTitle: mixTitle.trim(),
           artistName: artistName.trim(),
-          genre: genre.trim(),
+          genre: resolvedGenre,
           collectionTitle: collectionTitle.trim(),
+          ...(editingTrack?.collectionId ? { collectionId: editingTrack.collectionId } : {}),
           trackNumber: trackNumber ? Number(trackNumber) : null,
           releaseYear: releaseYear ? Number(releaseYear) : null,
           description: description.trim(),
           sourceSection,
           ...(isVideoUpload
             ? {
-                videoUrl: mediaTarget.publicUrl,
-                videoKey: mediaTarget.key,
+                videoUrl: finalMediaUrl,
+                ...(finalMediaKey ? { videoKey: finalMediaKey } : {}),
               }
             : {
-                mp3Url: mediaTarget.publicUrl,
-                mp3Key: mediaTarget.key,
+                mp3Url: finalMediaUrl,
+                ...(finalMediaKey ? { mp3Key: finalMediaKey } : {}),
               }),
-          artworkUrl: signData.artwork.publicUrl,
-          downloadUrl: mediaTarget.publicUrl,
-          s3Bucket: signData.bucket,
-          artworkKey: signData.artwork.key,
+          artworkUrl: finalArtworkUrl,
+          downloadUrl: mp3File ? finalMediaUrl : editingTrack?.downloadUrl || finalMediaUrl,
+          s3Bucket: finalBucket,
+          ...(finalArtworkKey ? { artworkKey: finalArtworkKey } : {}),
           externalLinks: {
             spotify: spotifyUrl.trim(),
             appleMusic: appleMusicUrl.trim(),
@@ -368,25 +563,37 @@ export default function AdminMusicStudio() {
 
       const saveData = await saveRes.json();
       if (!saveRes.ok) {
-        throw new Error(saveData.error || 'Uploaded to S3, but failed to update catalog manifest.');
+        throw new Error(saveData.error || 'Failed to update catalog manifest.');
       }
 
       setUploadStep('done');
-      setLastUploadedTrack(saveData.track);
-      setMixTitle('');
-      setDescription('');
-      setTrackNumber('');
-      setMp3File(null);
-      setArtworkFile(null);
+      setLastUploadedTrack({
+        ...saveData.track,
+        wasEdited: isEditing,
+      });
 
-      await Promise.all([
-        refreshCatalog?.(),
-        refreshStats?.(),
-        loadDashboardData(),
-      ]);
+      if (isEditing) {
+        setEditingTrack(saveData.track);
+        setGenre(resolvedGenre);
+        setIsAddingCustomGenre(false);
+        setCustomGenreInput('');
+        setMp3File(null);
+        setArtworkFile(null);
+      } else {
+        setMixTitle('');
+        setDescription('');
+        setTrackNumber('');
+        setGenre(resolvedGenre);
+        setIsAddingCustomGenre(false);
+        setCustomGenreInput('');
+        setMp3File(null);
+        setArtworkFile(null);
+      }
+
+      await Promise.all([refreshCatalog?.(), refreshStats?.(), loadDashboardData()]);
     } catch (err) {
       setUploadStep('idle');
-      setUploadError(err?.message || 'Upload failed');
+      setUploadError(err?.message || 'Save failed');
     }
   };
 
@@ -398,6 +605,9 @@ export default function AdminMusicStudio() {
         { method: 'DELETE' }
       );
       if (res.ok) {
+        if (editingTrack?.id === track.id) {
+          resetFormToNewUpload(sourceSection);
+        }
         await Promise.all([refreshCatalog?.(), loadDashboardData()]);
       }
     } finally {
@@ -417,25 +627,39 @@ export default function AdminMusicStudio() {
     });
   }, [statsData, statsFilterSection, statsSearch]);
 
+  const filteredManageCatalog = useMemo(() => {
+    const q = manageSearch.trim().toLowerCase();
+    return allCombinedItems.filter((track) => {
+      if (manageSectionFilter !== 'all' && track.sourceSection !== manageSectionFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return `${track.mixTitle} ${track.artistName} ${track.genre} ${track.collectionTitle || ''} ${track.sourceLabel || ''}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [allCombinedItems, manageSectionFilter, manageSearch]);
+
   const maxDailyPlays = useMemo(() => {
     const series = statsData?.dailySeries || [];
     return Math.max(1, ...series.map((d) => d.plays || 0));
   }, [statsData]);
 
-  // Estimate monthly S3 cost under $5 budget
+  // Estimate monthly S3 cost under $10 budget (CloudFront Free Flat-Rate = $0 egress)
   const estimatedMonthlyAwsCost = useMemo(() => {
-    const trackCount = statsData?.summary?.totalCatalogTracks || 52;
-    const avgTrackSizeGb = 0.045; // ~45 MB average across mixes & tracks
+    const trackCount = statsData?.summary?.totalCatalogTracks || allCombinedItems.length || 52;
+    const avgTrackSizeGb = 0.055;
     const storageGb = trackCount * avgTrackSizeGb;
-    const storageCost = storageGb * 0.023; // S3 Standard $0.023/GB-month
+    const billableStorageGb = Math.max(0, storageGb - 5); // 5 GB S3 credit bundled in CloudFront Free Plan
+    const storageCost = billableStorageGb * 0.023;
     const monthlyPlays = (statsData?.summary?.playsLast7Days || 0) * 4.3;
-    const requestCost = (monthlyPlays * 5 * 0.0004) / 1000; // GET + analytics JSON
-    const total = Math.max(0.05, storageCost + requestCost);
+    const requestCost = (monthlyPlays * 5 * 0.0004) / 1000;
+    const total = Math.max(0.0, storageCost + requestCost);
     return {
       storageGb: storageGb.toFixed(2),
       estimatedUsd: total.toFixed(2),
     };
-  }, [statsData]);
+  }, [statsData, allCombinedItems.length]);
 
   if (checkingAuth) {
     return (
@@ -459,7 +683,7 @@ export default function AdminMusicStudio() {
               Music Uploader &amp; Listening Stats
             </h1>
             <p className="text-xs sm:text-sm theme-muted mt-1">
-              Sign in to upload new MP3 + JPG releases directly to AWS S3 and view real-time listening analytics.
+              Sign in to upload or edit audio &amp; HD video releases on AWS S3 / CloudFront and view real-time listening analytics.
             </p>
           </div>
 
@@ -527,7 +751,7 @@ export default function AdminMusicStudio() {
             <Link href="/music-player" className="hover:underline">
               ← Back to Music Player
             </Link>
-            <span>S3-Only • &lt;$5/mo Architecture</span>
+            <span>CloudFront OAC • &lt;$10/mo Budget</span>
           </div>
         </div>
       </div>
@@ -560,7 +784,7 @@ export default function AdminMusicStudio() {
             Natural Selection Music Studio
           </h1>
           <p className="text-xs sm:text-sm theme-muted">
-            Direct-to-S3 MP3 &amp; JPG publishing and real-time listener analytics across all 3 sites
+            Direct-to-S3 audio &amp; video publishing, catalog editing, and real-time listener analytics
           </p>
         </div>
 
@@ -591,8 +815,13 @@ export default function AdminMusicStudio() {
       <div className="flex flex-wrap gap-2 theme-card-glass p-1.5 rounded-2xl w-fit">
         {[
           { id: 'dashboard', label: 'Listening Stats Dashboard' },
-          { id: 'upload', label: '+ Upload New Audio / Video' },
-          { id: 'manage', label: `Manage Uploads (${managedTracks.length})` },
+          {
+            id: 'upload',
+            label: editingTrack
+              ? `✎ Editing: ${editingTrack.mixTitle}`
+              : '+ Upload New Audio / Video',
+          },
+          { id: 'manage', label: `Edit & Manage Catalog (${allCombinedItems.length})` },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -659,7 +888,7 @@ export default function AdminMusicStudio() {
               <p className="text-2xl sm:text-3xl font-bold theme-heading font-mono mt-1">
                 {formatCompactCount(statsData?.summary?.totalDownloads || 0)}
               </p>
-              <p className="text-[11px] theme-muted mt-1">Direct MP3 saves</p>
+              <p className="text-[11px] theme-muted mt-1">Direct media saves</p>
             </div>
 
             <div className="theme-card-glass rounded-2xl p-4 col-span-2 lg:col-span-1">
@@ -667,10 +896,10 @@ export default function AdminMusicStudio() {
                 Catalog &amp; Budget
               </p>
               <p className="text-2xl sm:text-3xl font-bold theme-heading font-mono mt-1">
-                {statsData?.summary?.totalCatalogTracks || 52}
+                {statsData?.summary?.totalCatalogTracks || allCombinedItems.length}
               </p>
               <p className="text-[11px] theme-muted mt-1">
-                Storage: {statsData?.summary?.statsStorage || 'file'} • &lt;$5/mo
+                Storage: {statsData?.summary?.statsStorage || 'file'} • &lt;$10/mo
               </p>
             </div>
           </div>
@@ -789,55 +1018,70 @@ export default function AdminMusicStudio() {
                     <th className="py-2.5 px-3 text-right">Plays</th>
                     <th className="py-2.5 px-3 text-right">Listen Time</th>
                     <th className="py-2.5 px-3 text-right">Downloads</th>
-                    <th className="py-2.5 pl-3 text-right">Last Played</th>
+                    <th className="py-2.5 px-3 text-right">Last Played</th>
+                    <th className="py-2.5 pl-3 text-right">Edit</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
-                  {filteredStatTracks.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-900/5 dark:hover:bg-white/5">
-                      <td className="py-2.5 pr-3">
-                        <div className="flex items-center gap-2.5 min-w-[180px]">
-                          <div className="min-w-0">
-                            <p className="font-semibold theme-heading truncate max-w-[260px]">
-                              {row.title}
-                              {row.isCustomUpload && (
-                                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 font-mono">
-                                  Uploaded
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-[11px] theme-muted truncate max-w-[260px]">
-                              {row.artistName} • {row.genre}
-                            </p>
+                  {filteredStatTracks.map((row) => {
+                    const catalogMatch = allCombinedItems.find((t) => t.id === row.id);
+                    return (
+                      <tr key={row.id} className="hover:bg-slate-900/5 dark:hover:bg-white/5">
+                        <td className="py-2.5 pr-3">
+                          <div className="flex items-center gap-2.5 min-w-[180px]">
+                            <div className="min-w-0">
+                              <p className="font-semibold theme-heading truncate max-w-[260px]">
+                                {row.title}
+                                {row.isCustomUpload && (
+                                  <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 font-mono">
+                                    {STATIC_TRACK_IDS.has(row.id) ? 'Edited' : 'Uploaded'}
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[11px] theme-muted truncate max-w-[260px]">
+                                {row.artistName} • {row.genre}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-xs theme-muted whitespace-nowrap">
-                        {row.sourceLabel}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono">
-                        {row.activeNow > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs">
-                            ● {row.activeNow}
-                          </span>
-                        ) : (
-                          <span className="theme-muted">0</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold theme-heading">
-                        {row.plays}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono theme-muted whitespace-nowrap">
-                        {formatListenDuration(row.listeningSeconds)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono theme-muted">
-                        {row.downloads}
-                      </td>
-                      <td className="py-2.5 pl-3 text-right font-mono text-xs theme-muted whitespace-nowrap">
-                        {row.lastPlayedAt ? row.lastPlayedAt.slice(0, 10) : '—'}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="py-2.5 px-3 text-xs theme-muted whitespace-nowrap">
+                          {row.sourceLabel}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono">
+                          {row.activeNow > 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs">
+                              ● {row.activeNow}
+                            </span>
+                          ) : (
+                            <span className="theme-muted">0</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono font-bold theme-heading">
+                          {row.plays}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono theme-muted whitespace-nowrap">
+                          {formatListenDuration(row.listeningSeconds)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono theme-muted">
+                          {row.downloads}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-xs theme-muted whitespace-nowrap">
+                          {row.lastPlayedAt ? row.lastPlayedAt.slice(0, 10) : '—'}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right">
+                          {catalogMatch && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditTrack(catalogMatch)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -845,16 +1089,32 @@ export default function AdminMusicStudio() {
         </div>
       )}
 
-      {/* TAB 2: UPLOAD NEW MUSIC (MP3 + JPG + METADATA) */}
+      {/* TAB 2: UPLOAD NEW OR EDIT EXISTING AUDIO / VIDEO */}
       {activeTab === 'upload' && (
         <div className="theme-card-glass rounded-2xl p-6 sm:p-8 space-y-6">
-          <div>
-            <h2 className="text-xl font-bold theme-heading">
-              Upload New Audio or HD Video to AWS S3 &amp; CloudFront
-            </h2>
-            <p className="text-xs sm:text-sm theme-muted mt-1">
-              Files upload directly from your browser to private S3 via signed SigV4 PUT URLs (no file-size bottleneck), then publish immediately via CloudFront to the site&apos;s audio &amp; video players.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold theme-heading">
+                {editingTrack
+                  ? `Edit Existing Media: ${editingTrack.mixTitle}`
+                  : 'Upload New Audio or HD Video to AWS S3 & CloudFront'}
+              </h2>
+              <p className="text-xs sm:text-sm theme-muted mt-1">
+                {editingTrack
+                  ? 'Update title, artist, genre/tab, album, description, or streaming links — and optionally upload replacement MP3/Video or JPG artwork.'
+                  : 'Files upload directly from your browser to private S3 via signed SigV4 PUT URLs, then publish immediately via CloudFront to the site’s players.'}
+              </p>
+            </div>
+
+            {editingTrack && (
+              <button
+                type="button"
+                onClick={() => resetFormToNewUpload(sourceSection)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 shrink-0 cursor-pointer"
+              >
+                ✕ Cancel Edit (Switch to New Upload)
+              </button>
+            )}
           </div>
 
           {!s3Configured && (
@@ -880,9 +1140,13 @@ export default function AdminMusicStudio() {
           {lastUploadedTrack && uploadStep === 'done' && (
             <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
-                <p className="font-bold">Published to S3 &amp; Media Platform!</p>
+                <p className="font-bold">
+                  {lastUploadedTrack.wasEdited
+                    ? 'Changes Saved to Catalog & Player!'
+                    : 'Published to S3 & Media Platform!'}
+                </p>
                 <p>
-                  <strong>{lastUploadedTrack.mixTitle}</strong> ({lastUploadedTrack.sourceLabel}) is now live.
+                  <strong>{lastUploadedTrack.mixTitle}</strong> ({lastUploadedTrack.sourceLabel} • {lastUploadedTrack.genre}) is now live.
                 </p>
               </div>
               {lastUploadedTrack.mediaKind === 'video' ? (
@@ -977,20 +1241,38 @@ export default function AdminMusicStudio() {
               </div>
             </div>
 
+            {/* Dynamic Genre Selector (loaded from selected Target Site) + Album + Track # + Year */}
             <div className="grid sm:grid-cols-4 gap-4">
-              <div className="sm:col-span-1">
+              <div className="sm:col-span-1 space-y-2">
                 <label htmlFor="upload-genre" className="block text-xs font-semibold theme-heading mb-1">
                   Genre / Tab *
                 </label>
-                <input
+                <select
                   id="upload-genre"
-                  type="text"
-                  required
-                  value={genre}
-                  onChange={(e) => setGenre(e.target.value)}
-                  placeholder="House, Drum & Bass, Funk & Soul..."
+                  value={isAddingCustomGenre ? ADD_NEW_GENRE_VALUE : genre}
+                  onChange={(e) => handleGenreSelectChange(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/15 theme-heading"
-                />
+                >
+                  {sectionGenres.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                  <option value={ADD_NEW_GENRE_VALUE}>+ Add New Genre...</option>
+                </select>
+
+                {isAddingCustomGenre && (
+                  <input
+                    id="upload-custom-genre"
+                    aria-label="New genre name"
+                    type="text"
+                    required
+                    value={customGenreInput}
+                    onChange={(e) => setCustomGenreInput(e.target.value)}
+                    placeholder="Type new genre / tab name..."
+                    className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-white/10 border border-emerald-500/50 theme-heading focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                  />
+                )}
               </div>
 
               <div className="sm:col-span-1">
@@ -1054,14 +1336,19 @@ export default function AdminMusicStudio() {
               />
             </div>
 
-            {/* File Pickers: MP3/Video + JPG */}
+            {/* File Pickers: MP3/Video + JPG (optional when editing existing item) */}
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="p-4 rounded-2xl theme-card-subtle border border-dashed border-slate-300 dark:border-white/20 space-y-2">
                 <label htmlFor="upload-mp3-file" className="block text-xs font-bold uppercase tracking-wider theme-heading">
                   {sourceSection === 'videos'
-                    ? '1. Video File (MP4 / WebM / MOV) *'
-                    : '1. Audio File (MP3) *'}
+                    ? `1. Video File (MP4 / WebM / MOV) ${editingTrack ? '(Optional Replacement)' : '*'}`
+                    : `1. Audio File (MP3) ${editingTrack ? '(Optional Replacement)' : '*'}`}
                 </label>
+                {editingTrack && !mp3File && (
+                  <p className="text-[11px] theme-muted truncate">
+                    Keeping current stream: <code className="font-mono">{editingTrack.videoUrl || editingTrack.mp3Url}</code>
+                  </p>
+                )}
                 <input
                   id="upload-mp3-file"
                   type="file"
@@ -1078,7 +1365,7 @@ export default function AdminMusicStudio() {
                     {mp3File.name} ({(mp3File.size / (1024 * 1024)).toFixed(1)} MB)
                   </p>
                 )}
-                {uploadStep === 'uploading' && (
+                {uploadStep === 'uploading' && mp3File && (
                   <div className="space-y-1 pt-1">
                     <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                       <div className="brand-progress-fill h-full" style={{ width: `${mp3Progress}%` }} />
@@ -1093,9 +1380,14 @@ export default function AdminMusicStudio() {
               <div className="p-4 rounded-2xl theme-card-subtle border border-dashed border-slate-300 dark:border-white/20 space-y-2">
                 <label htmlFor="upload-jpg-file" className="block text-xs font-bold uppercase tracking-wider theme-heading">
                   {sourceSection === 'videos'
-                    ? '2. Video Poster Thumbnail (JPG) *'
-                    : '2. Cover Artwork (JPG) *'}
+                    ? `2. Video Poster Thumbnail (JPG) ${editingTrack ? '(Optional Replacement)' : '*'}`
+                    : `2. Cover Artwork (JPG) ${editingTrack ? '(Optional Replacement)' : '*'}`}
                 </label>
+                {editingTrack && !artworkFile && editingTrack.artworkUrl && (
+                  <p className="text-[11px] theme-muted truncate">
+                    Keeping current artwork: <code className="font-mono">{editingTrack.artworkUrl}</code>
+                  </p>
+                )}
                 <input
                   id="upload-jpg-file"
                   type="file"
@@ -1108,7 +1400,7 @@ export default function AdminMusicStudio() {
                     {artworkFile.name} ({(artworkFile.size / 1024).toFixed(0)} KB)
                   </p>
                 )}
-                {uploadStep === 'uploading' && (
+                {uploadStep === 'uploading' && artworkFile && (
                   <div className="space-y-1 pt-1">
                     <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                       <div className="brand-progress-fill h-full" style={{ width: `${artworkProgress}%` }} />
@@ -1120,7 +1412,10 @@ export default function AdminMusicStudio() {
             </div>
 
             {/* Optional External Streaming DSP Links */}
-            <details className="rounded-xl theme-card-subtle p-4 border border-slate-200/80 dark:border-white/10">
+            <details
+              open={Boolean(spotifyUrl || appleMusicUrl || soundcloudUrl || amazonMusicUrl)}
+              className="rounded-xl theme-card-subtle p-4 border border-slate-200/80 dark:border-white/10"
+            >
               <summary className="text-xs font-semibold theme-heading cursor-pointer">
                 Optional External Streaming Links (Spotify, Apple Music, SoundCloud, Amazon Music)
               </summary>
@@ -1157,6 +1452,15 @@ export default function AdminMusicStudio() {
             </details>
 
             <div className="flex items-center justify-end gap-3">
+              {editingTrack && (
+                <button
+                  type="button"
+                  onClick={() => resetFormToNewUpload(sourceSection)}
+                  className="px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={
@@ -1169,108 +1473,163 @@ export default function AdminMusicStudio() {
                 {uploadStep === 'signing'
                   ? 'Preparing S3 Upload...'
                   : uploadStep === 'uploading'
-                    ? 'Uploading MP3 & Artwork to S3...'
+                    ? 'Uploading Files to S3...'
                     : uploadStep === 'saving'
-                      ? 'Updating Music Player Catalog...'
-                      : '⬆ Upload to S3 & Publish to Player'}
+                      ? 'Saving to Music Player Catalog...'
+                      : editingTrack
+                        ? '💾 Save Changes to Music Player'
+                        : '⬆ Upload to S3 & Publish to Player'}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* TAB 3: MANAGE UPLOADED TRACKS */}
+      {/* TAB 3: EDIT & MANAGE ENTIRE CATALOG (BUILT-IN + CUSTOM UPLOADS) */}
       {activeTab === 'manage' && (
-        <div className="theme-card-glass rounded-2xl p-6 sm:p-8 space-y-4">
-          <div>
-            <h2 className="text-xl font-bold theme-heading">Uploaded Catalog Entries</h2>
-            <p className="text-xs sm:text-sm theme-muted mt-1">
-              Tracks and mixes published through the Admin Studio (stored in S3{' '}
-              <code className="font-mono">_catalog/custom-tracks.json</code>).
-            </p>
+        <div className="theme-card-glass rounded-2xl p-6 sm:p-8 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold theme-heading">Edit &amp; Manage Music Catalog</h2>
+              <p className="text-xs sm:text-sm theme-muted mt-1">
+                Edit any of the {allCombinedItems.length} tracks, DJ mixes, albums, or videos across all 3 sites ({managedTracks.length} custom/edited entries stored in{' '}
+                <code className="font-mono">_catalog/custom-tracks.json</code>).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter catalog management by section"
+                value={manageSectionFilter}
+                onChange={(e) => setManageSectionFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl text-xs bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/15 theme-heading"
+              >
+                <option value="all">All Sections ({allCombinedItems.length})</option>
+                {SECTION_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="search"
+                value={manageSearch}
+                onChange={(e) => setManageSearch(e.target.value)}
+                placeholder="Search catalog to edit..."
+                className="px-3 py-1.5 rounded-xl text-xs bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/15 theme-heading"
+              />
+            </div>
           </div>
 
-          {managedTracks.length === 0 ? (
+          {filteredManageCatalog.length === 0 ? (
             <div className="py-10 text-center space-y-3">
-              <p className="text-sm theme-muted">
-                No custom uploads published yet. All 52 built-in catalog items are active.
-              </p>
-              <button
-                onClick={() => setActiveTab('upload')}
-                className="px-4 py-2 rounded-xl text-xs font-semibold brand-btn-glass cursor-pointer"
-              >
-                + Upload Your First Track
-              </button>
+              <p className="text-sm theme-muted">No catalog items match your filter.</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-200/70 dark:divide-white/10">
-              {managedTracks.map((track) => (
-                <div
-                  key={track.id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
-                      {track.artworkUrl ? (
-                        <Image
-                          src={track.artworkUrl}
-                          alt={track.mixTitle}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
-                      ) : (
-                        <span className="flex items-center justify-center w-full h-full">🎧</span>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold theme-heading truncate">{track.mixTitle}</p>
-                      <p className="text-xs theme-muted truncate">
-                        {track.artistName} • {track.genre} • {track.sourceLabel}
-                      </p>
-                      {(track.mp3Key || track.videoKey) && (
-                        <p className="text-[11px] font-mono theme-muted truncate">
-                          s3://{track.s3Bucket || primaryBucket}/{track.videoKey || track.mp3Key}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+              {filteredManageCatalog.map((track) => {
+                const isStaticBuiltIn = STATIC_TRACK_IDS.has(track.id);
+                const hasCustomRecord = customIdsSet.has(track.id);
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {track.mediaKind === 'video' ? (
-                      <Link
-                        href="/clayton-the-chemist#videos"
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass"
-                      >
-                        📺 Watch
-                      </Link>
-                    ) : (
+                return (
+                  <div
+                    key={track.id}
+                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
+                        {track.artworkUrl ? (
+                          <Image
+                            src={track.artworkUrl}
+                            alt={track.mixTitle}
+                            fill
+                            sizes="48px"
+                            className="object-cover"
+                          />
+                        ) : (
+                          <span className="flex items-center justify-center w-full h-full">🎧</span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-sm font-bold theme-heading truncate">{track.mixTitle}</p>
+                          {hasCustomRecord && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono">
+                              {isStaticBuiltIn ? 'Edited' : 'Uploaded'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs theme-muted truncate">
+                          {track.artistName} • {track.genre} • {track.sourceLabel}
+                        </p>
+                        {(track.mp3Key || track.videoKey) && (
+                          <p className="text-[11px] font-mono theme-muted truncate">
+                            s3://{track.s3Bucket || primaryBucket}/{track.videoKey || track.mp3Key}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {track.mediaKind === 'video' ? (
+                        <Link
+                          href="/clayton-the-chemist#videos"
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass"
+                        >
+                          📺 Watch
+                        </Link>
+                      ) : (
+                        <button
+                          onClick={() => playTrack(track)}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass cursor-pointer"
+                        >
+                          ▶ Play
+                        </button>
+                      )}
+
                       <button
-                        onClick={() => playTrack(track)}
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass cursor-pointer"
+                        onClick={() => handleStartEditTrack(track)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 cursor-pointer"
                       >
-                        ▶ Play
+                        ✎ Edit
                       </button>
-                    )}
-                    <button
-                      onClick={() => handleDeleteTrack(track, false)}
-                      disabled={deletingId === track.id}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
-                      title="Remove from music player but keep files in S3"
-                    >
-                      Unlist
-                    </button>
-                    <button
-                      onClick={() => handleDeleteTrack(track, true)}
-                      disabled={deletingId === track.id}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
-                      title="Remove from music player and delete MP3/JPG from S3"
-                    >
-                      Delete + S3
-                    </button>
+
+                      {hasCustomRecord && isStaticBuiltIn && (
+                        <button
+                          onClick={() => handleDeleteTrack(track, false)}
+                          disabled={deletingId === track.id}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                          title="Revert edits back to original built-in metadata"
+                        >
+                          Reset Default
+                        </button>
+                      )}
+
+                      {hasCustomRecord && !isStaticBuiltIn && (
+                        <>
+                          <button
+                            onClick={() => handleDeleteTrack(track, false)}
+                            disabled={deletingId === track.id}
+                            className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                            title="Remove from music player but keep files in S3"
+                          >
+                            Unlist
+                          </button>
+                          <button
+                            onClick={() => handleDeleteTrack(track, true)}
+                            disabled={deletingId === track.id}
+                            className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                            title="Remove from music player and delete files from S3"
+                          >
+                            Delete + S3
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

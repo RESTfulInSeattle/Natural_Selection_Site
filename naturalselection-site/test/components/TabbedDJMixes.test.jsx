@@ -18,6 +18,15 @@ describe('TabbedDJMixes & DJMixGrid components', () => {
           json: async () => ({
             tracks: [
               {
+                id: 'winter-soulstice',
+                mixTitle: 'Winter Soulstice (Remastered)',
+                artistName: 'Clayton The Chemist',
+                genre: 'Drum & Bass',
+                sourceSection: 'clayton-mixes',
+                mp3Url: 'https://test.com/ws.mp3',
+                artworkUrl: 'https://test.com/ws.jpg',
+              },
+              {
                 id: 'uploaded-dnb-1',
                 mixTitle: 'Uploaded Liquid DnB Set',
                 artistName: 'Clayton The Chemist',

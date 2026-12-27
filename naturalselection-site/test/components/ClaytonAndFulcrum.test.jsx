@@ -26,6 +26,15 @@ describe('Clayton & Fulcrum data and components', () => {
           json: async () => ({
             tracks: [
               {
+                id: 'cf-ns-ep-1-side-a',
+                mixTitle: 'Natural Selection - Episode 1 Side A (Remaster)',
+                artistName: 'Clayton & Fulcrum',
+                genre: 'Episode 1',
+                sourceSection: 'clayton-and-fulcrum-mixes',
+                mp3Url: 'https://test.com/cf-ep1a.mp3',
+                artworkUrl: 'https://test.com/cf-ep1a.jpg',
+              },
+              {
                 id: 'cf-uploaded-ep1',
                 mixTitle: 'Natural Selection - Episode 1 Bonus',
                 artistName: 'Clayton & Fulcrum',

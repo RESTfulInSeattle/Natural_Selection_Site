@@ -13,20 +13,34 @@ export default function ClaytonAndFulcrumDJMixes() {
   const { playCollection, addToQueue, registerPageTracks, customTracks = [] } = useAudio();
 
   const mergedCfMixData = useMemo(() => {
+    const customOverrides = new Map();
+    for (const track of customTracks) {
+      if (track?.sourceSection === 'clayton-and-fulcrum-mixes' && track.id) {
+        customOverrides.set(track.id, track);
+      }
+    }
+
     const map = {};
     for (const [ep, items] of Object.entries(claytonAndFulcrumMixData)) {
-      map[ep] = [...items];
+      const kept = [];
+      for (const item of items) {
+        const override = customOverrides.get(item.id);
+        if (!override) {
+          kept.push(item);
+        } else if ((override.genre || ep) === ep) {
+          kept.push({ ...item, ...override });
+          customOverrides.delete(item.id);
+        }
+      }
+      if (kept.length > 0) {
+        map[ep] = kept;
+      }
     }
-    for (const track of customTracks) {
-      if (track?.sourceSection !== 'clayton-and-fulcrum-mixes') continue;
+
+    for (const track of customOverrides.values()) {
       const g = track.genre || 'Episode 1';
       if (!map[g]) map[g] = [];
-      const existingIdx = map[g].findIndex((m) => m.id === track.id);
-      if (existingIdx >= 0) {
-        map[g][existingIdx] = track;
-      } else {
-        map[g] = [track, ...map[g]];
-      }
+      map[g] = [track, ...map[g]];
     }
     return map;
   }, [customTracks]);
