@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyInsecureTransport",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::natural-selection-media",
+        "arn:aws:s3:::natural-selection-media/*"
+      ],
+      "Condition": {
+        "Bool": {
+          "aws:SecureTransport": "false"
+        }
+      }
+    },
+    {
+      "Sid": "AllowCloudFrontOACStreamingMediaOnly",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "cloudfront.amazonaws.com"
+      },
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::natural-selection-media/clayton-the-chemist/*",
+        "arn:aws:s3:::natural-selection-media/clayton-and-fulcrum/*",
+        "arn:aws:s3:::natural-selection-media/dj-services/*",
+        "arn:aws:s3:::natural-selection-media/music/*",
+        "arn:aws:s3:::natural-selection-media/publishing/*",
+        "arn:aws:s3:::natural-selection-media/videos/*",
+        "arn:aws:s3:::natural-selection-media/mastering/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "AWS:SourceArn": "arn:aws:cloudfront::659870297734:distribution/E2LJUO5XE8D5L"
+        }
+      }
+    }
+  ]
+}

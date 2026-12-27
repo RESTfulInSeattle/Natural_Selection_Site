@@ -2,7 +2,9 @@
 
 ## 1. Overview
 
-The **Natural Selection Music Studio** (`/admin`) lets you sign in privately, upload new **MP3** audio and **JPG** cover artwork directly into your AWS S3 buckets with full metadata, immediately publish them to the site-wide music player, and monitor real-time listening statistics.
+The **Natural Selection Music Studio** (`/admin`) lets you sign in privately, upload new **MP3** audio or **HD Video (`MP4` / `WebM` / `MOV`)** alongside **JPG** cover/poster artwork directly into your private AWS S3 buckets with full metadata, immediately publish them via **Amazon CloudFront (`https://media.naturalselectionmusic.com`)** to the site-wide audio & video players, and monitor real-time listening/viewing statistics.
+
+> For the complete multi-phase cost-management & Well-Architected security design (Option B: CloudFront Free Flat-Rate Plan + Private S3 OAC + \$10/mo Budget Guardrail), see **[AWS_SECURE_MEDIA_PLATFORM.md](./AWS_SECURE_MEDIA_PLATFORM.md)**.
 
 ### Key Routes & Endpoints
 - **Admin Login, Uploader & Listening Stats Dashboard**: `/admin`
