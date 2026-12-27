@@ -15,6 +15,12 @@ const ALLOWED_AUDIO_TYPES = new Set([
   'audio/x-mpeg',
 ]);
 
+const ALLOWED_VIDEO_TYPES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime', // .mov
+]);
+
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/jpeg',
   'image/jpg',
@@ -63,28 +69,50 @@ export async function POST(request) {
   const title = String(body?.title || '').trim();
   if (!title) {
     return NextResponse.json(
-      { error: 'Track / mix title is required to prepare S3 upload URLs.' },
+      { error: 'Track / video title is required to prepare S3 upload URLs.' },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
-  const mp3ContentType = String(body?.mp3ContentType || 'audio/mpeg').trim().toLowerCase();
+  const mediaKind =
+    body?.mediaKind === 'video' || body?.sourceSection === 'videos' ? 'video' : 'audio';
+
+  const mediaContentType = String(
+    body?.mediaContentType || body?.mp3ContentType || (mediaKind === 'video' ? 'video/mp4' : 'audio/mpeg')
+  )
+    .trim()
+    .toLowerCase();
   const artworkContentType = String(body?.artworkContentType || 'image/jpeg').trim().toLowerCase();
 
-  if (!ALLOWED_AUDIO_TYPES.has(mp3ContentType)) {
+  if (mediaKind === 'video') {
+    if (!ALLOWED_VIDEO_TYPES.has(mediaContentType)) {
+      return NextResponse.json(
+        { error: 'Video file must be MP4, WebM, or QuickTime MOV.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+  } else if (!ALLOWED_AUDIO_TYPES.has(mediaContentType)) {
     return NextResponse.json(
       { error: 'Audio file must be an MP3 (audio/mpeg).' },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
+
   if (!ALLOWED_IMAGE_TYPES.has(artworkContentType)) {
     return NextResponse.json(
-      { error: 'Artwork file must be a JPG, PNG, or WebP image.' },
+      { error: 'Artwork / poster file must be a JPG, PNG, or WebP image.' },
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
-  const mp3Ext = extractExtension(body?.mp3FileName, 'mp3');
+  const rawFileName = body?.mediaFileName || body?.mp3FileName || '';
+  const videoDefaultExt =
+    mediaContentType === 'video/webm'
+      ? 'webm'
+      : mediaContentType === 'video/quicktime'
+        ? 'mov'
+        : 'mp4';
+  const mediaExt = extractExtension(rawFileName, mediaKind === 'video' ? videoDefaultExt : 'mp3');
   const artworkExt = extractExtension(
     body?.artworkFileName,
     artworkContentType === 'image/png' ? 'png' : artworkContentType === 'image/webp' ? 'webp' : 'jpg'
@@ -93,25 +121,28 @@ export async function POST(request) {
   try {
     const plan = buildUploadStoragePlan({
       title,
-      sourceSection: body?.sourceSection || 'clayton-mixes',
+      sourceSection: body?.sourceSection || (mediaKind === 'video' ? 'videos' : 'clayton-mixes'),
+      mediaKind,
       genre: body?.genre || '',
       collectionTitle: body?.collectionTitle || '',
       trackNumber: body?.trackNumber || null,
       bucketOverride: body?.bucket || null,
-      mp3Extension: mp3Ext === 'mp3' ? 'mp3' : 'mp3',
+      mp3Extension: 'mp3',
+      videoExtension: ['mp4', 'webm', 'mov'].includes(mediaExt) ? mediaExt : videoDefaultExt,
       artworkExtension: artworkExt,
     });
 
     const cacheControl = 'public, max-age=31536000, immutable';
 
-    const mp3Upload = createPresignedS3Url({
+    // 60 minutes expiry for large HD video sets, 30 minutes for DJ mix MP3s
+    const mediaUpload = createPresignedS3Url({
       method: 'PUT',
       bucket: plan.bucket,
       region: plan.region,
-      key: plan.mp3Key,
-      contentType: mp3ContentType,
+      key: plan.mediaKey,
+      contentType: mediaContentType,
       cacheControl,
-      expiresIn: 1800, // 30 minutes for large 150MB DJ mix uploads
+      expiresIn: mediaKind === 'video' ? 3600 : 1800,
     });
 
     const artworkUpload = createPresignedS3Url({
@@ -128,7 +159,9 @@ export async function POST(request) {
       {
         bucket: plan.bucket,
         region: plan.region,
-        mp3: mp3Upload,
+        mediaKind,
+        media: mediaUpload,
+        mp3: mediaUpload, // backward-compatible alias for audio callers
         artwork: artworkUpload,
       },
       { headers: NO_STORE_HEADERS }

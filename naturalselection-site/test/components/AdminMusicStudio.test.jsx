@@ -189,9 +189,9 @@ describe('AdminMusicStudio & /admin page', () => {
         if (method === 'POST') {
           const body = JSON.parse(init.body);
           const created = {
-            id: 'clayton-mixes-new-holiday-mix',
+            id: body.mediaKind === 'video' ? 'videos-rooftop-live-hd-video' : 'clayton-mixes-new-holiday-mix',
             ...body,
-            sourceLabel: 'Clayton Mixes',
+            sourceLabel: body.mediaKind === 'video' ? 'HD Videos' : 'Clayton Mixes',
           };
           customTracks.push(created);
           return {
@@ -260,7 +260,7 @@ describe('AdminMusicStudio & /admin page', () => {
     fireEvent.click(screen.getByRole('button', { name: /Refresh/i }));
 
     // Switch to Upload tab and test missing-file validation branches
-    fireEvent.click(screen.getByRole('button', { name: /\+ Upload New Music/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\+ Upload New Audio \/ Video/i }));
 
     // Change target section to Clayton & Fulcrum (switches bucket) then back to clayton-mixes
     fireEvent.change(screen.getByLabelText(/Target Site \/ Player Section/i), {
@@ -306,18 +306,48 @@ describe('AdminMusicStudio & /admin page', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/Published to S3 & Music Player!/i)).toBeInTheDocument();
+      expect(screen.getByText(/Published to S3 & Media Platform!/i)).toBeInTheDocument();
     });
 
     // Test Play Now button on the newly uploaded track banner
     fireEvent.click(screen.getByRole('button', { name: /Test Play Now/i }));
 
-    // Manage tab displays the uploaded item and supports Unlist
-    fireEvent.click(screen.getByRole('button', { name: /Manage Uploads \(1\)/i }));
-    expect(screen.getByText('New Holiday Mix')).toBeInTheDocument();
+    // Also upload an HD video entry via the `videos` section
+    fireEvent.change(screen.getByLabelText(/Target Site \/ Player Section/i), {
+      target: { value: 'videos' },
+    });
+    fireEvent.change(screen.getByLabelText(/Track or Mix Title/i), {
+      target: { value: 'Rooftop Live HD Video' },
+    });
+    // Missing video file validation
+    fireEvent.submit(screen.getByLabelText(/Track or Mix Title/i).closest('form'));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Please select an MP4, WebM, or MOV video file');
+    });
+
+    const mp4File = new File(['mp4bytes'], 'rooftop.mp4', { type: 'video/mp4' });
+    fireEvent.change(screen.getByLabelText(/1\. Video File/i), {
+      target: { files: [mp4File] },
+    });
+    const posterFile = new File(['posterbytes'], 'poster.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText(/2\. Video Poster Thumbnail/i), {
+      target: { files: [posterFile] },
+    });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Unlist' }));
+      fireEvent.click(screen.getByRole('button', { name: /Upload to S3 & Publish to Player/i }));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Open Video Player/i })).toBeInTheDocument();
+    });
+
+    // Manage tab displays the uploaded items and supports Unlist
+    fireEvent.click(screen.getByRole('button', { name: /Manage Uploads \(2\)/i }));
+    expect(screen.getByText('New Holiday Mix')).toBeInTheDocument();
+    expect(screen.getByText('Rooftop Live HD Video')).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Unlist' })[0]);
     });
 
     await waitFor(() => {

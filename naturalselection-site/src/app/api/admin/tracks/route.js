@@ -93,6 +93,9 @@ export async function DELETE(request) {
         if (result.removed.mp3Key) {
           await deleteS3Object({ bucket: targetBucket, key: result.removed.mp3Key }).catch(() => {});
         }
+        if (result.removed.videoKey && result.removed.videoKey !== result.removed.mp3Key) {
+          await deleteS3Object({ bucket: targetBucket, key: result.removed.videoKey }).catch(() => {});
+        }
         if (result.removed.artworkKey) {
           await deleteS3Object({ bucket: targetBucket, key: result.removed.artworkKey }).catch(() => {});
         }

@@ -20,8 +20,7 @@ const SECTION_META = {
     mediaType: 'dj-mix',
     defaultCollectionTitle: 'Clayton & Fulcrum — Natural Selection DJ Mixes',
     defaultArtist: 'Clayton & Fulcrum',
-    defaultPrefix: '',
-    useCfBucket: true,
+    defaultPrefix: 'clayton-and-fulcrum/dj-mixes',
   },
   'clayton-releases': {
     sourceLabel: 'Clayton Releases',
@@ -55,6 +54,15 @@ const SECTION_META = {
     defaultArtist: 'Natural Selection',
     defaultPrefix: 'publishing/musica-de-ns',
   },
+  videos: {
+    sourceLabel: 'HD Videos',
+    sourceRoute: '/clayton-the-chemist#videos',
+    mediaType: 'video',
+    defaultCollectionTitle: 'Natural Selection Video Sessions',
+    defaultArtist: 'Clayton The Chemist',
+    defaultPrefix: 'videos',
+    isVideoSection: true,
+  },
 };
 
 export const UPLOAD_SECTIONS = Object.entries(SECTION_META).map(([id, meta]) => ({
@@ -76,14 +84,17 @@ export function slugifyMediaSegment(text) {
 export function buildUploadStoragePlan({
   title,
   sourceSection = 'clayton-mixes',
+  mediaKind = 'audio', // 'audio' | 'video'
   genre = '',
   collectionTitle = '',
   trackNumber = null,
   bucketOverride = null,
   mp3Extension = 'mp3',
+  videoExtension = 'mp4',
   artworkExtension = 'jpg',
 }) {
   const section = SECTION_META[sourceSection] || SECTION_META['clayton-mixes'];
+  const isVideo = mediaKind === 'video' || Boolean(section.isVideoSection);
   const s3Cfg = getS3Config();
   const bucket = bucketOverride
     ? String(bucketOverride).trim()
@@ -99,7 +110,26 @@ export function buildUploadStoragePlan({
   const genreSlug = genre ? slugifyMediaSegment(genre) : '';
   const collectionSlug = collectionTitle ? slugifyMediaSegment(collectionTitle) : '';
   const safeMp3Ext = mp3Extension.toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
+  const safeVideoExt = videoExtension.toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
   const safeArtExt = artworkExtension.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+
+  if (isVideo) {
+    const folderParts = ['videos'];
+    if (genreSlug) folderParts.push(genreSlug);
+    folderParts.push(titleSlug);
+    const baseFolder = folderParts.filter(Boolean).join('/');
+    const videoKey = `${baseFolder}/video.${safeVideoExt}`;
+    const posterKey = `${baseFolder}/poster.${safeArtExt}`;
+    return {
+      bucket,
+      region: s3Cfg.region,
+      mediaKind: 'video',
+      mediaKey: videoKey,
+      mp3Key: videoKey, // backward-compatible alias
+      videoKey,
+      artworkKey: posterKey,
+    };
+  }
 
   let folderParts = [];
   if (section.defaultPrefix) {
@@ -116,10 +146,13 @@ export function buildUploadStoragePlan({
         ? `${String(Math.floor(Number(trackNumber))).padStart(2, '0')}-`
         : '';
     const baseFolder = folderParts.filter(Boolean).join('/');
+    const audioKey = `${baseFolder}/${numPrefix}${titleSlug}.${safeMp3Ext}`;
     return {
       bucket,
       region: s3Cfg.region,
-      mp3Key: `${baseFolder}/${numPrefix}${titleSlug}.${safeMp3Ext}`,
+      mediaKind: 'audio',
+      mediaKey: audioKey,
+      mp3Key: audioKey,
       artworkKey: `${baseFolder}/artwork.${safeArtExt}`,
     };
   }
@@ -129,11 +162,14 @@ export function buildUploadStoragePlan({
   }
   folderParts.push(titleSlug);
   const baseFolder = folderParts.filter(Boolean).join('/');
+  const audioKey = `${baseFolder}/audio.${safeMp3Ext}`;
 
   return {
     bucket,
     region: s3Cfg.region,
-    mp3Key: `${baseFolder}/audio.${safeMp3Ext}`,
+    mediaKind: 'audio',
+    mediaKey: audioKey,
+    mp3Key: audioKey,
     artworkKey: `${baseFolder}/artwork.${safeArtExt}`,
   };
 }
@@ -181,20 +217,32 @@ export function normalizeCustomTrack(input) {
     throw new Error('Track metadata is required');
   }
   const mixTitle = String(input.mixTitle || input.title || '').trim();
+  const isVideoInput =
+    input.mediaKind === 'video' ||
+    input.mediaType === 'video' ||
+    input.sourceSection === 'videos' ||
+    Boolean(input.videoUrl && !input.mp3Url);
+
   const mp3Url = String(input.mp3Url || '').trim();
+  const videoUrl = String(input.videoUrl || (isVideoInput ? mp3Url : '')).trim();
   const artworkUrl = String(input.artworkUrl || '').trim();
 
   if (!mixTitle) throw new Error('Track title is required');
-  if (!mp3Url || !/^https?:\/\//i.test(mp3Url)) {
+  if (isVideoInput) {
+    if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) {
+      throw new Error('Valid Video URL is required');
+    }
+  } else if (!mp3Url || !/^https?:\/\//i.test(mp3Url)) {
     throw new Error('Valid MP3 URL is required');
   }
   if (!artworkUrl || !/^https?:\/\//i.test(artworkUrl)) {
     throw new Error('Valid JPG/Artwork URL is required');
   }
 
+  const defaultSection = isVideoInput ? 'videos' : 'clayton-mixes';
   const sourceSection = SECTION_META[input.sourceSection]
     ? input.sourceSection
-    : 'clayton-mixes';
+    : defaultSection;
   const meta = SECTION_META[sourceSection];
 
   const baseId = input.id
@@ -216,9 +264,11 @@ export function normalizeCustomTrack(input) {
     meta.defaultCollectionTitle;
 
   const externalLinks = sanitizeExternalLinks(input.externalLinks);
+  const primaryMediaUrl = isVideoInput ? videoUrl : mp3Url;
 
   return {
     id: baseId,
+    mediaKind: isVideoInput ? 'video' : 'audio',
     mixTitle,
     artistName: String(input.artistName || meta.defaultArtist).trim(),
     albumTitle: String(input.albumTitle || collectionTitle).trim(),
@@ -228,18 +278,19 @@ export function normalizeCustomTrack(input) {
       : slugifyMediaSegment(collectionTitle),
     ...(trackNumber ? { trackNumber } : {}),
     ...(releaseYear ? { releaseYear } : {}),
-    genre: String(input.genre || 'Electronic').trim(),
+    genre: String(input.genre || (isVideoInput ? 'Live Video Set' : 'Electronic')).trim(),
     description: String(input.description || '').trim(),
     sourceSection,
     sourceLabel: meta.sourceLabel,
     sourceRoute: String(input.sourceRoute || meta.sourceRoute).trim(),
-    mediaType: String(input.mediaType || meta.mediaType).trim(),
+    mediaType: String(input.mediaType || (isVideoInput ? 'video' : meta.mediaType)).trim(),
     downloadable: input.downloadable !== false,
-    mp3Url,
+    ...(isVideoInput ? { videoUrl, mp3Url: mp3Url || '' } : { mp3Url }),
     artworkUrl,
-    downloadUrl: String(input.downloadUrl || mp3Url).trim(),
+    downloadUrl: String(input.downloadUrl || primaryMediaUrl).trim(),
     ...(input.s3Bucket ? { s3Bucket: String(input.s3Bucket).trim() } : {}),
     ...(input.mp3Key ? { mp3Key: String(input.mp3Key).trim() } : {}),
+    ...(input.videoKey ? { videoKey: String(input.videoKey).trim() } : {}),
     ...(input.artworkKey ? { artworkKey: String(input.artworkKey).trim() } : {}),
     ...(Object.keys(externalLinks).length > 0 ? { externalLinks } : {}),
     isCustomUpload: true,

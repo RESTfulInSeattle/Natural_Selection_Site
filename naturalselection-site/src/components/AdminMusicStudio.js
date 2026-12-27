@@ -49,6 +49,14 @@ const SECTION_OPTIONS = [
     defaultGenre: 'Licensing / Sync',
     defaultCollection: 'Natural Selection Publishing Catalog',
   },
+  {
+    id: 'videos',
+    label: 'HD Video Sessions — MP4 / WebM / MOV + Poster JPG',
+    defaultArtist: 'Clayton The Chemist',
+    defaultGenre: 'Live Video Set',
+    defaultCollection: 'Natural Selection Video Sessions',
+    isVideo: true,
+  },
 ];
 
 function uploadViaXhr(url, file, headers = {}, onProgress) {
@@ -202,6 +210,7 @@ export default function AdminMusicStudio() {
       setGenre(preset.defaultGenre);
       setCollectionTitle(preset.defaultCollection);
     }
+    setMp3File(null);
     if (nextSectionId === 'clayton-and-fulcrum-mixes' && allowedBuckets.includes('clayton-and-fulcrum-dj-mixes')) {
       setSelectedBucket('clayton-and-fulcrum-dj-mixes');
     } else {
@@ -256,16 +265,24 @@ export default function AdminMusicStudio() {
     setUploadError('');
     setLastUploadedTrack(null);
 
+    const isVideoUpload = sourceSection === 'videos';
+
     if (!mixTitle.trim()) {
-      setUploadError('Please enter a track or mix title.');
+      setUploadError(`Please enter a ${isVideoUpload ? 'video' : 'track or mix'} title.`);
       return;
     }
     if (!mp3File) {
-      setUploadError('Please select an MP3 audio file.');
+      setUploadError(
+        isVideoUpload
+          ? 'Please select an MP4, WebM, or MOV video file.'
+          : 'Please select an MP3 audio file.'
+      );
       return;
     }
     if (!artworkFile) {
-      setUploadError('Please select a JPG (or PNG/WebP) cover artwork file.');
+      setUploadError(
+        `Please select a JPG (or PNG/WebP) ${isVideoUpload ? 'poster' : 'cover artwork'} file.`
+      );
       return;
     }
 
@@ -274,7 +291,7 @@ export default function AdminMusicStudio() {
     setArtworkProgress(0);
 
     try {
-      const mp3Type = mp3File.type || 'audio/mpeg';
+      const mediaType = mp3File.type || (isVideoUpload ? 'video/mp4' : 'audio/mpeg');
       const artType = artworkFile.type || 'image/jpeg';
 
       // 1. Request presigned S3 PUT URLs
@@ -284,12 +301,15 @@ export default function AdminMusicStudio() {
         body: JSON.stringify({
           title: mixTitle.trim(),
           sourceSection,
+          mediaKind: isVideoUpload ? 'video' : 'audio',
           genre: genre.trim(),
           collectionTitle: collectionTitle.trim(),
           trackNumber: trackNumber ? Number(trackNumber) : null,
           bucket: selectedBucket || primaryBucket,
+          mediaFileName: mp3File.name,
+          mediaContentType: mediaType,
           mp3FileName: mp3File.name,
-          mp3ContentType: mp3Type,
+          mp3ContentType: mediaType,
           artworkFileName: artworkFile.name,
           artworkContentType: artType,
         }),
@@ -300,10 +320,12 @@ export default function AdminMusicStudio() {
         throw new Error(signData.error || 'Could not generate S3 upload URLs.');
       }
 
-      // 2. Upload MP3 and Artwork directly from browser to S3
+      const mediaTarget = signData.media || signData.mp3;
+
+      // 2. Upload Audio/Video and Artwork directly from browser to S3
       setUploadStep('uploading');
       await Promise.all([
-        uploadViaXhr(signData.mp3.uploadUrl, mp3File, signData.mp3.headers, setMp3Progress),
+        uploadViaXhr(mediaTarget.uploadUrl, mp3File, mediaTarget.headers, setMp3Progress),
         uploadViaXhr(signData.artwork.uploadUrl, artworkFile, signData.artwork.headers, setArtworkProgress),
       ]);
 
@@ -313,6 +335,7 @@ export default function AdminMusicStudio() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mediaKind: isVideoUpload ? 'video' : 'audio',
           mixTitle: mixTitle.trim(),
           artistName: artistName.trim(),
           genre: genre.trim(),
@@ -321,11 +344,18 @@ export default function AdminMusicStudio() {
           releaseYear: releaseYear ? Number(releaseYear) : null,
           description: description.trim(),
           sourceSection,
-          mp3Url: signData.mp3.publicUrl,
+          ...(isVideoUpload
+            ? {
+                videoUrl: mediaTarget.publicUrl,
+                videoKey: mediaTarget.key,
+              }
+            : {
+                mp3Url: mediaTarget.publicUrl,
+                mp3Key: mediaTarget.key,
+              }),
           artworkUrl: signData.artwork.publicUrl,
-          downloadUrl: signData.mp3.publicUrl,
+          downloadUrl: mediaTarget.publicUrl,
           s3Bucket: signData.bucket,
-          mp3Key: signData.mp3.key,
           artworkKey: signData.artwork.key,
           externalLinks: {
             spotify: spotifyUrl.trim(),
@@ -561,7 +591,7 @@ export default function AdminMusicStudio() {
       <div className="flex flex-wrap gap-2 theme-card-glass p-1.5 rounded-2xl w-fit">
         {[
           { id: 'dashboard', label: 'Listening Stats Dashboard' },
-          { id: 'upload', label: '+ Upload New Music (MP3 + JPG)' },
+          { id: 'upload', label: '+ Upload New Audio / Video' },
           { id: 'manage', label: `Manage Uploads (${managedTracks.length})` },
         ].map((tab) => (
           <button
@@ -820,10 +850,10 @@ export default function AdminMusicStudio() {
         <div className="theme-card-glass rounded-2xl p-6 sm:p-8 space-y-6">
           <div>
             <h2 className="text-xl font-bold theme-heading">
-              Upload New Music to AWS S3 &amp; Update Player
+              Upload New Audio or HD Video to AWS S3 &amp; CloudFront
             </h2>
             <p className="text-xs sm:text-sm theme-muted mt-1">
-              Files upload directly from your browser to S3 via signed SigV4 PUT URLs (no file-size bottleneck), then publish immediately to the site&apos;s music player.
+              Files upload directly from your browser to private S3 via signed SigV4 PUT URLs (no file-size bottleneck), then publish immediately via CloudFront to the site&apos;s audio &amp; video players.
             </p>
           </div>
 
@@ -850,18 +880,27 @@ export default function AdminMusicStudio() {
           {lastUploadedTrack && uploadStep === 'done' && (
             <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
-                <p className="font-bold">Published to S3 &amp; Music Player!</p>
+                <p className="font-bold">Published to S3 &amp; Media Platform!</p>
                 <p>
                   <strong>{lastUploadedTrack.mixTitle}</strong> ({lastUploadedTrack.sourceLabel}) is now live.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => playTrack(lastUploadedTrack)}
-                className="px-4 py-2 rounded-xl text-xs font-bold brand-btn-glass shrink-0 cursor-pointer"
-              >
-                ▶ Test Play Now
-              </button>
+              {lastUploadedTrack.mediaKind === 'video' ? (
+                <Link
+                  href="/clayton-the-chemist#videos"
+                  className="px-4 py-2 rounded-xl text-xs font-bold brand-btn-glass shrink-0"
+                >
+                  📺 Open Video Player →
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => playTrack(lastUploadedTrack)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold brand-btn-glass shrink-0 cursor-pointer"
+                >
+                  ▶ Test Play Now
+                </button>
+              )}
             </div>
           )}
 
@@ -1015,16 +1054,22 @@ export default function AdminMusicStudio() {
               />
             </div>
 
-            {/* File Pickers: MP3 + JPG */}
+            {/* File Pickers: MP3/Video + JPG */}
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="p-4 rounded-2xl theme-card-subtle border border-dashed border-slate-300 dark:border-white/20 space-y-2">
                 <label htmlFor="upload-mp3-file" className="block text-xs font-bold uppercase tracking-wider theme-heading">
-                  1. Audio File (MP3) *
+                  {sourceSection === 'videos'
+                    ? '1. Video File (MP4 / WebM / MOV) *'
+                    : '1. Audio File (MP3) *'}
                 </label>
                 <input
                   id="upload-mp3-file"
                   type="file"
-                  accept=".mp3,audio/mpeg"
+                  accept={
+                    sourceSection === 'videos'
+                      ? '.mp4,.webm,.mov,video/mp4,video/webm,video/quicktime'
+                      : '.mp3,audio/mpeg'
+                  }
                   onChange={(e) => setMp3File(e.target.files?.[0] || null)}
                   className="block w-full text-xs theme-muted file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-900/10 dark:file:bg-white/15 file:text-slate-900 dark:file:text-white cursor-pointer"
                 />
@@ -1038,14 +1083,18 @@ export default function AdminMusicStudio() {
                     <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                       <div className="brand-progress-fill h-full" style={{ width: `${mp3Progress}%` }} />
                     </div>
-                    <p className="text-[11px] font-mono theme-muted">MP3 Upload: {mp3Progress}%</p>
+                    <p className="text-[11px] font-mono theme-muted">
+                      {sourceSection === 'videos' ? 'Video' : 'MP3'} Upload: {mp3Progress}%
+                    </p>
                   </div>
                 )}
               </div>
 
               <div className="p-4 rounded-2xl theme-card-subtle border border-dashed border-slate-300 dark:border-white/20 space-y-2">
                 <label htmlFor="upload-jpg-file" className="block text-xs font-bold uppercase tracking-wider theme-heading">
-                  2. Cover Artwork (JPG) *
+                  {sourceSection === 'videos'
+                    ? '2. Video Poster Thumbnail (JPG) *'
+                    : '2. Cover Artwork (JPG) *'}
                 </label>
                 <input
                   id="upload-jpg-file"
@@ -1179,21 +1228,30 @@ export default function AdminMusicStudio() {
                       <p className="text-xs theme-muted truncate">
                         {track.artistName} • {track.genre} • {track.sourceLabel}
                       </p>
-                      {track.mp3Key && (
+                      {(track.mp3Key || track.videoKey) && (
                         <p className="text-[11px] font-mono theme-muted truncate">
-                          s3://{track.s3Bucket || primaryBucket}/{track.mp3Key}
+                          s3://{track.s3Bucket || primaryBucket}/{track.videoKey || track.mp3Key}
                         </p>
                       )}
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => playTrack(track)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass cursor-pointer"
-                    >
-                      ▶ Play
-                    </button>
+                    {track.mediaKind === 'video' ? (
+                      <Link
+                        href="/clayton-the-chemist#videos"
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass"
+                      >
+                        📺 Watch
+                      </Link>
+                    ) : (
+                      <button
+                        onClick={() => playTrack(track)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass cursor-pointer"
+                      >
+                        ▶ Play
+                      </button>
+                    )}
                     <button
                       onClick={() => handleDeleteTrack(track, false)}
                       disabled={deletingId === track.id}

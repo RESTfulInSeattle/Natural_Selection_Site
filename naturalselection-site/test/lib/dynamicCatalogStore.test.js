@@ -61,7 +61,29 @@ describe('dynamicCatalogStore', () => {
       title: 'Episode 5 Side A',
       sourceSection: 'clayton-and-fulcrum-mixes',
     });
-    expect(cfPlan.bucket).toBe('clayton-and-fulcrum-dj-mixes');
+    expect(cfPlan.bucket).toBe('natural-selection-media');
+    expect(cfPlan.mp3Key).toBe('clayton-and-fulcrum/dj-mixes/episode-5-side-a/audio.mp3');
+
+    const videoPlan = buildUploadStoragePlan({
+      title: 'Live Club Session',
+      sourceSection: 'videos',
+      mediaKind: 'video',
+      genre: 'House',
+      videoExtension: 'mp4',
+    });
+    expect(videoPlan.mediaKind).toBe('video');
+    expect(videoPlan.videoKey).toBe('videos/house/live-club-session/video.mp4');
+    expect(videoPlan.artworkKey).toBe('videos/house/live-club-session/poster.jpg');
+
+    const normalizedVideo = normalizeCustomTrack({
+      mediaKind: 'video',
+      mixTitle: 'Live Club Session',
+      sourceSection: 'videos',
+      videoUrl: 'https://media.naturalselectionmusic.com/videos/house/live-club-session/video.mp4',
+      artworkUrl: 'https://media.naturalselectionmusic.com/videos/house/live-club-session/poster.jpg',
+    });
+    expect(normalizedVideo.mediaKind).toBe('video');
+    expect(normalizedVideo.mediaType).toBe('video');
 
     expect(() =>
       buildUploadStoragePlan({

@@ -40,10 +40,15 @@ export async function GET(request) {
       getCustomTracks(),
     ]);
 
-    const combinedTracks = mergeCatalogTracks(allCatalogTracks, customCatalog.tracks);
+    const combinedTracks = [
+      ...mergeCatalogTracks(allCatalogTracks, customCatalog.tracks),
+      ...(customCatalog.tracks || []).filter(
+        (t) => t && (t.mediaKind === 'video' || t.mediaType === 'video')
+      ),
+    ];
     const trackMap = new Map();
     for (const track of combinedTracks) {
-      const analyticsId = getTrackAnalyticsId(track);
+      const analyticsId = getTrackAnalyticsId(track) || track.id || track.videoUrl;
       if (analyticsId) {
         trackMap.set(analyticsId, track);
       }

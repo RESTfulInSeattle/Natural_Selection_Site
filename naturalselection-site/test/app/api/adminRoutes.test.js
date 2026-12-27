@@ -144,6 +144,42 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(data.mp3.uploadUrl).toContain('X-Amz-Signature=');
     expect(data.artwork.uploadUrl).toContain('X-Amz-Signature=');
     expect(data.mp3.publicUrl).toContain('puget-sound-sunset/audio.mp3');
+
+    // Video presigned upload request
+    const videoRes = await uploadUrlPost(
+      authedRequest('http://localhost:3000/api/admin/upload-url', {
+        method: 'POST',
+        token,
+        body: {
+          title: 'Seattle Rooftop Live Video',
+          sourceSection: 'videos',
+          mediaKind: 'video',
+          genre: 'House',
+          mediaFileName: 'rooftop.mp4',
+          mediaContentType: 'video/mp4',
+          artworkFileName: 'poster.jpg',
+          artworkContentType: 'image/jpeg',
+        },
+      })
+    );
+    expect(videoRes.status).toBe(200);
+    const videoData = await videoRes.json();
+    expect(videoData.mediaKind).toBe('video');
+    expect(videoData.media.publicUrl).toContain('videos/house/seattle-rooftop-live-video/video.mp4');
+
+    const badVideoType = await uploadUrlPost(
+      authedRequest('http://localhost:3000/api/admin/upload-url', {
+        method: 'POST',
+        token,
+        body: {
+          title: 'Bad Video',
+          mediaKind: 'video',
+          mediaContentType: 'audio/mpeg',
+          artworkContentType: 'image/jpeg',
+        },
+      })
+    );
+    expect(badVideoType.status).toBe(400);
   });
 
   it('creates, lists, exposes publicly, compiles stats, and deletes custom tracks', async () => {

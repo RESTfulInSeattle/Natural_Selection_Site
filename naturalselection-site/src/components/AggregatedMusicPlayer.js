@@ -7,6 +7,8 @@ import { useSearchParams } from 'next/navigation';
 import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
+import VideoPlayerCard from './VideoPlayerCard';
+import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
 import {
   buildSourceCategories,
   allCatalogTracks,
@@ -74,6 +76,7 @@ export default function AggregatedMusicPlayer() {
     trackDownload,
     catalogTracks = allCatalogTracks,
     catalogCollections = allCatalogCollections,
+    catalogVideos = [],
   } = useAudio();
 
   const sourceCategories = useMemo(
@@ -232,7 +235,10 @@ export default function AggregatedMusicPlayer() {
                   )}
                   {currentTrack.downloadUrl && (
                     <a
-                      href={currentTrack.downloadUrl}
+                      href={buildEdgeDownloadUrl(
+                        currentTrack.downloadUrl,
+                        `${currentTrack.mixTitle}.mp3`
+                      )}
                       onClick={() => trackDownload?.(currentTrack)}
                       download={`${currentTrack.mixTitle}.mp3`}
                       target="_blank"
@@ -428,6 +434,16 @@ export default function AggregatedMusicPlayer() {
                 >
                   Collections &amp; Albums ({filteredCollections.length})
                 </button>
+                {catalogVideos.length > 0 && (
+                  <button
+                    onClick={() => setViewMode('videos')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                      viewMode === 'videos' ? 'brand-pill-active' : 'theme-muted hover:theme-heading'
+                    }`}
+                  >
+                    HD Videos ({catalogVideos.length})
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -576,7 +592,10 @@ export default function AggregatedMusicPlayer() {
                         </button>
                         {track.downloadUrl && (
                           <a
-                            href={track.downloadUrl}
+                            href={buildEdgeDownloadUrl(
+                              track.downloadUrl,
+                              `${track.mixTitle}.mp3`
+                            )}
                             onClick={() => trackDownload?.(track)}
                             download={`${track.mixTitle}.mp3`}
                             target="_blank"
@@ -594,6 +613,12 @@ export default function AggregatedMusicPlayer() {
                 })}
               </div>
             )
+          ) : viewMode === 'videos' ? (
+            <div className="grid gap-6">
+              {catalogVideos.map((video) => (
+                <VideoPlayerCard key={video.id} video={video} />
+              ))}
+            </div>
           ) : (
             <div className="grid sm:grid-cols-2 gap-4">
               {filteredCollections.map((col) => (

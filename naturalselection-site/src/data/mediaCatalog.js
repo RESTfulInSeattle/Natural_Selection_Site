@@ -115,8 +115,14 @@ export function mergeCatalogTracks(baseTracks = allCatalogTracks, customTracks =
   if (!Array.isArray(customTracks) || customTracks.length === 0) {
     return baseTracks;
   }
+  const audioCustom = customTracks.filter(
+    (item) => item && item.mediaKind !== 'video' && item.mediaType !== 'video' && Boolean(item.mp3Url)
+  );
+  if (audioCustom.length === 0) {
+    return baseTracks;
+  }
   const customById = new Map();
-  for (const item of customTracks) {
+  for (const item of audioCustom) {
     if (item && item.id) {
       customById.set(item.id, item);
     }
@@ -130,7 +136,7 @@ export function mergeCatalogTracks(baseTracks = allCatalogTracks, customTracks =
     return track;
   });
 
-  const brandNew = customTracks.filter((item) => item && item.id && !replacedIds.has(item.id));
+  const brandNew = audioCustom.filter((item) => item && item.id && !replacedIds.has(item.id));
   return [...brandNew, ...updatedBase];
 }
 
@@ -152,7 +158,7 @@ export function mergeCatalogCollections(
   }));
 
   for (const track of customTracks) {
-    if (!track || !track.mp3Url) continue;
+    if (!track || !track.mp3Url || track.mediaKind === 'video' || track.mediaType === 'video') continue;
 
     let matched = collections.find(
       (c) =>

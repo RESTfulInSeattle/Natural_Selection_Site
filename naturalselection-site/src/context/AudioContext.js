@@ -122,6 +122,16 @@ export function AudioProvider({ children }) {
     [customTracks]
   );
 
+  const catalogVideos = useMemo(
+    () =>
+      customTracks.filter(
+        (item) =>
+          item &&
+          (item.mediaKind === 'video' || item.mediaType === 'video' || Boolean(item.videoUrl))
+      ),
+    [customTracks]
+  );
+
   const sendStatsEvent = useCallback(async (payload, { useBeacon = false } = {}) => {
     const body = JSON.stringify(payload);
     if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
@@ -164,6 +174,20 @@ export function AudioProvider({ children }) {
     if (!trackId) return;
     sendStatsEvent({ action: 'download', trackId }, { useBeacon: true });
   }, [sendStatsEvent]);
+
+  const recordVideoPlay = useCallback((videoOrId) => {
+    const videoId =
+      typeof videoOrId === 'string'
+        ? videoOrId
+        : videoOrId?.id || videoOrId?.videoUrl || null;
+    if (!videoId) return;
+    const sessionId = getSessionId();
+    setPlayCounts((prev) => ({
+      ...prev,
+      [videoId]: (prev[videoId] || 0) + 1,
+    }));
+    sendStatsEvent({ action: 'play', trackId: videoId, sessionId });
+  }, [getSessionId, sendStatsEvent]);
 
   const getPlayCount = useCallback((trackOrId) => {
     const trackId = typeof trackOrId === 'string' ? trackOrId : getTrackAnalyticsId(trackOrId);
@@ -685,8 +709,10 @@ export function AudioProvider({ children }) {
     customTracks,
     catalogTracks,
     catalogCollections,
+    catalogVideos,
     getPlayCount,
     trackDownload,
+    recordVideoPlay,
     refreshStats: fetchAudioStats,
     refreshCatalog: fetchCustomCatalog,
     playTrack,
@@ -719,6 +745,10 @@ export function AudioProvider({ children }) {
       <audio ref={audioRef} preload="metadata" className="hidden" />
     </AudioContext.Provider>
   );
+}
+
+export function useAudioOptional() {
+  return useContext(AudioContext);
 }
 
 export function useAudio() {
