@@ -55,7 +55,7 @@ export function encodeS3KeyForUri(key) {
 export function buildPublicObjectUrl(bucket, region, key) {
   const config = getS3Config();
   const encodedKey = encodeS3KeyForUri(key);
-  if (bucket === config.primaryBucket && process.env.NEXT_PUBLIC_MEDIA_BASE_URL) {
+  if (bucket === config.primaryBucket) {
     return `${MEDIA_BASE_URL}/${encodedKey}`;
   }
   return `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`;

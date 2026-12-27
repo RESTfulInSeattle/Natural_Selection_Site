@@ -16,7 +16,7 @@ import {
 
 describe('mediaCatalog and S3 data modules', () => {
   it('builds canonical S3 media URLs safely', () => {
-    expect(MEDIA_BASE_URL).toContain('natural-selection-media');
+    expect(MEDIA_BASE_URL).toContain('media.naturalselectionmusic.com');
     expect(encodeS3Path('/music/albums/the-soul-purpose/')).toBe('music/albums/the-soul-purpose');
 
     const mixUrls = buildCanonicalMediaUrls('dj-services/natural-selection-disco', {
@@ -25,7 +25,7 @@ describe('mediaCatalog and S3 data modules', () => {
     expect(mixUrls.mp3Url).toBe(`${MEDIA_BASE_URL}/dj-services/natural-selection-disco/audio.mp3`);
     expect(mixUrls.artworkUrl).toBe(`${MEDIA_BASE_URL}/dj-services/natural-selection-disco/artwork.jpg`);
     expect(mixUrls.waveformUrl).toBe(`${MEDIA_BASE_URL}/dj-services/natural-selection-disco/waveform.json`);
-    expect(mixUrls.downloadUrl).toBe(mixUrls.mp3Url);
+    expect(mixUrls.downloadUrl).toBe(`${mixUrls.mp3Url}?download=1&filename=audio.mp3`);
 
     const trackUrls = buildTrackUrls('music/albums/the-soul-purpose', '01-intro.mp3');
     expect(trackUrls.mp3Url).toBe(`${MEDIA_BASE_URL}/music/albums/the-soul-purpose/01-intro.mp3`);

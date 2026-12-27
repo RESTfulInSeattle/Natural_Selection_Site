@@ -54,7 +54,10 @@ describe('s3Client SigV4 utilities', () => {
     expect(cfg.allowedBuckets).toContain('custom-bucket-1');
 
     const url = buildPublicObjectUrl('natural-selection-media', 'us-west-2', 'music/test/audio.mp3');
-    expect(url).toBe('https://natural-selection-media.s3.us-west-2.amazonaws.com/music/test/audio.mp3');
+    expect(url).toBe('https://media.naturalselectionmusic.com/music/test/audio.mp3');
+
+    const secondaryUrl = buildPublicObjectUrl('custom-bucket-1', 'us-west-2', 'music/test/audio.mp3');
+    expect(secondaryUrl).toBe('https://custom-bucket-1.s3.us-west-2.amazonaws.com/music/test/audio.mp3');
   });
 
   it('generates deterministic AWS SigV4 presigned PUT URLs and signed REST requests', () => {

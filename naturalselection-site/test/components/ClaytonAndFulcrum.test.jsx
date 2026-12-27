@@ -57,7 +57,7 @@ describe('Clayton & Fulcrum data and components', () => {
 
   it('builds properly encoded S3 URLs matching exact clayton-and-fulcrum-dj-mixes keys', () => {
     expect(CLAYTON_FULCRUM_MIXES_BASE_URL).toBe(
-      'https://clayton-and-fulcrum-dj-mixes.s3.us-west-2.amazonaws.com'
+      'https://media.naturalselectionmusic.com/clayton-and-fulcrum/dj-mixes'
     );
     expect(allClaytonAndFulcrumMixes).toHaveLength(8);
 

@@ -2,11 +2,13 @@
 // Hosted in AWS S3 bucket: clayton-and-fulcrum-dj-mixes (us-west-2)
 // ARN: arn:aws:s3:::clayton-and-fulcrum-dj-mixes
 
+import { MEDIA_BASE_URL } from './mediaConfig';
+
 export const CLAYTON_FULCRUM_MIXES_BUCKET = 'clayton-and-fulcrum-dj-mixes';
 export const CLAYTON_FULCRUM_MIXES_REGION = 'us-west-2';
 export const CLAYTON_FULCRUM_MIXES_BASE_URL = (
   process.env.NEXT_PUBLIC_CF_MIXES_BASE_URL ||
-  `https://${CLAYTON_FULCRUM_MIXES_BUCKET}.s3.${CLAYTON_FULCRUM_MIXES_REGION}.amazonaws.com`
+  `${MEDIA_BASE_URL}/clayton-and-fulcrum/dj-mixes`
 ).replace(/\/$/, '');
 
 /**
