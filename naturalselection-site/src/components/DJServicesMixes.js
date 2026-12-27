@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { AudioPlayer } from './AudioPlayer';
 import { djServicesMixes } from '@/data/djServicesMixes';
+import { mergeCatalogTracks } from '@/data/mediaCatalog';
 import { useAudio } from '@/context/AudioContext';
 
 const TAB_LABELS = {
@@ -14,18 +15,24 @@ const TAB_LABELS = {
 };
 
 export default function DJServicesMixes() {
-  const { playCollection, addToQueue, registerPageTracks } = useAudio();
+  const { playCollection, addToQueue, registerPageTracks, customTracks = [] } = useAudio();
+
+  const mergedDjServicesMixes = useMemo(() => {
+    const customDj = customTracks.filter((t) => t?.sourceSection === 'dj-services');
+    return mergeCatalogTracks(djServicesMixes, customDj);
+  }, [customTracks]);
+
   const [activeTab, setActiveTab] = useState(djServicesMixes[0]?.id || '');
 
   useEffect(() => {
     registerPageTracks?.({
       title: 'DJ Services — Sample Event Mixes',
       route: '/dj-services#sample-mixes',
-      tracks: djServicesMixes,
+      tracks: mergedDjServicesMixes,
     });
-  }, [registerPageTracks]);
+  }, [registerPageTracks, mergedDjServicesMixes]);
 
-  const mixTabs = djServicesMixes.map((mix) => ({
+  const mixTabs = mergedDjServicesMixes.map((mix) => ({
     key: mix.id,
     label: TAB_LABELS[mix.id] || mix.mixTitle.replace(/^Natural Selection\s+/i, ''),
     mix,
@@ -46,14 +53,14 @@ export default function DJServicesMixes() {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => playCollection(djServicesMixes, 0)}
+            onClick={() => playCollection(mergedDjServicesMixes, 0)}
             className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold brand-btn-glass cursor-pointer"
           >
             ▶ Play All Sets
           </button>
           <button
             type="button"
-            onClick={() => addToQueue(djServicesMixes)}
+            onClick={() => addToQueue(mergedDjServicesMixes)}
             className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             + Queue All
@@ -100,7 +107,7 @@ export default function DJServicesMixes() {
           <AudioPlayer
             key={activeEntry.mix.id}
             {...activeEntry.mix}
-            collectionTracks={djServicesMixes}
+            collectionTracks={mergedDjServicesMixes}
           />
         </div>
       )}

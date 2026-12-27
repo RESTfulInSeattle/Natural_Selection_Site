@@ -54,12 +54,17 @@ describe('/api/audio-stats route', () => {
     const leaveRes = await POST(makePostRequest({ action: 'leave', sessionId: 'sess-a' }));
     expect(leaveRes.status).toBe(200);
     expect((await leaveRes.json()).activeListeners).toBe(0);
+
+    const dlRes = await POST(makePostRequest({ action: 'download', trackId: 'just-do-you' }));
+    expect(dlRes.status).toBe(200);
+    expect((await dlRes.json()).downloads['just-do-you']).toBe(1);
   });
 
   it('rejects malformed or incomplete POST payloads', async () => {
     expect((await POST(makePostRequest('not-json'))).status).toBe(400);
     expect((await POST(makePostRequest({ action: 'bogus' }))).status).toBe(400);
     expect((await POST(makePostRequest({ action: 'play' }))).status).toBe(400);
+    expect((await POST(makePostRequest({ action: 'download' }))).status).toBe(400);
     expect((await POST(makePostRequest({ action: 'heartbeat' }))).status).toBe(400);
     expect((await POST(makePostRequest({ action: 'leave' }))).status).toBe(400);
   });

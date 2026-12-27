@@ -19,6 +19,7 @@ describe('content.js library', () => {
       expect(Array.isArray(blogSlugs)).toBe(true);
       expect(blogSlugs).toContain('apartment-monitor-placement');
       expect(blogSlugs).toContain('sempa');
+      expect(blogSlugs).toContain('streaming-loudness-normalization');
       expect(blogSlugs).toContain('subwoofer-design-study');
     });
 

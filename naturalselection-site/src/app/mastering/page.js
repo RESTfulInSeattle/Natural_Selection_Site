@@ -1,6 +1,19 @@
 import Image from "next/image";
 import Link from "next/link";
 
+const MASTERING_ARTICLES = [
+  {
+    href: "/mastering/streaming-loudness-normalization",
+    tag: "Mastering Guide",
+    title: "Automatic Volume Leveling & Your Master",
+    subtitle: "How Spotify, Apple Music, and YouTube normalization affect the sound of your song",
+    description:
+      "Nearly every major streaming service ships with loudness normalization turned on by default. Learn why over-squashed masters actually sound smaller after leveling, how True Peak headroom prevents lossy codec clipping, and why blindly targeting -14 LUFS isn't the full answer.",
+    image: "/images/pages/mastering/current-mastering-chain.png",
+    imageAlt: "Natural Selection digital mastering signal chain",
+  },
+];
+
 export default function Mastering() {
   return (
     <div className="min-h-screen theme-page relative overflow-x-hidden">
@@ -188,7 +201,60 @@ export default function Mastering() {
           </div>
         </div>
 
-       
+        {/* Mastering Articles & Guides */}
+        <div className="mb-14">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl md:text-3xl font-bold mb-2 theme-heading">
+              Mastering Articles &amp; Guides
+            </h2>
+            <p className="text-sm sm:text-base theme-muted max-w-2xl mx-auto">
+              Deep dives into modern streaming delivery, dynamic range, and audio translation.
+            </p>
+          </div>
+
+          <div className="grid gap-8">
+            {MASTERING_ARTICLES.map((article) => (
+              <Link
+                key={article.href}
+                href={article.href}
+                className="group theme-card-glass rounded-2xl overflow-hidden flex flex-col md:flex-row hover:scale-[1.01] transition-all duration-200"
+              >
+                <div className="relative h-56 sm:h-64 md:h-auto md:w-2/5 shrink-0 overflow-hidden bg-slate-950">
+                  <Image
+                    src={article.image}
+                    alt={article.imageAlt}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 380px"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
+                  <div className="absolute top-4 left-4 flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-black/65 text-white text-xs font-semibold backdrop-blur-md border border-white/15">
+                      {article.tag}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-6 sm:p-8 flex flex-col flex-1 justify-center">
+                  <h3 className="text-xl sm:text-2xl font-bold theme-heading mb-1.5 group-hover:opacity-80 transition-opacity">
+                    {article.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm font-medium theme-muted mb-4">
+                    {article.subtitle}
+                  </p>
+                  <p className="text-sm theme-body leading-relaxed mb-6">
+                    {article.description}
+                  </p>
+
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold theme-heading group-hover:translate-x-1 transition-transform">
+                    Read Full Article
+                    <span aria-hidden="true">→</span>
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
 
         {/* Call to Action */}
         <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">

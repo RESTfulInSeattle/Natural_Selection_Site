@@ -1,10 +1,10 @@
 // Centralized AWS S3 / CloudFront media configuration
 // Canonical bucket: natural-selection-media (us-west-2)
-// Optional CloudFront custom domain can be configured via NEXT_PUBLIC_MEDIA_BASE_URL
+// Production CloudFront CDN: https://media.naturalselectionmusic.com
 
 export const MEDIA_BASE_URL = (
   process.env.NEXT_PUBLIC_MEDIA_BASE_URL ||
-  'https://natural-selection-media.s3.us-west-2.amazonaws.com'
+  'https://media.naturalselectionmusic.com'
 ).replace(/\/$/, '');
 
 /**
@@ -19,6 +19,30 @@ export function encodeS3Path(keyPath) {
     .filter(Boolean)
     .map((segment) => encodeURIComponent(segment))
     .join('/');
+}
+
+/**
+ * Build a clean cross-origin download URL that works seamlessly when routed
+ * through CloudFront (`media.naturalselectionmusic.com`) using an edge
+ * CloudFront Function that sets `Content-Disposition: attachment` on `?download=1`.
+ * When served directly from S3 prior to CloudFront cutover, the extra query param
+ * on public objects is harmless or can be omitted.
+ * @param {string} rawUrl
+ * @param {string} [filename]
+ */
+export function buildEdgeDownloadUrl(rawUrl, filename = '') {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const isCloudFront =
+    rawUrl.includes('media.naturalselectionmusic.com') ||
+    rawUrl.includes('.cloudfront.net');
+  if (!isCloudFront) return rawUrl;
+
+  const separator = rawUrl.includes('?') ? '&' : '?';
+  const cleanName = String(filename || '')
+    .replace(/["\\\r\n]/g, '')
+    .trim();
+  const fnParam = cleanName ? `&filename=${encodeURIComponent(cleanName)}` : '';
+  return `${rawUrl}${separator}download=1${fnParam}`;
 }
 
 /**
@@ -38,7 +62,7 @@ export function buildCanonicalMediaUrls(folderPrefix, options = {}) {
   return {
     mp3Url,
     artworkUrl,
-    downloadUrl: mp3Url,
+    downloadUrl: buildEdgeDownloadUrl(mp3Url, options.downloadFilename || audioFile),
     ...(options.hasWaveform
       ? { waveformUrl: `${MEDIA_BASE_URL}/${encodedFolder}/${encodeURIComponent(waveformFile)}` }
       : {}),
@@ -59,6 +83,6 @@ export function buildTrackUrls(folderPrefix, audioFile, artworkFile = 'artwork.j
   return {
     mp3Url,
     artworkUrl,
-    downloadUrl: mp3Url,
+    downloadUrl: buildEdgeDownloadUrl(mp3Url, audioFile),
   };
 }

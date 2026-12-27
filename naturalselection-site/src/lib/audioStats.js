@@ -33,6 +33,17 @@ export function formatListenerLabel(count) {
   return `${formatCompactCount(safe)} listening`;
 }
 
+export function formatListenDuration(totalSeconds) {
+  const safe = Number.isFinite(totalSeconds) && totalSeconds > 0 ? Math.floor(totalSeconds) : 0;
+  if (safe < 60) return `${safe}s`;
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  if (hours > 0) {
+    return `${hours}h ${mins}m`;
+  }
+  return `${mins}m`;
+}
+
 export function createListenerSessionId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();

@@ -8,6 +8,7 @@ import {
   validateAction,
   getStatsSnapshot,
   recordPlay,
+  recordDownload,
   recordHeartbeat,
   recordLeave,
   resetStatsStore,
@@ -135,5 +136,49 @@ describe('audioStatsStore', () => {
     fetchSpy.mockResolvedValueOnce({ ok: false, status: 500 });
     const fallbackSnap = await getStatsSnapshot(103_000);
     expect(fallbackSnap.storage).toBe('file');
+  });
+
+  it('records downloads, accumulates listeningSeconds, and hydrates/flushes with S3 when configured', async () => {
+    const t0 = 2_000_000;
+    await recordPlay('mix-s3', 'sess-s3', t0);
+    await recordHeartbeat('sess-s3', 'mix-s3', t0 + 20_000);
+    const dlSnap = await recordDownload('mix-s3', t0 + 25_000);
+    expect(dlSnap.downloads['mix-s3']).toBe(1);
+    expect(dlSnap.listeningSeconds['mix-s3']).toBe(20);
+    expect(dlSnap.recentEvents.length).toBeGreaterThanOrEqual(2);
+
+    await expect(recordDownload('')).rejects.toThrow('Invalid trackId');
+
+    // Test S3 hydration & flush
+    process.env.AWS_ACCESS_KEY_ID = 'AKIAEXAMPLE';
+    process.env.AWS_SECRET_ACCESS_KEY = 'SECRETEXAMPLE';
+    delete process.env.AUDIO_STATS_DISABLE_S3;
+    delete globalThis.__nsAudioStats;
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          plays: { 's3-hydrated': 12 },
+          downloads: { 's3-hydrated': 3 },
+          listeningSeconds: { 's3-hydrated': 600 },
+          lastPlayedAt: { 's3-hydrated': '2026-12-24T00:00:00.000Z' },
+          dailyPlays: { '2026-12-24': 12 },
+        }),
+      })
+      .mockResolvedValue({ ok: true, status: 200 });
+
+    const hydrated = await recordPlay('s3-hydrated', 'sess-2', t0 + 60_000);
+    expect(hydrated.plays['s3-hydrated']).toBe(13);
+    expect(hydrated.downloads['s3-hydrated']).toBe(3);
+    expect(hydrated.storage).toBe('s3');
+
+    await recordLeave('sess-2', t0 + 70_000);
+    expect(fetchSpy).toHaveBeenCalled();
+
+    delete process.env.AWS_ACCESS_KEY_ID;
+    delete process.env.AWS_SECRET_ACCESS_KEY;
   });
 });

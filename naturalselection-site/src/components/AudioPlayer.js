@@ -4,6 +4,7 @@ import { useState, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
+import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
 
 export function AudioPlayer({
   id,
@@ -41,6 +42,7 @@ export function AudioPlayer({
     setPlaybackRate,
     playCounts = {},
     getPlayCount,
+    trackDownload,
   } = useAudio();
 
   const [artworkError, setArtworkError] = useState(false);
@@ -220,7 +222,8 @@ export function AudioPlayer({
                 </button>
               )}
               <a
-                href={downloadUrl || mp3Url}
+                href={buildEdgeDownloadUrl(downloadUrl || mp3Url, `${mixTitle}.mp3`)}
+                onClick={() => trackDownload?.(trackPayload)}
                 download={`${mixTitle}.mp3`}
                 target="_blank"
                 rel="noopener noreferrer"

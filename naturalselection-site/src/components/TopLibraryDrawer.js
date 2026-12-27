@@ -9,7 +9,7 @@ import StreamingPlatformLinks from './StreamingPlatformLinks';
 import {
   allCatalogTracks,
   allCatalogCollections,
-  SOURCE_CATEGORIES,
+  buildSourceCategories,
   filterCatalogTracks,
 } from '@/data/mediaCatalog';
 
@@ -65,11 +65,19 @@ export default function TopLibraryDrawer() {
     playCounts = {},
     activeListeners = 0,
     getPlayCount,
+    trackDownload,
+    catalogTracks = allCatalogTracks,
+    catalogCollections = allCatalogCollections,
   } = useAudio();
 
   const [activeTab, setActiveTab] = useState('library'); // 'queue' | 'library' | 'page'
   const [sourceFilter, setSourceFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const sourceCategories = useMemo(
+    () => buildSourceCategories(catalogTracks),
+    [catalogTracks]
+  );
 
   useEffect(() => {
     if (!isLibraryOpen) return;
@@ -83,20 +91,20 @@ export default function TopLibraryDrawer() {
   }, [isLibraryOpen, setLibraryOpen]);
 
   const filteredTracks = useMemo(
-    () => filterCatalogTracks({ source: sourceFilter, query: searchQuery }),
-    [sourceFilter, searchQuery]
+    () => filterCatalogTracks({ source: sourceFilter, query: searchQuery }, catalogTracks),
+    [sourceFilter, searchQuery, catalogTracks]
   );
 
   const filteredCollections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allCatalogCollections.filter((col) => {
+    return catalogCollections.filter((col) => {
       if (sourceFilter !== 'all' && col.sourceSection !== sourceFilter) return false;
       if (!q) return true;
       return `${col.title} ${col.artistName} ${col.genre} ${col.description}`
         .toLowerCase()
         .includes(q);
     });
-  }, [sourceFilter, searchQuery]);
+  }, [sourceFilter, searchQuery, catalogCollections]);
 
   if (!isLibraryOpen) return null;
 
@@ -216,7 +224,7 @@ export default function TopLibraryDrawer() {
         <div className="px-4 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { id: 'library', label: `Browse Library (${allCatalogTracks.length})` },
+              { id: 'library', label: `Browse Library (${catalogTracks.length})` },
               { id: 'queue', label: `Up Next (${queue.length})` },
               {
                 id: 'page',
@@ -272,7 +280,7 @@ export default function TopLibraryDrawer() {
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {SOURCE_CATEGORIES.map((cat) => (
+                {sourceCategories.map((cat) => (
                   <button
                     key={cat.id}
                     onClick={() => setSourceFilter(cat.id)}
@@ -344,6 +352,7 @@ export default function TopLibraryDrawer() {
                           {track.downloadUrl && (
                             <a
                               href={track.downloadUrl}
+                              onClick={() => trackDownload?.(track)}
                               download={`${track.mixTitle}.mp3`}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -426,10 +435,10 @@ export default function TopLibraryDrawer() {
                 <div className="py-6 text-center space-y-3">
                   <p className="text-xs theme-muted">Your queue is empty.</p>
                   <button
-                    onClick={() => playCollection(allCatalogTracks, 0)}
+                    onClick={() => playCollection(catalogTracks, 0)}
                     className="px-4 py-2 rounded-xl text-xs font-semibold brand-btn-glass"
                   >
-                    ▶ Play Entire Catalog ({allCatalogTracks.length})
+                    ▶ Play Entire Catalog ({catalogTracks.length})
                   </button>
                 </div>
               ) : (

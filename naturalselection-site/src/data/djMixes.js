@@ -93,10 +93,8 @@ export const djMixData = {
       sourceRoute: '/clayton-the-chemist#dj-mixes',
       mediaType: 'dj-mix',
       downloadable: true,
-      // Note: S3 folder name is spelled `winter-soulstic` in the bucket
-      ...buildMixUrls('winter-soulstic', 'Winter Soulstice', {
-        baseUrl: CLAYTON_MIXES_BASE_URL,
-        basePrefix: '',
+      // Consolidated into natural-selection-media/clayton-the-chemist/dj-mixes/Winter Soulstice/
+      ...buildMixUrls('Winter Soulstice', 'Winter Soulstice', {
         mp3Prefix: 'Clayton The Chemist',
         artworkPrefix: 'Clayton The Chemist',
       }),

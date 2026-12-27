@@ -1,25 +1,33 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAudio } from '@/context/AudioContext';
 import { allCatalogTracks } from '@/data/mediaCatalog';
 import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
 
-const FEATURED_TRACKS = allCatalogTracks.slice(0, 4);
-
 export default function HomeFeaturedListen() {
-  const { currentTrack, isPlaying, playTrack, addToQueue, playCollection, registerPageTracks, playCounts = {}, getPlayCount } = useAudio();
+  const {
+    currentTrack,
+    isPlaying,
+    playTrack,
+    addToQueue,
+    playCollection,
+    registerPageTracks,
+    playCounts = {},
+    getPlayCount,
+    catalogTracks = allCatalogTracks,
+  } = useAudio();
 
-  const featured = FEATURED_TRACKS;
+  const featured = useMemo(() => catalogTracks.slice(0, 4), [catalogTracks]);
 
   useEffect(() => {
     registerPageTracks?.({
       title: 'Featured Natural Selection Audio',
       route: '/',
-      tracks: FEATURED_TRACKS,
+      tracks: featured,
     });
-  }, [registerPageTracks]);
+  }, [registerPageTracks, featured]);
 
   if (featured.length === 0) return null;
 

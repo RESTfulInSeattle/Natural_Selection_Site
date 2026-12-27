@@ -20,6 +20,7 @@ export default function NavbarTransport() {
     queue = [],
     isLibraryOpen = false,
     activeListeners = 0,
+    catalogTracks = allCatalogTracks,
     setLibraryOpen,
     playCollection,
     nextTrack,
@@ -61,7 +62,7 @@ export default function NavbarTransport() {
         aria-label="Music Library Launcher"
       >
         <button
-          onClick={() => playCollection?.(allCatalogTracks, 0)}
+          onClick={() => playCollection?.(catalogTracks, 0)}
           className="w-6 h-6 sm:w-7 sm:h-7 brand-btn-glass rounded-full flex items-center justify-center shrink-0"
           title="Quick Play Catalog"
           aria-label="Quick play music"

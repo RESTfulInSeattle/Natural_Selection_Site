@@ -32,6 +32,8 @@ Natural_Selction_Site/
 │       └── ci.yml               # GitHub Actions CI quality gate (lint + test:coverage + build)
 ├── docs/                        # Comprehensive architectural documentation
 │   ├── ARCHITECTURE.md          # System design & component contracts (this file)
+│   ├── AWS_SECURE_MEDIA_PLATFORM.md # Phased FinOps (<$10/mo), CloudFront OAC/WAF & audio/video security
+│   ├── ADMIN_UPLOAD_AND_STATS.md    # /admin studio login, direct-to-S3 audio/video uploads & analytics
 │   ├── AUDIO_STREAMING.md       # Audio streaming engine, S3 architecture & player enhancements
 │   ├── MUSIC_PLAYER_PLAN.md     # Full-featured top-bar player, page integrations & /music-player plan
 │   ├── S3_BUCKET_GUIDE.md       # AWS S3 bucket layout, naming, CORS, and CloudFront guide

@@ -1,14 +1,35 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { AudioPlayer } from './AudioPlayer';
-import { djMixData, allMixes } from '@/data/djMixes';
+import { djMixData } from '@/data/djMixes';
 import { useAudio } from '@/context/AudioContext';
 
 export default function TabbedDJMixes() {
-  const { playCollection, addToQueue, registerPageTracks } = useAudio();
-  const tabs = Object.keys(djMixData);
-  const defaultTab = djMixData['Drum & Bass'] ? 'Drum & Bass' : tabs[0] || 'House';
+  const { playCollection, addToQueue, registerPageTracks, customTracks = [] } = useAudio();
+
+  const mergedMixData = useMemo(() => {
+    const map = {};
+    for (const [genre, items] of Object.entries(djMixData)) {
+      map[genre] = [...items];
+    }
+    for (const track of customTracks) {
+      if (track?.sourceSection !== 'clayton-mixes') continue;
+      const g = track.genre || 'House';
+      if (!map[g]) map[g] = [];
+      const existingIdx = map[g].findIndex((m) => m.id === track.id);
+      if (existingIdx >= 0) {
+        map[g][existingIdx] = track;
+      } else {
+        map[g] = [track, ...map[g]];
+      }
+    }
+    return map;
+  }, [customTracks]);
+
+  const mergedAllMixes = useMemo(() => Object.values(mergedMixData).flat(), [mergedMixData]);
+  const tabs = Object.keys(mergedMixData);
+  const defaultTab = mergedMixData['Drum & Bass'] ? 'Drum & Bass' : tabs[0] || 'House';
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [loadedTabs, setLoadedTabs] = useState(new Set([defaultTab]));
 
@@ -16,9 +37,9 @@ export default function TabbedDJMixes() {
     registerPageTracks?.({
       title: 'Clayton The Chemist — DJ Mixes',
       route: '/clayton-the-chemist#dj-mixes',
-      tracks: allMixes,
+      tracks: mergedAllMixes,
     });
-  }, [registerPageTracks]);
+  }, [registerPageTracks, mergedAllMixes]);
 
   // Handle tab switching (does NOT interrupt currently playing audio)
   const handleTabSwitch = (tab) => {
@@ -26,7 +47,7 @@ export default function TabbedDJMixes() {
     setLoadedTabs((prev) => new Set([...prev, tab]));
   };
 
-  const activeMixes = djMixData[activeTab] || [];
+  const activeMixes = mergedMixData[activeTab] || [];
 
   return (
     <div className="theme-card-glass rounded-2xl p-4 sm:p-8 overflow-hidden">
@@ -57,7 +78,7 @@ export default function TabbedDJMixes() {
         {/* Tab Selection */}
         <div className="flex flex-wrap gap-2 theme-card-subtle p-1.5 rounded-xl self-start lg:self-center">
           {tabs.map((tab) => {
-            const count = djMixData[tab]?.length || 0;
+            const count = mergedMixData[tab]?.length || 0;
             const isActive = activeTab === tab;
             return (
               <button

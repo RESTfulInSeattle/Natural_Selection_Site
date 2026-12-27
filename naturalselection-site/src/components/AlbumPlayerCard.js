@@ -4,11 +4,12 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
+import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import { SoundCloudPlayer, SpotifyPlayer, AppleMusicPlayer } from './MusicPlayers';
 
 export default function AlbumPlayerCard({ collection }) {
-  const { currentTrack, isPlaying, playCollection, addToQueue, playCounts = {}, getPlayCount } = useAudio();
+  const { currentTrack, isPlaying, playCollection, addToQueue, playCounts = {}, getPlayCount, trackDownload } = useAudio();
   const [artworkError, setArtworkError] = useState(false);
   const [showEmbeds, setShowEmbeds] = useState(
     !collection.tracks || collection.tracks.length === 0
@@ -146,7 +147,8 @@ export default function AlbumPlayerCard({ collection }) {
                   </button>
                   {track.downloadUrl && (
                     <a
-                      href={track.downloadUrl}
+                      href={buildEdgeDownloadUrl(track.downloadUrl, `${track.mixTitle}.mp3`)}
+                      onClick={() => trackDownload?.(track)}
                       download={`${track.mixTitle}.mp3`}
                       target="_blank"
                       rel="noopener noreferrer"

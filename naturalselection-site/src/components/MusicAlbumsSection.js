@@ -1,30 +1,43 @@
 'use client';
 
-import { useEffect } from 'react';
-import Link from 'next/link';
+import { useEffect, useMemo } from 'react';
 import AlbumPlayerCard from './AlbumPlayerCard';
-import { naturalSelectionAlbums, allAlbumTracks } from '@/data/albums';
+import { naturalSelectionAlbums } from '@/data/albums';
+import { mergeCatalogCollections } from '@/data/mediaCatalog';
 import { useAudio } from '@/context/AudioContext';
 
 export default function MusicAlbumsSection() {
-  const { registerPageTracks } = useAudio();
+  const { registerPageTracks, customTracks = [] } = useAudio();
+
+  const albums = useMemo(() => {
+    const customMusic = customTracks.filter((t) => t?.sourceSection === 'music');
+    const base = naturalSelectionAlbums.map((album) => ({
+      ...album,
+      collectionType: 'Album',
+      sourceLabel: 'Natural Selection Music',
+    }));
+    return mergeCatalogCollections(base, customMusic);
+  }, [customTracks]);
+
+  const albumTracks = useMemo(
+    () => albums.flatMap((a) => a.tracks || []),
+    [albums]
+  );
 
   useEffect(() => {
-    if (allAlbumTracks.length > 0) {
+    if (albumTracks.length > 0) {
       registerPageTracks?.({
         title: 'Natural Selection Music — Albums',
         route: '/music',
-        tracks: allAlbumTracks,
+        tracks: albumTracks,
       });
     }
-  }, [registerPageTracks]);
+  }, [registerPageTracks, albumTracks]);
 
   return (
     <div className="mb-16 space-y-8">
-
-
       <div className="grid md:grid-cols-2 gap-8">
-        {naturalSelectionAlbums.map((album) => (
+        {albums.map((album) => (
           <AlbumPlayerCard key={album.id} collection={album} />
         ))}
       </div>
