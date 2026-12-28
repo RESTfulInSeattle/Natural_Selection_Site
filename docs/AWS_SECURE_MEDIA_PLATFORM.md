@@ -14,14 +14,14 @@ Rather than over-provisioning expensive cloud middleware up front, the media del
 flowchart TB
     subgraph Clients ["Audience & Admin Clients (<= 100 Concurrent Users)"]
         Visitor["Web & Mobile Visitors<br/>(Audio Transport + HD Video + Free Downloads)"]
-        Admin["Admin Music Studio (/admin)<br/>(HttpOnly HMAC Session + Rate Limit)"]
+        Admin["Admin Music Studio (naturalselectionmusic.com/musicadmin)<br/>(__Host- HttpOnly HMAC Session + CSRF + Rate Limit)"]
     end
 
     subgraph App ["Next.js 16 Application Layer"]
-        AuthAPI["/api/admin/auth"]
-        SignAPI["/api/admin/upload-url<br/>(Zero-Dep AWS SigV4 Signer)"]
-        CatalogAPI["/api/media-catalog & /api/admin/tracks"]
-        StatsAPI["/api/audio-stats & /api/admin/stats"]
+        AuthAPI["/api/musicadmin/auth"]
+        SignAPI["/api/musicadmin/upload-url<br/>(Zero-Dep AWS SigV4 Signer)"]
+        CatalogAPI["/api/media-catalog & /api/musicadmin/tracks"]
+        StatsAPI["/api/audio-stats & /api/musicadmin/stats"]
     end
 
     subgraph Edge ["Amazon CloudFront Edge (media.naturalselectionmusic.com)"]
