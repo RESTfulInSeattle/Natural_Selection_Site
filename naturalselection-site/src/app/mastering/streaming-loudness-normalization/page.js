@@ -4,9 +4,9 @@ import StudyImageGallery from "@/components/StudyImageGallery";
 
 export const metadata = {
   title:
-    "Streaming Volume Leveling: How Spotify & Apple Music Affect Your Master - Natural Selection",
+    "Streaming Volume Leveling: How Spotify & Apple Music Affect Your Master",
   description:
-    "An engineering breakdown of automatic volume leveling (loudness normalization) on Spotify, Apple Music, YouTube, Tidal, and Amazon Music—and how to master for maximum punch across every system.",
+    "An engineering breakdown of the automatic volume leveling (loudness normalization) on Spotify, Apple Music, YouTube, Tidal, and Amazon Music, which are turned on by default.",
 };
 
 const QUICK_SPECS = [
@@ -51,21 +51,21 @@ const PLATFORM_TARGETS = [
     platform: "YouTube / YT Music",
     defaultState: "Always ON",
     target: "-14 LUFS (Video)",
-    quietBehavior: "Turns down only — never boosts quiet tracks",
+    quietBehavior: "Turns down only, never boosts quiet tracks",
     truePeak: "-1.0 dBTP",
   },
   {
     platform: "Amazon Music",
     defaultState: "ON (Track mode)",
     target: "-14 LUFS",
-    quietBehavior: "Turns down only — never boosts quiet tracks",
+    quietBehavior: "Turns down only, never boosts quiet tracks",
     truePeak: "-1.0 to -2.0 dBTP",
   },
   {
     platform: "Tidal",
     defaultState: "ON (Album mode)",
     target: "-14 LUFS",
-    quietBehavior: "Turns down only — preserves album dynamics by default",
+    quietBehavior: "Turns down only, preserves album dynamics by default",
     truePeak: "-1.0 dBTP",
   },
   {
@@ -80,33 +80,33 @@ const PLATFORM_TARGETS = [
 const SOUND_IMPACTS = [
   {
     number: "1",
-    title: "The \"Loudness Penalty\" Makes Over-Squashed Masters Sound Smaller",
+    title: "The \"Loudness Penalty\" Makes Squashed Masters Sound Smaller",
     paragraphs: [
-      "A common misconception is that Spotify or Apple Music runs an aggressive dynamic compressor over every upload. In standard playback modes, normalization is simply a clean, static gain offset—like turning a master fader down before the track begins. It does not alter your file's internal dynamic range; instead, it exposes every compromise made to chase raw volume.",
-      "Pushing a mix to -6 LUFS forces a brickwall limiter to shave off drum transients, choke low-end weight, and flatten micro-dynamics. When Spotify turns that file down by 8 dB (and Apple Music by 10 dB), you lose the raw loudness advantage and keep all of the transient damage. Played back-to-back at the exact same normalized level against an open, punchy master at -10 to -13 LUFS, the hyper-compressed track actually sounds smaller, thinner, and less impactful.",
+      "A common misconception is that Spotify or Apple Music runs an aggressive dynamic compressor over every upload. In standard playback modes, normalization is simply a clean, static gain offset. It does not alter your file's internal dynamic range; instead, it exposes every compromise made to chase raw volume.",
+      "Pushing a mix to -6 LUFS forces a brickwall limiter to shave off drum transients, choke low-end weight, and flatten micro-dynamics. When Spotify turns that file down by 8 dB (and Apple Music by 10 dB), you lose the raw loudness advantage and keep all of the transient damage. When played back-to-back at the same normalized level against an open punchy master at -10 to -13 LUFS, the hyper-compressed track actually sounds less impactful.",
     ],
   },
   {
     number: "2",
-    title: "Codec Clipping Stays Baked In—Even After Being Turned Down",
+    title: "Codec Clipping Possibilities",
     paragraphs: [
       "Streaming platforms transcode lossless WAV masters into lossy delivery codecs (such as AAC and Ogg Vorbis). Lossy encoding reconstructs waveforms slightly differently than uncompressed PCM audio, creating inter-sample peaks (ISPs) that can overshoot 0.0 dBFS by 0.5 to 1.5 dB or more.",
-      "If a master is slammed right up to -0.1 dBFS, the platform's encoder clips those transients during transcoding—before playback normalization ever turns the volume down. The resulting graininess, vocal harshness, and smeared hi-hats remain baked into the stream. Leaving -1.0 dBTP (or -2.0 dBTP on denser masters) of True Peak headroom keeps lossy transcoding clean across every streaming tier.",
+      "If a master is slammed right up to -0.1 dBFS, the platform's encoder clips those transients during transcoding—before playback normalization ever turns the volume down. The resulting graininess, vocal harshness, and smeared hi-hats remain baked into the stream. Leaving -1.0 dBTP (or -2.0 dBTP on denser masters) of True Peak headroom keeps lossy transcoding clean.",
     ],
   },
   {
     number: "3",
     title: "Hidden Platform Limiters & \"Turn-Down-Only\" Services",
     paragraphs: [
-      "If a Spotify Premium user selects the \"Loud\" (-11 LUFS) setting—frequently used in noisy cars, gyms, or on phone speakers—Spotify boosts dynamic masters and engages its own built-in safety limiter to stop clipping. You never want a streaming app's generic peak limiter shaping the envelope of your kick and vocal instead of a dedicated mastering chain.",
-      "Conversely, YouTube, Tidal, and Amazon Music only turn loud songs down and never turn quiet songs up—while SoundCloud, Bandcamp, the Spotify Web Player, and club CDJs play raw file levels with zero normalization. Mastering too quietly (e.g., -17 LUFS) leaves a track noticeably softer across every non-boosting platform.",
+      "If a Spotify Premium user selects the \"Loud\" (-11 LUFS) setting Spotify boosts dynamic masters and engages its own built-in safety limiter to stop clipping. You never want a streaming app's generic peak limiter shaping the envelope of your kick and vocal instead of a dedicated mastering chain.",
+      "Conversely, YouTube, Tidal, and Amazon Music only turn loud songs down and never turn quiet songs up.  SoundCloud, Bandcamp, the Spotify Web Player, and club CDJs play raw file levels with zero normalization. Mastering too quietly (e.g., -17 LUFS) leaves a track noticeably softer across every non-boosting platform.",
     ],
   },
   {
     number: "4",
     title: "Album Cohesion vs. Algorithmic Playlist Shuffle",
     paragraphs: [
-      "When a listener plays an album front-to-back on Spotify, Apple Music, or Tidal, Album Normalization applies one uniform gain adjustment across the entire record—preserving the intentional contrast between an intimate intro and a high-energy climax.",
+      "When a listener plays an album on Spotify, Apple Music, or Tidal, Album Normalization applies one uniform gain adjustment across the entire release.",
       "The moment a song lands on an algorithmic playlist or Shuffle, Track Normalization takes over and evaluates each song in isolation. Tracks with long, sparse intros followed by massive drops require careful dynamic pacing so integrated LUFS meters don't misread the core energy of the arrangement.",
     ],
   },
@@ -157,59 +157,29 @@ export default function StreamingLoudnessNormalizationPage() {
       </div>
 
       {/* Foreground Content */}
-      <div className="relative z-10">
+      <div className="relative">
         {/* Hero Header */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 pb-10 sm:pt-20 sm:pb-12">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/55 text-slate-200 text-xs font-semibold backdrop-blur-md border border-white/15 mb-5">
-            Mastering Guide • Streaming Audio Engineering
-          </div>
-          <h1 className="mb-5 text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
-            Automatic Volume Leveling: How Spotify &amp; Apple Music Affect the Sound of Your Song
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 sm:pt-20 ">
+          <h1 className="mb-2 text-xl sm:text-1xl lg:text-2xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+            How Automatic Volume Normalization Affects Your Master
           </h1>
-          <p className="text-base sm:text-lg text-slate-200 max-w-3xl mx-auto font-normal leading-relaxed drop-shadow-md">
-            Why louder isn&apos;t louder anymore—and why blindly mastering to -14 LUFS isn&apos;t
-            the answer either.
-          </p>
         </div>
 
         {/* Main Content */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16 space-y-10">
-          {/* Quick Specs Bar */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {QUICK_SPECS.map((spec) => (
-              <div
-                key={spec.label}
-                className="theme-card-glass rounded-2xl p-4 sm:p-5 text-center"
-              >
-                <div className="text-xs font-semibold uppercase tracking-wider theme-muted mb-1">
-                  {spec.label}
-                </div>
-                <div className="text-lg sm:text-xl font-extrabold font-mono theme-heading mb-1">
-                  {spec.value}
-                </div>
-                <div className="text-xs theme-muted leading-snug">{spec.detail}</div>
-              </div>
-            ))}
-          </div>
-
           {/* Section 1: Prevalence of Loudness Normalization */}
           <section className="theme-card-glass rounded-2xl p-5 sm:p-8 space-y-5">
-            <h2 className="text-xl sm:text-2xl font-bold theme-heading">
-              How Prevalent Is Automatic Volume Leveling?
-            </h2>
             <p className="theme-body leading-relaxed">
-              Streaming accounts for roughly <strong>70% of global recorded music revenue</strong>{" "}
-              (over 920 million paid subscribers alongside hundreds of millions of ad-supported
-              listeners), and nearly every major streaming player now ships with{" "}
-              <strong>loudness normalization turned ON by default</strong>. Because the vast
+              Streaming accounts for roughly 70% of global recorded music revenue, and nearly every major streaming player now installs with
+              volume normalization turned on by default. Because the vast
               majority of listeners never alter their default playback settings, most people hear
-              your music automatically level-matched.
+              your music automatically level matched.
             </p>
             <p className="theme-body leading-relaxed">
               Instead of looking only at digital peak spikes, platforms measure perceived loudness
-              across your entire song using the <strong>ITU-R BS.1770-4</strong> standard—expressed
-              in <strong>LUFS</strong> (<em>Loudness Units Full Scale</em>, weighted toward human
-              midrange hearing sensitivity)—and apply a playback gain offset before the song plays.
+              across your entire song using the <strong>ITU-R BS.1770-4</strong> standard, and apply a playback gain offset before the song plays.
+              The <strong>ITU-R BS.1770-4</strong> standard is expressed in <strong>LUFS</strong>, which is Loudness Units Full Scale and weighted toward human
+              midrange hearing sensitivity.
             </p>
 
             {/* Platform Comparison Table */}
@@ -279,7 +249,7 @@ export default function StreamingLoudnessNormalizationPage() {
           <section className="theme-card-glass rounded-2xl p-5 sm:p-8 space-y-6">
             <div className="space-y-4">
               <h2 className="text-xl sm:text-2xl font-bold theme-heading">
-                Why &ldquo;Just Master Everything to -14 LUFS&rdquo; Is Also a Myth
+                Why &ldquo;Just Master Everything to -14 LUFS&rdquo; Is Problematic
               </h2>
               <p className="theme-body leading-relaxed">
                 Seeing <code className="font-mono text-sm px-1.5 py-0.5 rounded bg-slate-900/10 dark:bg-white/10">-14 LUFS</code>{" "}
@@ -292,14 +262,11 @@ export default function StreamingLoudnessNormalizationPage() {
                 energy.
               </p>
               <p className="theme-body leading-relaxed">
-                Modern mastering isn&apos;t about chasing an arbitrary number on a meter—it&apos;s
+                Modern mastering isn&apos;t about chasing an arbitrary number on a meter, it&apos;s
                 about finding each song&apos;s <strong>dynamic sweet spot</strong>: dense and
-                cohesive enough to hit with authority on SoundCloud, car systems, and club PAs, yet
-                punchy and True-Peak-safe enough to outperform brickwalled releases once Spotify and
-                Apple Music level the volume. When a project spans both streaming DSPs and DJ, vinyl,
-                or Redbook CD distribution, delivering dedicated{" "}
-                <strong>Streaming-Optimized Masters</strong> alongside{" "}
-                <strong>Club / CD Masters</strong> ensures zero compromise on any system.
+                cohesive enough to hit with authority on a venue sound system, yet
+                punchy and True-Peak-safe enough to still shine once Spotify and
+                Apple Music level the volume.
               </p>
             </div>
 

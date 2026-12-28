@@ -9,20 +9,34 @@ export default function TabbedDJMixes() {
   const { playCollection, addToQueue, registerPageTracks, customTracks = [] } = useAudio();
 
   const mergedMixData = useMemo(() => {
+    const customOverrides = new Map();
+    for (const track of customTracks) {
+      if (track?.sourceSection === 'clayton-mixes' && track.id) {
+        customOverrides.set(track.id, track);
+      }
+    }
+
     const map = {};
     for (const [genre, items] of Object.entries(djMixData)) {
-      map[genre] = [...items];
+      const kept = [];
+      for (const item of items) {
+        const override = customOverrides.get(item.id);
+        if (!override) {
+          kept.push(item);
+        } else if ((override.genre || genre) === genre) {
+          kept.push({ ...item, ...override });
+          customOverrides.delete(item.id);
+        }
+      }
+      if (kept.length > 0) {
+        map[genre] = kept;
+      }
     }
-    for (const track of customTracks) {
-      if (track?.sourceSection !== 'clayton-mixes') continue;
+
+    for (const track of customOverrides.values()) {
       const g = track.genre || 'House';
       if (!map[g]) map[g] = [];
-      const existingIdx = map[g].findIndex((m) => m.id === track.id);
-      if (existingIdx >= 0) {
-        map[g][existingIdx] = track;
-      } else {
-        map[g] = [track, ...map[g]];
-      }
+      map[g] = [track, ...map[g]];
     }
     return map;
   }, [customTracks]);

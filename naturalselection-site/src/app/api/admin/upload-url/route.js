@@ -77,6 +77,16 @@ export async function POST(request) {
   const mediaKind =
     body?.mediaKind === 'video' || body?.sourceSection === 'videos' ? 'video' : 'audio';
 
+  const hasMediaRequest = body?.includeMedia !== false;
+  const hasArtworkRequest = body?.includeArtwork !== false;
+
+  if (!hasMediaRequest && !hasArtworkRequest) {
+    return NextResponse.json(
+      { error: 'At least one media or artwork file must be selected for S3 upload.' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const mediaContentType = String(
     body?.mediaContentType || body?.mp3ContentType || (mediaKind === 'video' ? 'video/mp4' : 'audio/mpeg')
   )
@@ -84,21 +94,23 @@ export async function POST(request) {
     .toLowerCase();
   const artworkContentType = String(body?.artworkContentType || 'image/jpeg').trim().toLowerCase();
 
-  if (mediaKind === 'video') {
-    if (!ALLOWED_VIDEO_TYPES.has(mediaContentType)) {
+  if (hasMediaRequest) {
+    if (mediaKind === 'video') {
+      if (!ALLOWED_VIDEO_TYPES.has(mediaContentType)) {
+        return NextResponse.json(
+          { error: 'Video file must be MP4, WebM, or QuickTime MOV.' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+    } else if (!ALLOWED_AUDIO_TYPES.has(mediaContentType)) {
       return NextResponse.json(
-        { error: 'Video file must be MP4, WebM, or QuickTime MOV.' },
+        { error: 'Audio file must be an MP3 (audio/mpeg).' },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
-  } else if (!ALLOWED_AUDIO_TYPES.has(mediaContentType)) {
-    return NextResponse.json(
-      { error: 'Audio file must be an MP3 (audio/mpeg).' },
-      { status: 400, headers: NO_STORE_HEADERS }
-    );
   }
 
-  if (!ALLOWED_IMAGE_TYPES.has(artworkContentType)) {
+  if (hasArtworkRequest && !ALLOWED_IMAGE_TYPES.has(artworkContentType)) {
     return NextResponse.json(
       { error: 'Artwork / poster file must be a JPG, PNG, or WebP image.' },
       { status: 400, headers: NO_STORE_HEADERS }
@@ -134,26 +146,29 @@ export async function POST(request) {
 
     const cacheControl = 'public, max-age=31536000, immutable';
 
-    // 60 minutes expiry for large HD video sets, 30 minutes for DJ mix MP3s
-    const mediaUpload = createPresignedS3Url({
-      method: 'PUT',
-      bucket: plan.bucket,
-      region: plan.region,
-      key: plan.mediaKey,
-      contentType: mediaContentType,
-      cacheControl,
-      expiresIn: mediaKind === 'video' ? 3600 : 1800,
-    });
+    const mediaUpload = hasMediaRequest
+      ? createPresignedS3Url({
+          method: 'PUT',
+          bucket: plan.bucket,
+          region: plan.region,
+          key: plan.mediaKey,
+          contentType: mediaContentType,
+          cacheControl,
+          expiresIn: mediaKind === 'video' ? 3600 : 1800,
+        })
+      : null;
 
-    const artworkUpload = createPresignedS3Url({
-      method: 'PUT',
-      bucket: plan.bucket,
-      region: plan.region,
-      key: plan.artworkKey,
-      contentType: artworkContentType,
-      cacheControl,
-      expiresIn: 900,
-    });
+    const artworkUpload = hasArtworkRequest
+      ? createPresignedS3Url({
+          method: 'PUT',
+          bucket: plan.bucket,
+          region: plan.region,
+          key: plan.artworkKey,
+          contentType: artworkContentType,
+          cacheControl,
+          expiresIn: 900,
+        })
+      : null;
 
     return NextResponse.json(
       {

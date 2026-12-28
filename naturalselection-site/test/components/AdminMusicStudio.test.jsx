@@ -183,29 +183,42 @@ describe('AdminMusicStudio & /admin page', () => {
           return {
             ok: true,
             status: 200,
-            json: async () => ({ tracks: customTracks }),
+            json: async () => ({ tracks: [...customTracks] }),
           };
         }
         if (method === 'POST') {
           const body = JSON.parse(init.body);
+          const id =
+            body.id ||
+            (body.mediaKind === 'video'
+              ? 'videos-rooftop-live-hd-video'
+              : 'clayton-mixes-new-holiday-mix');
           const created = {
-            id: body.mediaKind === 'video' ? 'videos-rooftop-live-hd-video' : 'clayton-mixes-new-holiday-mix',
+            id,
             ...body,
             sourceLabel: body.mediaKind === 'video' ? 'HD Videos' : 'Clayton Mixes',
           };
-          customTracks.push(created);
+          const existingIdx = customTracks.findIndex((t) => t.id === id);
+          if (existingIdx >= 0) {
+            customTracks[existingIdx] = created;
+          } else {
+            customTracks.push(created);
+          }
           return {
             ok: true,
             status: 201,
-            json: async () => ({ track: created, tracks: customTracks }),
+            json: async () => ({ track: created, tracks: [...customTracks] }),
           };
         }
         if (method === 'DELETE') {
-          customTracks.length = 0;
+          const parsedUrl = new URL(urlStr, 'http://localhost:3000');
+          const idToDel = parsedUrl.searchParams.get('id');
+          const idx = customTracks.findIndex((t) => t.id === idToDel);
+          if (idx >= 0) customTracks.splice(idx, 1);
           return {
             ok: true,
             status: 200,
-            json: async () => ({ tracks: [] }),
+            json: async () => ({ tracks: [...customTracks] }),
           };
         }
       }
@@ -262,13 +275,28 @@ describe('AdminMusicStudio & /admin page', () => {
     // Switch to Upload tab and test missing-file validation branches
     fireEvent.click(screen.getByRole('button', { name: /\+ Upload New Audio \/ Video/i }));
 
-    // Change target section to Clayton & Fulcrum (switches bucket) then back to clayton-mixes
+    // Change target section to Clayton & Fulcrum (loads Episode 1..4 genres) then back to clayton-mixes (loads House, Drum & Bass, Funk & Soul)
     fireEvent.change(screen.getByLabelText(/Target Site \/ Player Section/i), {
       target: { value: 'clayton-and-fulcrum-mixes' },
     });
+    expect(screen.getByRole('option', { name: 'Episode 1' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Episode 4' })).toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText(/Target Site \/ Player Section/i), {
       target: { value: 'clayton-mixes' },
     });
+    expect(screen.getByRole('option', { name: 'House' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Drum & Bass' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Funk & Soul' })).toBeInTheDocument();
+
+    // Select "+ Add New Genre..." and enter a custom genre
+    fireEvent.change(screen.getByLabelText(/Genre \/ Tab/i), {
+      target: { value: '__ADD_NEW_GENRE__' },
+    });
+    fireEvent.change(screen.getByLabelText('New genre name'), {
+      target: { value: 'Nu-Jazz & Broken Beat' },
+    });
+
     fireEvent.change(screen.getByLabelText(/Track or Mix Title/i), {
       target: { value: 'New Holiday Mix' },
     });
@@ -312,10 +340,11 @@ describe('AdminMusicStudio & /admin page', () => {
     // Test Play Now button on the newly uploaded track banner
     fireEvent.click(screen.getByRole('button', { name: /Test Play Now/i }));
 
-    // Also upload an HD video entry via the `videos` section
+    // Also upload an HD video entry via the `videos` section (first reset out of edit mode if active)
     fireEvent.change(screen.getByLabelText(/Target Site \/ Player Section/i), {
       target: { value: 'videos' },
     });
+    expect(screen.getByRole('option', { name: 'Live Video Set' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Track or Mix Title/i), {
       target: { value: 'Rooftop Live HD Video' },
     });
@@ -341,17 +370,49 @@ describe('AdminMusicStudio & /admin page', () => {
       expect(screen.getByRole('link', { name: /Open Video Player/i })).toBeInTheDocument();
     });
 
-    // Manage tab displays the uploaded items and supports Unlist
-    fireEvent.click(screen.getByRole('button', { name: /Manage Uploads \(2\)/i }));
+    // Edit & Manage Catalog tab displays all 54 items (52 built-in + 1 uploaded audio + 1 uploaded video)
+    fireEvent.click(screen.getByRole('button', { name: /Edit & Manage Catalog/i }));
     expect(screen.getByText('New Holiday Mix')).toBeInTheDocument();
     expect(screen.getByText('Rooftop Live HD Video')).toBeInTheDocument();
+    expect(screen.getByText('Just Do You')).toBeInTheDocument();
 
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Unlist' })[0]);
+    // Filter to find built-in mix "Just Do You" and click "✎ Edit"
+    fireEvent.change(screen.getByPlaceholderText('Search catalog to edit...'), {
+      target: { value: 'Just Do You' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /✎ Edit/i }));
+
+    // Form switches to edit mode pre-populated with "Just Do You" (no new MP3/JPG required!)
+    await waitFor(() => {
+      expect(screen.getByText(/Edit Existing Media: Just Do You/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/Track or Mix Title/i), {
+      target: { value: 'Just Do You (2026 Remaster)' },
+    });
+    fireEvent.change(screen.getByLabelText(/Genre \/ Tab/i), {
+      target: { value: 'Funk & Soul' },
     });
 
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes to Music Player/i }));
+    });
     await waitFor(() => {
-      expect(screen.getByText(/No custom uploads published yet/i)).toBeInTheDocument();
+      expect(screen.getByText(/Changes Saved to Catalog & Player!/i)).toBeInTheDocument();
+    });
+
+    // Return to Manage tab: built-in track now shows "Reset Default", custom upload shows "Unlist"
+    fireEvent.click(screen.getByRole('button', { name: /Edit & Manage Catalog/i }));
+    expect(screen.getByText('Just Do You (2026 Remaster)')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reset Default' }));
+    });
+
+    // Clear search and unlist custom uploaded track
+    fireEvent.change(screen.getByPlaceholderText('Search catalog to edit...'), {
+      target: { value: 'New Holiday Mix' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Unlist' }));
     });
 
     // Sign out
