@@ -99,7 +99,7 @@ export default function DJToolsPage() {
                   Dig This
                 </h2>
                 <p className="text-sm sm:text-base theme-body mt-1.5 max-w-2xl">
-                  Start with any song title you love and branch outward through the artist’s catalog, the record label, Bandcamp pages, and DJ music stores.
+                  Start with a song you love and branch outward through the artist’s catalog, the record label, Bandcamp pages, and DJ music stores.
                 </p>
               </div>
 

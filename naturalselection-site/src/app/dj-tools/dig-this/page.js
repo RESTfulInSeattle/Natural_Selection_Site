@@ -48,7 +48,7 @@ export default function DigThisPage() {
               Dig This
             </h1>
             <p className="text-sm sm:text-base text-slate-200 max-w-2xl drop-shadow-md">
-              Enter a song you really like to dig deeper into the artist, uncover the record label catalog, jump to Bandcamp pages, and find more music in the same lane.
+              Enter a song you like, to dig deeper into the artist, uncover the record label's catalog, jump to Bandcamp pages, and discover new music.
             </p>
           </div>
 
