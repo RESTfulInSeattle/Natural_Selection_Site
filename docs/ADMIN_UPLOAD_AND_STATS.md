@@ -2,18 +2,24 @@
 
 ## 1. Overview
 
-The **Natural Selection Music Studio** (`/admin`) lets you sign in privately, upload new **MP3** audio or **HD Video (`MP4` / `WebM` / `MOV`)** alongside **JPG** cover/poster artwork directly into your private AWS S3 buckets with full metadata, immediately publish them via **Amazon CloudFront (`https://media.naturalselectionmusic.com`)** to the site-wide audio & video players, and monitor real-time listening/viewing statistics.
+The **Natural Selection Music Studio** (`https://naturalselectionmusic.com/musicadmin`) lets you sign in privately, upload new **MP3** audio or **HD Video (`MP4` / `WebM` / `MOV`)** alongside **JPG** cover/poster artwork directly into your private AWS S3 buckets with full metadata, immediately publish them via **Amazon CloudFront (`https://media.naturalselectionmusic.com`)** to the site-wide audio & video players, and monitor real-time listening/viewing statistics.
 
 > For the complete multi-phase cost-management & Well-Architected security design (Option B: CloudFront Free Flat-Rate Plan + Private S3 OAC + \$10/mo Budget Guardrail), see **[AWS_SECURE_MEDIA_PLATFORM.md](./AWS_SECURE_MEDIA_PLATFORM.md)**.
 
 ### Key Routes & Endpoints
-- **Admin Login, Uploader & Listening Stats Dashboard**: `/admin`
-- **Admin Auth Session API**: `GET / POST / DELETE /api/admin/auth`
-- **Presigned S3 Upload URL Generator**: `POST /api/admin/upload-url`
-- **Admin Catalog Management API**: `GET / POST / DELETE /api/admin/tracks`
-- **Admin Analytics Dashboard API**: `GET /api/admin/stats`
+- **Admin Login, Uploader & Listening Stats Dashboard**: `/musicadmin` (restricted to `naturalselectionmusic.com`; `/admin` and `/api/admin/*` return `404` with zero redirect hints)
+- **Admin Auth Session API**: `GET / POST / DELETE /api/musicadmin/auth`
+- **Presigned S3 Upload URL Generator**: `POST /api/musicadmin/upload-url`
+- **Admin Catalog Management API**: `GET / POST / DELETE /api/musicadmin/tracks`
+- **Admin Analytics Dashboard API**: `GET /api/musicadmin/stats`
 - **Public Dynamic Catalog Feed**: `GET /api/media-catalog`
 - **Public Listening Presence & Play/Download Counter**: `GET / POST /api/audio-stats`
+
+### Hardened Security Controls
+- **Domain Isolation**: `/musicadmin` and `/api/musicadmin/*` only respond on `naturalselectionmusic.com` (and `localhost` during development), returning `404` on `naturalselectiondeejaying.com`, `claytonthechemist.com`, or arbitrary hosts.
+- **Credential & Session Security**: Mandatory `ADMIN_USERNAME` + `ADMIN_PASSWORD` ($\ge$ 12 characters, placeholder values rejected), timing-safe `scrypt` verification, HKDF-derived 256-bit HMAC session signing key, 12-hour session lifetime, server-side `jti` revocation on sign-out, and `__Host-ns_musicadmin_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) cookies in production.
+- **CSRF & Brute-Force Defense**: Validates Fetch Metadata (`Sec-Fetch-Site`), `Origin` / `Referer`, and `Content-Type: application/json` on mutating endpoints; enforces 5-attempt / 15-minute IP rate limiting with `Retry-After`; caps JSON bodies at 64 KB.
+- **Zero Unauthenticated Infrastructure Disclosure & Anti-Indexing**: Unauthenticated `GET /api/musicadmin/auth` hides S3 bucket names and regions. HTTP headers enforce `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow, noarchive`, and `Cache-Control: no-store`.
 
 ---
 
@@ -39,10 +45,10 @@ In the **AWS Billing and Cost Management Console → Budgets**, create a **Month
 Create or update `naturalselection-site/.env.local` (and set the same variables in your production hosting dashboard):
 
 ```bash
-# 1. Admin Login Credentials (Required for /admin)
+# 1. Admin Login Credentials (Required for https://naturalselectionmusic.com/musicadmin)
 ADMIN_USERNAME=dave
-ADMIN_PASSWORD=replace-with-a-strong-password
-ADMIN_SESSION_SECRET=replace-with-a-random-32-char-secret
+ADMIN_PASSWORD=replace-with-a-strong-12-plus-char-password
+ADMIN_SESSION_SECRET=replace-with-openssl-rand-hex-32
 
 # 2. AWS S3 Credentials for Direct Browser Uploads & S3 Manifest/Stats Sync
 AWS_REGION=us-west-2

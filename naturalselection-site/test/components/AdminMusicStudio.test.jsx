@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import AdminMusicStudio from '@/components/AdminMusicStudio';
-import AdminPage from '@/app/admin/page';
+import MusicAdminPage from '@/app/musicadmin/page';
 import { AudioProvider } from '@/context/AudioContext';
+import { mockNotFound, mockRequestHeaders } from '../../test/setup';
 
-describe('AdminMusicStudio & /admin page', () => {
+describe('AdminMusicStudio & /musicadmin page', () => {
   let originalXhr;
 
   beforeEach(() => {
@@ -39,6 +39,12 @@ describe('AdminMusicStudio & /admin page', () => {
     vi.restoreAllMocks();
   });
 
+  it('returns 404 notFound() when /musicadmin is visited on non-music sister domains', async () => {
+    mockRequestHeaders.set('host', 'claytonthechemist.com');
+    await expect(MusicAdminPage()).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockNotFound).toHaveBeenCalledTimes(1);
+  });
+
   it('renders login page when unauthenticated, handles sign-in, displays listening stats, and uploads MP3 + JPG to S3', async () => {
     let isAuthed = false;
     const customTracks = [];
@@ -47,7 +53,7 @@ describe('AdminMusicStudio & /admin page', () => {
       const urlStr = String(url);
       const method = (init.method || 'GET').toUpperCase();
 
-      if (urlStr.includes('/api/admin/auth')) {
+      if (urlStr.includes('/api/musicadmin/auth')) {
         if (method === 'GET') {
           return {
             ok: true,
@@ -56,15 +62,22 @@ describe('AdminMusicStudio & /admin page', () => {
               authenticated: isAuthed,
               username: isAuthed ? 'dave' : null,
               authConfigured: true,
-              s3Configured: true,
-              primaryBucket: 'natural-selection-media',
-              allowedBuckets: ['natural-selection-media', 'clayton-and-fulcrum-dj-mixes'],
+              ...(isAuthed
+                ? {
+                    s3Configured: true,
+                    primaryBucket: 'natural-selection-media',
+                    allowedBuckets: [
+                      'natural-selection-media',
+                      'clayton-and-fulcrum-dj-mixes',
+                    ],
+                  }
+                : {}),
             }),
           };
         }
         if (method === 'POST') {
           const body = JSON.parse(init.body);
-          if (body.password === 'secret123') {
+          if (body.username === 'dave' && body.password === 'secret-password-123') {
             isAuthed = true;
             return {
               ok: true,
@@ -90,7 +103,7 @@ describe('AdminMusicStudio & /admin page', () => {
         }
       }
 
-      if (urlStr.includes('/api/admin/stats')) {
+      if (urlStr.includes('/api/musicadmin/stats')) {
         return {
           ok: true,
           status: 200,
@@ -155,7 +168,7 @@ describe('AdminMusicStudio & /admin page', () => {
         };
       }
 
-      if (urlStr.includes('/api/admin/upload-url')) {
+      if (urlStr.includes('/api/musicadmin/upload-url')) {
         return {
           ok: true,
           status: 200,
@@ -178,7 +191,7 @@ describe('AdminMusicStudio & /admin page', () => {
         };
       }
 
-      if (urlStr.includes('/api/admin/tracks')) {
+      if (urlStr.includes('/api/musicadmin/tracks')) {
         if (method === 'GET') {
           return {
             ok: true,
@@ -230,17 +243,17 @@ describe('AdminMusicStudio & /admin page', () => {
       };
     });
 
-    render(
-      <AudioProvider>
-        <AdminPage />
-      </AudioProvider>
-    );
+    const PageJSX = await MusicAdminPage();
+    render(<AudioProvider>{PageJSX}</AudioProvider>);
 
     await waitFor(() => {
       expect(screen.getByText(/Music Uploader & Listening Stats/i)).toBeInTheDocument();
     });
 
     // Try wrong password first
+    fireEvent.change(screen.getByLabelText(/Admin Username/i), {
+      target: { value: 'dave' },
+    });
     fireEvent.change(screen.getByLabelText(/Admin Password/i), {
       target: { value: 'wrong' },
     });
@@ -250,9 +263,9 @@ describe('AdminMusicStudio & /admin page', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Invalid credentials');
     });
 
-    // Sign in with valid password
+    // Sign in with valid username & 12+ char password
     fireEvent.change(screen.getByLabelText(/Admin Password/i), {
-      target: { value: 'secret123' },
+      target: { value: 'secret-password-123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Sign In to Music Studio/i }));
 
@@ -275,7 +288,6 @@ describe('AdminMusicStudio & /admin page', () => {
     // Switch to Upload tab and test missing-file validation branches
     fireEvent.click(screen.getByRole('button', { name: /\+ Upload New Audio \/ Video/i }));
 
-    // Change target section to Clayton & Fulcrum (loads Episode 1..4 genres) then back to clayton-mixes (loads House, Drum & Bass, Funk & Soul)
     fireEvent.change(screen.getByLabelText(/Target Site \/ Player Section/i), {
       target: { value: 'clayton-and-fulcrum-mixes' },
     });
@@ -340,7 +352,7 @@ describe('AdminMusicStudio & /admin page', () => {
     // Test Play Now button on the newly uploaded track banner
     fireEvent.click(screen.getByRole('button', { name: /Test Play Now/i }));
 
-    // Also upload an HD video entry via the `videos` section (first reset out of edit mode if active)
+    // Also upload an HD video entry via the `videos` section
     fireEvent.change(screen.getByLabelText(/Target Site \/ Player Section/i), {
       target: { value: 'videos' },
     });
@@ -348,7 +360,6 @@ describe('AdminMusicStudio & /admin page', () => {
     fireEvent.change(screen.getByLabelText(/Track or Mix Title/i), {
       target: { value: 'Rooftop Live HD Video' },
     });
-    // Missing video file validation
     fireEvent.submit(screen.getByLabelText(/Track or Mix Title/i).closest('form'));
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Please select an MP4, WebM, or MOV video file');
@@ -382,7 +393,6 @@ describe('AdminMusicStudio & /admin page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /✎ Edit/i }));
 
-    // Form switches to edit mode pre-populated with "Just Do You" (no new MP3/JPG required!)
     await waitFor(() => {
       expect(screen.getByText(/Edit Existing Media: Just Do You/i)).toBeInTheDocument();
     });

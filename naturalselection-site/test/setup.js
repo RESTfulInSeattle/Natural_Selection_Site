@@ -27,13 +27,28 @@ const mockRouter = {
   refresh: vi.fn(),
 };
 
+const mockNotFound = vi.fn(() => {
+  const err = new Error('NEXT_NOT_FOUND');
+  err.digest = 'NEXT_NOT_FOUND';
+  throw err;
+});
+
+const mockRequestHeaders = new Map([['host', 'naturalselectionmusic.com']]);
+
 vi.mock('next/navigation', () => ({
   usePathname: () => mockPathname(),
   useRouter: () => mockRouter,
   useSearchParams: () => new URLSearchParams(),
+  notFound: () => mockNotFound(),
 }));
 
-export { mockPathname, mockRouter };
+vi.mock('next/headers', () => ({
+  headers: async () => ({
+    get: (name) => mockRequestHeaders.get(String(name).toLowerCase()) || null,
+  }),
+}));
+
+export { mockPathname, mockRouter, mockNotFound, mockRequestHeaders };
 
 // Mock Next.js Link
 vi.mock('next/link', () => ({
@@ -116,6 +131,9 @@ if (typeof window !== 'undefined') {
 
 beforeEach(() => {
   mockPathname.mockReturnValue('/');
+  mockNotFound.mockClear();
+  mockRequestHeaders.clear();
+  mockRequestHeaders.set('host', 'naturalselectionmusic.com');
   if (typeof window !== 'undefined') {
     window.localStorage.clear();
   }

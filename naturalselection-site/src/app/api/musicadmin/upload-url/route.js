@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
-import { getAdminSessionFromRequest } from '@/lib/adminAuth';
+import {
+  ADMIN_SECURITY_HEADERS,
+  getAdminSessionFromRequest,
+  isAllowedAdminRequestHost,
+  readSafeJsonBody,
+  verifyAdminCsrf,
+} from '@/lib/adminAuth';
 import { createPresignedS3Url, getS3Config } from '@/lib/s3Client';
 import { buildUploadStoragePlan } from '@/lib/dynamicCatalogStore';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 const ALLOWED_AUDIO_TYPES = new Set([
   'audio/mpeg',
@@ -28,19 +30,33 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/webp',
 ]);
 
+const ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+
 function extractExtension(fileName, fallback) {
   const str = String(fileName || '').trim();
   const idx = str.lastIndexOf('.');
   if (idx < 0 || idx === str.length - 1) return fallback;
-  return str.slice(idx + 1).toLowerCase();
+  return str.slice(idx + 1).toLowerCase().replace(/[^a-z0-9]/g, '') || fallback;
 }
 
 export async function POST(request) {
+  if (!isAllowedAdminRequestHost(request)) {
+    return NextResponse.json({ error: 'Not Found' }, { status: 404, headers: ADMIN_SECURITY_HEADERS });
+  }
+
+  const csrf = verifyAdminCsrf(request);
+  if (!csrf.ok) {
+    return NextResponse.json(
+      { error: csrf.error },
+      { status: 403, headers: ADMIN_SECURITY_HEADERS }
+    );
+  }
+
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(
       { error: 'Unauthorized. Please sign in as admin.' },
-      { status: 401, headers: NO_STORE_HEADERS }
+      { status: 401, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 
@@ -51,26 +67,24 @@ export async function POST(request) {
         error:
           'AWS S3 credentials are not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in your environment.',
       },
-      { status: 503, headers: NO_STORE_HEADERS }
+      { status: 503, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 
-  let body;
-  try {
-    const text = await request.text();
-    body = text ? JSON.parse(text) : null;
-  } catch {
+  const parsedBody = await readSafeJsonBody(request);
+  if (!parsedBody.ok) {
     return NextResponse.json(
-      { error: 'Invalid JSON payload' },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { error: parsedBody.error },
+      { status: parsedBody.status, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 
+  const body = parsedBody.data;
   const title = String(body?.title || '').trim();
-  if (!title) {
+  if (!title || title.length > 200) {
     return NextResponse.json(
-      { error: 'Track / video title is required to prepare S3 upload URLs.' },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { error: 'Track / video title (1–200 characters) is required to prepare S3 upload URLs.' },
+      { status: 400, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 
@@ -83,7 +97,7 @@ export async function POST(request) {
   if (!hasMediaRequest && !hasArtworkRequest) {
     return NextResponse.json(
       { error: 'At least one media or artwork file must be selected for S3 upload.' },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { status: 400, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 
@@ -99,13 +113,13 @@ export async function POST(request) {
       if (!ALLOWED_VIDEO_TYPES.has(mediaContentType)) {
         return NextResponse.json(
           { error: 'Video file must be MP4, WebM, or QuickTime MOV.' },
-          { status: 400, headers: NO_STORE_HEADERS }
+          { status: 400, headers: ADMIN_SECURITY_HEADERS }
         );
       }
     } else if (!ALLOWED_AUDIO_TYPES.has(mediaContentType)) {
       return NextResponse.json(
         { error: 'Audio file must be an MP3 (audio/mpeg).' },
-        { status: 400, headers: NO_STORE_HEADERS }
+        { status: 400, headers: ADMIN_SECURITY_HEADERS }
       );
     }
   }
@@ -113,7 +127,7 @@ export async function POST(request) {
   if (hasArtworkRequest && !ALLOWED_IMAGE_TYPES.has(artworkContentType)) {
     return NextResponse.json(
       { error: 'Artwork / poster file must be a JPG, PNG, or WebP image.' },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { status: 400, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 
@@ -125,10 +139,14 @@ export async function POST(request) {
         ? 'mov'
         : 'mp4';
   const mediaExt = extractExtension(rawFileName, mediaKind === 'video' ? videoDefaultExt : 'mp3');
-  const artworkExt = extractExtension(
-    body?.artworkFileName,
-    artworkContentType === 'image/png' ? 'png' : artworkContentType === 'image/webp' ? 'webp' : 'jpg'
-  );
+  const artworkDefaultExt =
+    artworkContentType === 'image/png' ? 'png' : artworkContentType === 'image/webp' ? 'webp' : 'jpg';
+  const extractedArtworkExt = extractExtension(body?.artworkFileName, artworkDefaultExt);
+  const artworkExt = ALLOWED_IMAGE_EXTENSIONS.has(extractedArtworkExt)
+    ? extractedArtworkExt === 'jpeg'
+      ? 'jpg'
+      : extractedArtworkExt
+    : artworkDefaultExt;
 
   try {
     const plan = buildUploadStoragePlan({
@@ -179,12 +197,12 @@ export async function POST(request) {
         mp3: mediaUpload, // backward-compatible alias for audio callers
         artwork: artworkUpload,
       },
-      { headers: NO_STORE_HEADERS }
+      { headers: ADMIN_SECURITY_HEADERS }
     );
   } catch (err) {
     return NextResponse.json(
       { error: err?.message || 'Unable to generate presigned S3 upload URLs.' },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { status: 400, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 }

@@ -6,23 +6,28 @@ import {
   GET as authGet,
   POST as authPost,
   DELETE as authDelete,
-} from '@/app/api/admin/auth/route';
-import { POST as uploadUrlPost } from '@/app/api/admin/upload-url/route';
+} from '@/app/api/musicadmin/auth/route';
+import { POST as uploadUrlPost } from '@/app/api/musicadmin/upload-url/route';
 import {
   GET as tracksGet,
   POST as tracksPost,
   DELETE as tracksDelete,
-} from '@/app/api/admin/tracks/route';
-import { GET as adminStatsGet } from '@/app/api/admin/stats/route';
+} from '@/app/api/musicadmin/tracks/route';
+import { GET as adminStatsGet } from '@/app/api/musicadmin/stats/route';
 import { GET as publicCatalogGet } from '@/app/api/media-catalog/route';
 import { ADMIN_COOKIE_NAME, createAdminSessionToken, resetAdminRateLimit } from '@/lib/adminAuth';
 import { resetDynamicCatalogCache } from '@/lib/dynamicCatalogStore';
 import { recordPlay, recordDownload, resetStatsStore } from '@/lib/audioStatsStore';
 
-function authedRequest(url, { method = 'GET', body = null, token = null } = {}) {
-  const headers = {};
+function authedRequest(
+  url,
+  { method = 'GET', body = null, token = null, extraHeaders = {} } = {}
+) {
+  const headers = { ...extraHeaders };
   if (token) headers.cookie = `${ADMIN_COOKIE_NAME}=${token}`;
-  if (body !== null) headers['Content-Type'] = 'application/json';
+  if (body !== null && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
   return new Request(url, {
     method,
     headers,
@@ -30,11 +35,11 @@ function authedRequest(url, { method = 'GET', body = null, token = null } = {}) 
   });
 }
 
-describe('Admin API Routes & Public Media Catalog Route', () => {
+describe('Music Admin API Routes (/api/musicadmin/*) & Public Media Catalog Route', () => {
   let tempDir;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ns-admin-routes-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ns-musicadmin-routes-'));
     process.env.AUDIO_STATS_FILE = path.join(tempDir, 'stats.json');
     process.env.MEDIA_CATALOG_FILE = path.join(tempDir, 'catalog.json');
     process.env.AUDIO_STATS_DISABLE_S3 = '1';
@@ -60,25 +65,46 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('authenticates admin login, checks session status, and signs out', async () => {
-    const initialRes = await authGet(authedRequest('http://localhost:3000/api/admin/auth'));
+  it('ensures legacy /admin and /api/admin directories are completely removed', () => {
+    const appDir = path.resolve(process.cwd(), 'src/app');
+    expect(fs.existsSync(path.join(appDir, 'admin'))).toBe(false);
+    expect(fs.existsSync(path.join(appDir, 'api/admin'))).toBe(false);
+    expect(fs.existsSync(path.join(appDir, 'musicadmin/page.js'))).toBe(true);
+  });
+
+  it('authenticates admin login, hides S3 details when unauthenticated, and revokes token on sign-out', async () => {
+    const initialRes = await authGet(
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/auth')
+    );
     const initialJson = await initialRes.json();
     expect(initialJson.authenticated).toBe(false);
     expect(initialJson.authConfigured).toBe(true);
-    expect(initialJson.s3Configured).toBe(true);
+    // Unauthenticated callers must not receive bucket names or S3 configuration state
+    expect(initialJson.s3Configured).toBeUndefined();
+    expect(initialJson.primaryBucket).toBeUndefined();
+    expect(initialJson.allowedBuckets).toBeUndefined();
+    expect(initialRes.headers.get('x-frame-options')).toBe('DENY');
 
-    // Wrong password
+    // Wrong password or missing username
     const badRes = await authPost(
-      authedRequest('http://localhost:3000/api/admin/auth', {
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/auth', {
         method: 'POST',
         body: { username: 'dave', password: 'wrong' },
       })
     );
     expect(badRes.status).toBe(401);
 
+    const blankUserRes = await authPost(
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/auth', {
+        method: 'POST',
+        body: { username: '', password: 'correct-horse-battery' },
+      })
+    );
+    expect(blankUserRes.status).toBe(401);
+
     // Valid login
     const okRes = await authPost(
-      authedRequest('http://localhost:3000/api/admin/auth', {
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/auth', {
         method: 'POST',
         body: { username: 'dave', password: 'correct-horse-battery' },
       })
@@ -89,17 +115,96 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
 
     const token = createAdminSessionToken();
     const authedStatus = await authGet(
-      authedRequest('http://localhost:3000/api/admin/auth', { token })
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/auth', { token })
     );
-    expect((await authedStatus.json()).authenticated).toBe(true);
+    const authedJson = await authedStatus.json();
+    expect(authedJson.authenticated).toBe(true);
+    expect(authedJson.s3Configured).toBe(true);
+    expect(authedJson.primaryBucket).toBe('natural-selection-media');
 
-    const logoutRes = await authDelete();
+    // Logout revokes token server-side
+    const logoutRes = await authDelete(
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/auth', {
+        method: 'DELETE',
+        token,
+      })
+    );
     expect(logoutRes.status).toBe(200);
+
+    const replayStatus = await authGet(
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/auth', { token })
+    );
+    expect((await replayStatus.json()).authenticated).toBe(false);
+  });
+
+  it('blocks requests from sister domains (claytonthechemist.com / naturalselectiondeejaying.com) and CSRF attacks', async () => {
+    const token = createAdminSessionToken();
+
+    // Sister domains return 404 across all musicadmin endpoints
+    const sisterAuth = await authGet(
+      authedRequest('https://claytonthechemist.com/api/musicadmin/auth', {
+        token,
+        extraHeaders: { host: 'claytonthechemist.com' },
+      })
+    );
+    expect(sisterAuth.status).toBe(404);
+
+    const sisterStats = await adminStatsGet(
+      authedRequest('https://naturalselectiondeejaying.com/api/musicadmin/stats', {
+        token,
+        extraHeaders: { host: 'naturalselectiondeejaying.com' },
+      })
+    );
+    expect(sisterStats.status).toBe(404);
+
+    const sisterTracks = await tracksGet(
+      authedRequest('https://claytonthechemist.com/api/musicadmin/tracks', {
+        token,
+        extraHeaders: { host: 'claytonthechemist.com' },
+      })
+    );
+    expect(sisterTracks.status).toBe(404);
+
+    const sisterUpload = await uploadUrlPost(
+      authedRequest('https://claytonthechemist.com/api/musicadmin/upload-url', {
+        method: 'POST',
+        token,
+        body: { title: 'Test' },
+        extraHeaders: { host: 'claytonthechemist.com' },
+      })
+    );
+    expect(sisterUpload.status).toBe(404);
+
+    // Cross-origin CSRF POST rejected with 403
+    const csrfPost = await tracksPost(
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/tracks', {
+        method: 'POST',
+        token,
+        body: { mixTitle: 'Injected' },
+        extraHeaders: {
+          host: 'naturalselectionmusic.com',
+          origin: 'https://evil.example.com',
+        },
+      })
+    );
+    expect(csrfPost.status).toBe(403);
+
+    const csrfDelete = await tracksDelete(
+      authedRequest('https://naturalselectionmusic.com/api/musicadmin/tracks?id=abc', {
+        method: 'DELETE',
+        token,
+        extraHeaders: {
+          host: 'naturalselectionmusic.com',
+          'sec-fetch-site': 'cross-site',
+        },
+      })
+    );
+    expect(csrfDelete.status).toBe(403);
   });
 
   it('generates presigned S3 upload URLs for MP3 and JPG files and rejects unauthorized calls', async () => {
     const unauth = await uploadUrlPost(
-      authedRequest('http://localhost:3000/api/admin/upload-url', {
+      authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
         method: 'POST',
         body: { title: 'Test' },
       })
@@ -110,7 +215,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
 
     // Rejects invalid content type
     const badType = await uploadUrlPost(
-      authedRequest('http://localhost:3000/api/admin/upload-url', {
+      authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
         method: 'POST',
         token,
         body: {
@@ -122,9 +227,9 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     );
     expect(badType.status).toBe(400);
 
-    // Valid presigned request
+    // Valid presigned request (also sanitizes suspicious artwork extension back to jpg)
     const okRes = await uploadUrlPost(
-      authedRequest('http://localhost:3000/api/admin/upload-url', {
+      authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
         method: 'POST',
         token,
         body: {
@@ -133,7 +238,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
           genre: 'House',
           mp3FileName: 'sunset.mp3',
           mp3ContentType: 'audio/mpeg',
-          artworkFileName: 'cover.jpg',
+          artworkFileName: 'cover.html',
           artworkContentType: 'image/jpeg',
         },
       })
@@ -144,10 +249,11 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(data.mp3.uploadUrl).toContain('X-Amz-Signature=');
     expect(data.artwork.uploadUrl).toContain('X-Amz-Signature=');
     expect(data.mp3.publicUrl).toContain('puget-sound-sunset/audio.mp3');
+    expect(data.artwork.publicUrl).toContain('puget-sound-sunset/artwork.jpg');
 
     // Video presigned upload request
     const videoRes = await uploadUrlPost(
-      authedRequest('http://localhost:3000/api/admin/upload-url', {
+      authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
         method: 'POST',
         token,
         body: {
@@ -168,7 +274,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(videoData.media.publicUrl).toContain('videos/house/seattle-rooftop-live-video/video.mp4');
 
     const badVideoType = await uploadUrlPost(
-      authedRequest('http://localhost:3000/api/admin/upload-url', {
+      authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
         method: 'POST',
         token,
         body: {
@@ -193,7 +299,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(
       (
         await tracksPost(
-          authedRequest('http://localhost:3000/api/admin/tracks', {
+          authedRequest('http://localhost:3000/api/musicadmin/tracks', {
             method: 'POST',
             body: {},
           })
@@ -202,7 +308,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     ).toBe(401);
 
     const createRes = await tracksPost(
-      authedRequest('http://localhost:3000/api/admin/tracks', {
+      authedRequest('http://localhost:3000/api/musicadmin/tracks', {
         method: 'POST',
         token,
         body: {
@@ -226,22 +332,22 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
 
     // Admin list tracks
     const listRes = await tracksGet(
-      authedRequest('http://localhost:3000/api/admin/tracks', { token })
+      authedRequest('http://localhost:3000/api/musicadmin/tracks', { token })
     );
     expect((await listRes.json()).tracks).toHaveLength(1);
 
-    // Record plays and downloads, then query /api/admin/stats
+    // Record plays and downloads, then query /api/musicadmin/stats
     await recordPlay(newId, 'listener-1');
     await recordPlay('just-do-you', 'listener-2');
     await recordDownload(newId);
 
     const statsUnauth = await adminStatsGet(
-      authedRequest('http://localhost:3000/api/admin/stats')
+      authedRequest('http://localhost:3000/api/musicadmin/stats')
     );
     expect(statsUnauth.status).toBe(401);
 
     const statsRes = await adminStatsGet(
-      authedRequest('http://localhost:3000/api/admin/stats', { token })
+      authedRequest('http://localhost:3000/api/musicadmin/stats', { token })
     );
     expect(statsRes.status).toBe(200);
     const statsJson = await statsRes.json();
@@ -253,22 +359,22 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
 
     // Delete custom track (also test missing id error & deleteFiles=1 S3 deletion branch)
     const missingIdRes = await tracksDelete(
-      authedRequest('http://localhost:3000/api/admin/tracks', { method: 'DELETE', token })
+      authedRequest('http://localhost:3000/api/musicadmin/tracks', { method: 'DELETE', token })
     );
     expect(missingIdRes.status).toBe(400);
 
     const unauthDel = await tracksDelete(
-      authedRequest(`http://localhost:3000/api/admin/tracks?id=${encodeURIComponent(newId)}`, {
+      authedRequest(`http://localhost:3000/api/musicadmin/tracks?id=${encodeURIComponent(newId)}`, {
         method: 'DELETE',
       })
     );
     expect(unauthDel.status).toBe(401);
 
-    const unauthGet = await tracksGet(authedRequest('http://localhost:3000/api/admin/tracks'));
+    const unauthGet = await tracksGet(authedRequest('http://localhost:3000/api/musicadmin/tracks'));
     expect(unauthGet.status).toBe(401);
 
     const badJsonPost = await tracksPost(
-      authedRequest('http://localhost:3000/api/admin/tracks', {
+      authedRequest('http://localhost:3000/api/musicadmin/tracks', {
         method: 'POST',
         token,
         body: 'invalid-json',
@@ -277,7 +383,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(badJsonPost.status).toBe(400);
 
     const invalidTrackPost = await tracksPost(
-      authedRequest('http://localhost:3000/api/admin/tracks', {
+      authedRequest('http://localhost:3000/api/musicadmin/tracks', {
         method: 'POST',
         token,
         body: { mixTitle: '' },
@@ -287,7 +393,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
 
     // Re-save with s3Bucket + mp3Key + artworkKey and test deleteFiles=1
     await tracksPost(
-      authedRequest('http://localhost:3000/api/admin/tracks', {
+      authedRequest('http://localhost:3000/api/musicadmin/tracks', {
         method: 'POST',
         token,
         body: {
@@ -331,7 +437,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
 
     const delRes = await tracksDelete(
       authedRequest(
-        `http://localhost:3000/api/admin/tracks?id=${encodeURIComponent(newId)}&deleteFiles=1`,
+        `http://localhost:3000/api/musicadmin/tracks?id=${encodeURIComponent(newId)}&deleteFiles=1`,
         {
           method: 'DELETE',
           token,
@@ -349,7 +455,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(
       (
         await uploadUrlPost(
-          authedRequest('http://localhost:3000/api/admin/upload-url', {
+          authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
             method: 'POST',
             token,
             body: 'not-json',
@@ -361,7 +467,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(
       (
         await uploadUrlPost(
-          authedRequest('http://localhost:3000/api/admin/upload-url', {
+          authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
             method: 'POST',
             token,
             body: { title: '' },
@@ -373,7 +479,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(
       (
         await uploadUrlPost(
-          authedRequest('http://localhost:3000/api/admin/upload-url', {
+          authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
             method: 'POST',
             token,
             body: {
@@ -389,7 +495,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(
       (
         await uploadUrlPost(
-          authedRequest('http://localhost:3000/api/admin/upload-url', {
+          authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
             method: 'POST',
             token,
             body: {
@@ -408,7 +514,7 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
     expect(
       (
         await uploadUrlPost(
-          authedRequest('http://localhost:3000/api/admin/upload-url', {
+          authedRequest('http://localhost:3000/api/musicadmin/upload-url', {
             method: 'POST',
             token,
             body: { title: 'Test' },
@@ -417,11 +523,11 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
       ).status
     ).toBe(503);
 
-    // Auth route: malformed JSON, rate limit, and unconfigured password
+    // Auth route: malformed JSON, rate limit (5 attempts), Retry-After header, and unconfigured password
     expect(
       (
         await authPost(
-          authedRequest('http://localhost:3000/api/admin/auth', {
+          authedRequest('http://localhost:3000/api/musicadmin/auth', {
             method: 'POST',
             body: 'bad-json',
           })
@@ -429,27 +535,28 @@ describe('Admin API Routes & Public Media Catalog Route', () => {
       ).status
     ).toBe(400);
 
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       await authPost(
-        authedRequest('http://localhost:3000/api/admin/auth', {
+        authedRequest('http://localhost:3000/api/musicadmin/auth', {
           method: 'POST',
-          body: { password: 'wrong' },
+          body: { username: 'dave', password: 'wrong' },
         })
       );
     }
     const rateLimited = await authPost(
-      authedRequest('http://localhost:3000/api/admin/auth', {
+      authedRequest('http://localhost:3000/api/musicadmin/auth', {
         method: 'POST',
-        body: { password: 'wrong' },
+        body: { username: 'dave', password: 'wrong' },
       })
     );
     expect(rateLimited.status).toBe(429);
+    expect(Number(rateLimited.headers.get('retry-after'))).toBeGreaterThan(0);
 
     delete process.env.ADMIN_PASSWORD;
     const unconfAuth = await authPost(
-      authedRequest('http://localhost:3000/api/admin/auth', {
+      authedRequest('http://localhost:3000/api/musicadmin/auth', {
         method: 'POST',
-        body: { password: 'any' },
+        body: { username: 'dave', password: 'any' },
       })
     );
     expect(unconfAuth.status).toBe(503);
