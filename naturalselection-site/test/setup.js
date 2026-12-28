@@ -4,7 +4,7 @@ import React from 'react';
 
 // Mock Next.js image component
 vi.mock('next/image', () => ({
-  default: ({ src, alt, fill, priority, loading, onError, className, ...props }) => {
+  default: ({ src, alt, fill, priority, loading, unoptimized, onError, className, ...props }) => {
     return React.createElement('img', {
       src,
       alt: alt || '',

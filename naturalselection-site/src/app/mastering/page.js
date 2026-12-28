@@ -236,7 +236,7 @@ export default function Mastering() {
                 </div>
 
                 <div className="p-6 sm:p-8 flex flex-col flex-1 justify-center">
-                  <h3 className="text-xl sm:text-2xl font-bold theme-heading mb-1.5 group-hover:opacity-80 transition-opacity">
+                  <h3 className="text-xl sm:text-xl font-bold theme-heading mb-1.5 group-hover:opacity-80 transition-opacity">
                     {article.title}
                   </h3>
                   <p className="text-xs sm:text-sm font-medium theme-muted mb-4">

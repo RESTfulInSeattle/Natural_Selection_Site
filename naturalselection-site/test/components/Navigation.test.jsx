@@ -96,6 +96,7 @@ describe('Navigation component', () => {
     expect(desktopItems).toEqual([
       'Home',
       'DJ Services',
+      'DJ Tools',
       'Mastering',
       'Music',
       'Acoustics',
@@ -275,6 +276,48 @@ describe('Navigation component', () => {
     expect(screen.getByRole('link', { name: 'Subwoofer Design Study' })).toHaveAttribute(
       'href',
       '/acoustics/subwoofer-design-study'
+    );
+  });
+
+  it('renders clickable DJ Tools link, opens DJ Tools dropdown on hover, and shows mobile links', () => {
+    render(
+      <ThemeProvider>
+        <AudioProvider>
+          <Navigation />
+        </AudioProvider>
+      </ThemeProvider>
+    );
+
+    const djToolsLink = screen.getByRole('link', { name: 'DJ Tools' });
+    expect(djToolsLink).toHaveAttribute('href', '/dj-tools');
+
+    const dropdownContainer = djToolsLink.closest('.relative');
+    fireEvent.mouseEnter(dropdownContainer);
+    expect(screen.queryByRole('link', { name: 'DJ Tools Overview' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dig This' })).toHaveAttribute(
+      'href',
+      '/dj-tools/dig-this'
+    );
+    expect(screen.getByRole('link', { name: 'BPM Counter' })).toHaveAttribute(
+      'href',
+      '/dj-tools/bpm-counter'
+    );
+
+    fireEvent.mouseLeave(dropdownContainer);
+    expect(screen.queryByRole('link', { name: 'Dig This' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'BPM Counter' })).not.toBeInTheDocument();
+
+    const toggleBtn = screen.getByText('Open main menu').closest('button');
+    act(() => {
+      toggleBtn.click();
+    });
+    expect(screen.getByRole('link', { name: 'Dig This' })).toHaveAttribute(
+      'href',
+      '/dj-tools/dig-this'
+    );
+    expect(screen.getByRole('link', { name: 'BPM Counter' })).toHaveAttribute(
+      'href',
+      '/dj-tools/bpm-counter'
     );
   });
 });

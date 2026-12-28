@@ -11,8 +11,8 @@ import TopLibraryDrawer from './TopLibraryDrawer';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [pinnedDropdown, setPinnedDropdown] = useState(null); // 'music' | 'acoustics' | null
-  const [hoveredDropdown, setHoveredDropdown] = useState(null); // 'music' | 'acoustics' | null
+  const [pinnedDropdown, setPinnedDropdown] = useState(null); // 'music' | 'dj-tools' | 'acoustics' | null
+  const [hoveredDropdown, setHoveredDropdown] = useState(null); // 'music' | 'dj-tools' | 'acoustics' | null
   const pathname = usePathname();
   const [prevPathname, setPrevPathname] = useState(pathname);
   const navRef = useRef(null);
@@ -27,6 +27,7 @@ export default function Navigation() {
   }
 
   const isMusicDropdownOpen = pinnedDropdown === 'music' || hoveredDropdown === 'music';
+  const isDjToolsDropdownOpen = pinnedDropdown === 'dj-tools' || hoveredDropdown === 'dj-tools';
   const isAcousticsDropdownOpen = pinnedDropdown === 'acoustics' || hoveredDropdown === 'acoustics';
 
   const closeAllDropdowns = () => {
@@ -129,10 +130,9 @@ export default function Navigation() {
 
   const currentLogo = getLogo();
 
-  const primaryNavItems = [
+  const leadingNavItems = [
     { name: 'Home', href: '/' },
     { name: 'DJ Services', href: '/dj-services' },
-    { name: 'Mastering', href: '/mastering' },
   ];
 
   const secondaryNavItems = [
@@ -152,6 +152,11 @@ export default function Navigation() {
     { name: 'Acoustics Overview', href: '/acoustics' },
     { name: 'Apartment Room Study', href: '/acoustics/apartment-monitor-placement' },
     { name: 'Subwoofer Design Study', href: '/acoustics/subwoofer-design-study' }
+  ];
+
+  const djToolsItems = [
+    { name: 'Dig This', href: '/dj-tools/dig-this' },
+    { name: 'BPM Counter', href: '/dj-tools/bpm-counter' },
   ];
 
   const desktopLinkClass =
@@ -192,7 +197,7 @@ export default function Navigation() {
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-4 shrink-0">
             <div className="flex items-baseline space-x-1 lg:space-x-2">
-              {primaryNavItems.map((item) => (
+              {leadingNavItems.map((item) => (
                 <Link
                   key={item.name}
                   href={item.href}
@@ -201,6 +206,58 @@ export default function Navigation() {
                   {item.name}
                 </Link>
               ))}
+
+              {/* DJ Tools Dropdown */}
+              <div
+                className="relative"
+                onMouseEnter={() => handleDropdownMouseEnter('dj-tools')}
+                onMouseLeave={() => handleDropdownMouseLeave('dj-tools')}
+                onBlur={(e) => handleDropdownBlur(e, 'dj-tools')}
+                onKeyDown={(e) => handleDropdownKeyDown(e, 'dj-tools')}
+              >
+                <Link
+                  href="/dj-tools"
+                  onClick={closeAllDropdowns}
+                  aria-expanded={isDjToolsDropdownOpen}
+                  aria-haspopup="true"
+                  className={`${desktopLinkClass} flex items-center gap-1`}
+                >
+                  DJ Tools
+                  <svg
+                    className={`w-4 h-4 transition-transform duration-200 ${isDjToolsDropdownOpen ? 'rotate-180' : ''}`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </Link>
+
+                {/* Dropdown Menu (pt-1.5 acts as seamless hover bridge) */}
+                {isDjToolsDropdownOpen && (
+                  <div className="absolute right-0 top-full pt-1.5 w-52 z-[9999]">
+                    <div className="bg-white dark:bg-[#0d1017] rounded-xl shadow-xl dark:shadow-2xl border border-slate-900/10 dark:border-white/15 ring-1 ring-black/5 dark:ring-white/10 overflow-hidden py-1.5">
+                      {djToolsItems.map((item) => (
+                        <Link
+                          key={item.name}
+                          href={item.href}
+                          onClick={closeAllDropdowns}
+                          className={dropdownItemClass}
+                        >
+                          {item.name}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <Link
+                href="/mastering"
+                className={desktopLinkClass}
+              >
+                Mastering
+              </Link>
 
               {/* Music Dropdown */}
               <div
@@ -333,7 +390,7 @@ export default function Navigation() {
       {isMenuOpen && (
         <div className="md:hidden border-t border-slate-900/10 dark:border-white/12 bg-white/95 dark:bg-[#07090d]/95 backdrop-blur-xl">
           <div className="px-3 pt-2 pb-4 space-y-1">
-            {primaryNavItems.map((item) => (
+            {leadingNavItems.map((item) => (
               <Link
                 key={item.name}
                 href={item.href}
@@ -343,6 +400,33 @@ export default function Navigation() {
                 {item.name}
               </Link>
             ))}
+
+            {/* Mobile DJ Tools Section */}
+            <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3">
+              <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                DJ Tools
+              </div>
+              {djToolsItems.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={mobileSubLinkClass}
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {item.name}
+                </Link>
+              ))}
+            </div>
+
+            <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3">
+              <Link
+                href="/mastering"
+                className={mobileLinkClass}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                Mastering
+              </Link>
+            </div>
 
             {/* Mobile Music Section */}
             <div className="border-t border-slate-900/10 dark:border-white/12 pt-3 mt-3">
