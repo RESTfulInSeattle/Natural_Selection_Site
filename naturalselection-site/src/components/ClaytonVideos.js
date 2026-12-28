@@ -12,7 +12,7 @@ export default function ClaytonVideos() {
 
   return (
     <div className="space-y-6">
-      {/* Native CloudFront / S3 Hosted HD Video Sessions (when uploaded via /admin) */}
+      {/* Native CloudFront / S3 Hosted HD Video Sessions (when uploaded via /musicadmin) */}
       {catalogVideos.length > 0 && (
         <div className="theme-card-glass rounded-2xl p-4 sm:p-8 space-y-5 overflow-hidden">
           <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800">

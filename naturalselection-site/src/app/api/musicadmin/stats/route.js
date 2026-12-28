@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
-import { getAdminSessionFromRequest } from '@/lib/adminAuth';
+import {
+  ADMIN_SECURITY_HEADERS,
+  getAdminSessionFromRequest,
+  isAllowedAdminRequestHost,
+} from '@/lib/adminAuth';
 import { getStatsSnapshot } from '@/lib/audioStatsStore';
 import { getCustomTracks } from '@/lib/dynamicCatalogStore';
 import { allCatalogTracks, mergeCatalogTracks } from '@/data/mediaCatalog';
 import { getTrackAnalyticsId } from '@/lib/audioStats';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 function buildLastNDaysSeries(dailyPlays = {}, days = 14, nowMs = Date.now()) {
   const series = [];
@@ -26,11 +26,15 @@ function buildLastNDaysSeries(dailyPlays = {}, days = 14, nowMs = Date.now()) {
 }
 
 export async function GET(request) {
+  if (!isAllowedAdminRequestHost(request)) {
+    return NextResponse.json({ error: 'Not Found' }, { status: 404, headers: ADMIN_SECURITY_HEADERS });
+  }
+
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(
       { error: 'Unauthorized' },
-      { status: 401, headers: NO_STORE_HEADERS }
+      { status: 401, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 
@@ -146,12 +150,12 @@ export async function GET(request) {
           trackTitle: trackMap.get(ev.trackId)?.mixTitle || ev.trackId,
         })),
       },
-      { headers: NO_STORE_HEADERS }
+      { headers: ADMIN_SECURITY_HEADERS }
     );
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err?.message || 'Unable to compile admin analytics' },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { error: 'Unable to compile admin analytics' },
+      { status: 500, headers: ADMIN_SECURITY_HEADERS }
     );
   }
 }

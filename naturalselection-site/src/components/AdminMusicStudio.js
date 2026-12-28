@@ -194,8 +194,8 @@ export default function AdminMusicStudio() {
     setStatsError('');
     try {
       const [statsRes, tracksRes] = await Promise.all([
-        fetch('/api/admin/stats', { cache: 'no-store' }),
-        fetch('/api/admin/tracks', { cache: 'no-store' }),
+        fetch('/api/musicadmin/stats', { cache: 'no-store', credentials: 'same-origin' }),
+        fetch('/api/musicadmin/tracks', { cache: 'no-store', credentials: 'same-origin' }),
       ]);
       if (statsRes.status === 401) {
         setAuthenticated(false);
@@ -222,7 +222,10 @@ export default function AdminMusicStudio() {
   const checkSession = useCallback(async () => {
     setCheckingAuth(true);
     try {
-      const res = await fetch('/api/admin/auth', { cache: 'no-store' });
+      const res = await fetch('/api/musicadmin/auth', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
       const data = await res.json();
       setAuthenticated(Boolean(data.authenticated));
       setAdminUser(data.username || null);
@@ -363,9 +366,13 @@ export default function AdminMusicStudio() {
     setLoginError('');
     setLoggingIn(true);
     try {
-      const res = await fetch('/api/admin/auth', {
+      const res = await fetch('/api/musicadmin/auth', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
         body: JSON.stringify({
           username: loginUsername,
           password: loginPassword,
@@ -395,7 +402,11 @@ export default function AdminMusicStudio() {
   };
 
   const handleLogout = async () => {
-    await fetch('/api/admin/auth', { method: 'DELETE' }).catch(() => {});
+    await fetch('/api/musicadmin/auth', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    }).catch(() => {});
     setAuthenticated(false);
     setStatsData(null);
   };
@@ -455,9 +466,13 @@ export default function AdminMusicStudio() {
         const mediaType = mp3File?.type || (isVideoUpload ? 'video/mp4' : 'audio/mpeg');
         const artType = artworkFile?.type || 'image/jpeg';
 
-        const signRes = await fetch('/api/admin/upload-url', {
+        const signRes = await fetch('/api/musicadmin/upload-url', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
           body: JSON.stringify({
             title: mixTitle.trim(),
             sourceSection,
@@ -524,9 +539,13 @@ export default function AdminMusicStudio() {
 
       // Save new or edited metadata in S3 catalog manifest
       setUploadStep('saving');
-      const saveRes = await fetch('/api/admin/tracks', {
+      const saveRes = await fetch('/api/musicadmin/tracks', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
         body: JSON.stringify({
           ...(isEditing ? { id: editingTrack.id } : {}),
           mediaKind: isVideoUpload ? 'video' : 'audio',
@@ -601,8 +620,12 @@ export default function AdminMusicStudio() {
     setDeletingId(track.id);
     try {
       const res = await fetch(
-        `/api/admin/tracks?id=${encodeURIComponent(track.id)}&deleteFiles=${deleteFiles ? '1' : '0'}`,
-        { method: 'DELETE' }
+        `/api/musicadmin/tracks?id=${encodeURIComponent(track.id)}&deleteFiles=${deleteFiles ? '1' : '0'}`,
+        {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        }
       );
       if (res.ok) {
         if (editingTrack?.id === track.id) {
@@ -691,7 +714,9 @@ export default function AdminMusicStudio() {
             <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 space-y-1">
               <p className="font-bold">Server Setup Required</p>
               <p>
-                Set <code className="font-mono">ADMIN_PASSWORD</code> (at least 6 characters) in your{' '}
+                Set <code className="font-mono">ADMIN_USERNAME</code>,{' '}
+                <code className="font-mono">ADMIN_PASSWORD</code> (at least 12 characters), and{' '}
+                <code className="font-mono">ADMIN_SESSION_SECRET</code> in your{' '}
                 <code className="font-mono">.env.local</code> or hosting environment variables to enable login.
               </p>
             </div>
@@ -709,15 +734,16 @@ export default function AdminMusicStudio() {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label htmlFor="admin-username" className="block text-xs font-semibold theme-heading mb-1">
-                Username (optional)
+                Admin Username
               </label>
               <input
                 id="admin-username"
                 type="text"
+                required
                 autoComplete="username"
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
-                placeholder="dave"
+                placeholder="Enter ADMIN_USERNAME"
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-100/90 dark:bg-white/5 border border-slate-200 dark:border-white/15 theme-heading focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </div>
