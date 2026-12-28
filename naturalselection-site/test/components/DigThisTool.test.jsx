@@ -1,0 +1,342 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import DJToolsPage from '@/app/dj-tools/page';
+import DigThisPage from '@/app/dj-tools/dig-this/page';
+import DigThisTool from '@/components/DigThisTool';
+import { AudioProvider } from '@/context/AudioContext';
+import { mockRouter } from '../setup';
+
+const MOCK_SEARCH_RESPONSE = {
+  query: { title: 'Windowlicker', artist: 'Aphex Twin', raw: 'Aphex Twin - Windowlicker' },
+  tracks: [
+    {
+      id: 'rec-1',
+      recordingId: 'rec-1',
+      title: 'Windowlicker',
+      artist: 'Aphex Twin',
+      artistId: 'art-1',
+      releaseId: 'rel-1',
+      album: 'Windowlicker EP',
+      year: '1999',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/600x600bb.jpg',
+      previewUrl: 'https://audio.itunes.apple.com/preview1.m4a',
+    },
+    {
+      id: 'rec-2',
+      recordingId: 'rec-2',
+      title: 'Windowlicker (Original Demo)',
+      artist: 'Aphex Twin',
+      artistId: 'art-1',
+      releaseId: 'rel-2',
+      album: 'Warp Promo',
+      year: '1999',
+      artworkUrl: '',
+      previewUrl: 'https://audio.itunes.apple.com/preview2.m4a',
+    },
+  ],
+};
+
+const MOCK_DIG_RESPONSE = {
+  track: {
+    title: 'Windowlicker',
+    artist: 'Aphex Twin',
+    album: 'Windowlicker EP',
+    year: '1999',
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/600x600bb.jpg',
+    previewUrl: 'https://audio.itunes.apple.com/preview1.m4a',
+    tags: ['IDM', 'Techno'],
+  },
+  artist: {
+    id: 'art-1',
+    name: 'Aphex Twin',
+    urls: { bandcamp: 'https://aphextwin.bandcamp.com' },
+    topTracks: [
+      {
+        id: 'song-2',
+        title: 'Alberto Balsalm',
+        artist: 'Aphex Twin',
+        album: '...I Care Because You Do',
+        year: '1995',
+        artworkUrl: '',
+        previewUrl: 'https://audio.itunes.apple.com/alberto.m4a',
+        bandcampSearchUrl: 'https://bandcamp.com/search?q=Aphex+Twin+Alberto+Balsalm&item_type=t',
+      },
+    ],
+    releases: [
+      {
+        id: 'rg-1',
+        title: 'Selected Ambient Works 85-92',
+        type: 'Album',
+        year: '1992',
+        bandcampSearchUrl: 'https://bandcamp.com/search?q=SAW&item_type=a',
+        discogsSearchUrl: 'https://www.discogs.com/search/?q=SAW&type=master',
+      },
+    ],
+  },
+  labels: [
+    {
+      id: 'lbl-1',
+      name: 'Warp Records',
+      catalogNumber: 'WAP105',
+      country: 'GB',
+      urls: {
+        bandcamp: 'https://warp.bandcamp.com',
+        discogs: 'https://www.discogs.com/label/23528-Warp-Records',
+      },
+      releases: [
+        {
+          id: 'lrel-1',
+          title: 'Music Has the Right to Children',
+          date: '1998',
+          country: 'GB',
+          artworkUrl: '',
+          bandcampSearchUrl: 'https://bandcamp.com/search?q=Warp+Boards',
+          discogsSearchUrl: 'https://www.discogs.com/search/?q=Warp+Boards',
+        },
+      ],
+    },
+  ],
+  similarArtists: [
+    {
+      id: '77',
+      name: 'Squarepusher',
+      pictureUrl: '',
+      bandcampSearchUrl: 'https://bandcamp.com/search?q=Squarepusher&item_type=b',
+      discogsSearchUrl: 'https://www.discogs.com/search/?q=Squarepusher&type=artist',
+    },
+  ],
+  links: {
+    bandcamp: [
+      {
+        id: 'bc-artist-direct',
+        label: 'Aphex Twin Bandcamp',
+        sublabel: 'Verified official artist page',
+        url: 'https://aphextwin.bandcamp.com',
+        verified: true,
+      },
+      {
+        id: 'bc-label-direct',
+        label: 'Warp Records Bandcamp',
+        sublabel: 'Verified official label page',
+        url: 'https://warp.bandcamp.com',
+        verified: true,
+      },
+    ],
+    tags: [
+      {
+        name: 'IDM',
+        slug: 'idm',
+        bandcampUrl: 'https://bandcamp.com/discover/idm',
+      },
+    ],
+    stores: [
+      {
+        id: 'discogs',
+        platform: 'Discogs',
+        category: 'Vinyl, Pressings & Label Credits',
+        url: 'https://www.discogs.com/search/?q=Windowlicker',
+        verified: false,
+      },
+      {
+        id: 'beatport',
+        platform: 'Beatport',
+        category: 'Club & DJ Digital Crate',
+        url: 'https://www.beatport.com/search?q=Windowlicker',
+        verified: false,
+      },
+    ],
+  },
+};
+
+describe('DJ Tools Pages & DigThisTool Component', () => {
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    mockRouter.push.mockClear();
+    mockRouter.replace.mockClear();
+
+    global.fetch = vi.fn(async (url) => {
+      if (String(url).includes('mode=dig')) {
+        return {
+          ok: true,
+          json: async () => MOCK_DIG_RESPONSE,
+        };
+      }
+      return {
+        ok: true,
+        json: async () => MOCK_SEARCH_RESPONSE,
+      };
+    });
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('renders DJ Tools overview page and routes quick-launch searches to /dj-tools/dig-this', () => {
+    render(<DJToolsPage />);
+
+    expect(screen.getByRole('heading', { name: 'DJ Tools' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dig This' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Full Tool/i })).toHaveAttribute(
+      'href',
+      '/dj-tools/dig-this'
+    );
+
+    const songInput = screen.getByLabelText(/Song title/i);
+    const artistInput = screen.getByLabelText(/Artist \(optional\)/i);
+    fireEvent.change(songInput, { target: { value: 'Good Life' } });
+    fireEvent.change(artistInput, { target: { value: 'Inner City' } });
+
+    fireEvent.submit(songInput.closest('form'));
+    expect(mockRouter.push).toHaveBeenCalledWith(
+      '/dj-tools/dig-this?q=Good+Life&artist=Inner+City'
+    );
+  });
+
+  it('renders dedicated Dig This page wrapper and initial onboarding cards', () => {
+    render(
+      <AudioProvider>
+        <DigThisPage />
+      </AudioProvider>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Dig This' })).toBeInTheDocument();
+    expect(screen.getByText(/Artist & Label Lineage/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bandcamp & DJ Record Stores/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /DJ Tools/i })).toHaveAttribute(
+      'href',
+      '/dj-tools'
+    );
+  });
+
+  it('searches a song title, renders artist/label/Bandcamp/similar sections, filters tabs, previews audio, and manages history', async () => {
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    // Submit empty query validation
+    fireEvent.click(screen.getByRole('button', { name: 'Dig This' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Enter a song title/i);
+
+    // Enter a song title and submit
+    const songInput = screen.getByLabelText(/Song Title/i);
+    fireEvent.change(songInput, { target: { value: 'Windowlicker' } });
+    fireEvent.submit(songInput.closest('form'));
+
+    // Wait for deep dig results to render
+    await waitFor(() => {
+      expect(screen.getByText('Label: Warp Records (WAP105)')).toBeInTheDocument();
+    });
+
+    // Verified Bandcamp links, artist tracks, label catalog, and similar artists appear
+    expect(screen.getByText('Aphex Twin Bandcamp')).toBeInTheDocument();
+    expect(screen.getByText('Warp Records Bandcamp')).toBeInTheDocument();
+    expect(screen.getByText('Alberto Balsalm')).toBeInTheDocument();
+    expect(screen.getByText('Selected Ambient Works 85-92')).toBeInTheDocument();
+    expect(screen.getByText('Music Has the Right to Children')).toBeInTheDocument();
+    expect(screen.getByText('Squarepusher')).toBeInTheDocument();
+    expect(screen.getByText('bandcamp.com/discover/idm')).toBeInTheDocument();
+
+    // Filter tabs
+    fireEvent.click(screen.getByRole('tab', { name: 'Record Label' }));
+    expect(screen.getByText('Music Has the Right to Children')).toBeInTheDocument();
+    expect(screen.queryByText('Squarepusher')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'All Crate Paths' }));
+    expect(screen.getByText('Squarepusher')).toBeInTheDocument();
+
+    // Preview audio toggle start & stop
+    const previewBtn = screen.getByRole('button', { name: /▶ 30s Preview/i });
+    fireEvent.click(previewBtn);
+    expect(screen.getByRole('button', { name: /■ Stop Preview/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /■ Stop Preview/i }));
+    expect(screen.getByRole('button', { name: /▶ 30s Preview/i })).toBeInTheDocument();
+
+    // Switch candidate match
+    fireEvent.click(screen.getByText('Windowlicker (Original Demo)'));
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('releaseId=rel-2')
+      );
+    });
+
+    // Recent digs history appears and can be cleared
+    expect(screen.getByText(/Recent digs:/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText(/Recent digs:/i)).not.toBeInTheDocument();
+  });
+
+  it('displays API error message gracefully when search fails', async () => {
+    global.fetch = vi.fn(async () => ({
+      ok: false,
+      json: async () => ({ error: 'Upstream catalog unavailable' }),
+    }));
+
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    const songInput = screen.getByLabelText(/Song Title/i);
+    fireEvent.change(songInput, { target: { value: 'Broken Track' } });
+    fireEvent.submit(songInput.closest('form'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Upstream catalog unavailable/i);
+    });
+  });
+
+  it('handles sample crate chips, chain-digging similar artists, and label-less fallback UI', async () => {
+    global.fetch = vi.fn(async (url) => {
+      if (String(url).includes('mode=dig')) {
+        return {
+          ok: true,
+          json: async () => ({
+            track: { title: 'Good Life', artist: 'Inner City', tags: [] },
+            artist: { name: 'Inner City', topTracks: [], releases: [] },
+            labels: [],
+            similarArtists: [
+              {
+                id: '88',
+                name: 'Kevin Saunderson',
+                pictureUrl: '',
+                bandcampSearchUrl: 'https://bandcamp.com/search?q=Kevin+Saunderson',
+              },
+            ],
+            links: { bandcamp: [], tags: [], stores: [] },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ query: { title: 'Good Life', artist: 'Inner City' }, tracks: [] }),
+      };
+    });
+
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    // Click sample crate chip
+    fireEvent.click(screen.getByRole('button', { name: /Inner City – Good Life/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Uncover the Record Label Imprint/i)).toBeInTheDocument();
+    });
+
+    // Chain-dig a similar artist
+    fireEvent.click(screen.getByRole('button', { name: 'Dig Artist' }));
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('q=Kevin+Saunderson')
+      );
+    });
+  });
+});
