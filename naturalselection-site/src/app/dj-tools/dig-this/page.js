@@ -4,7 +4,7 @@ import Link from 'next/link';
 import DigThisTool from '@/components/DigThisTool';
 
 export const metadata = {
-  title: 'Dig This — DJ Crate Discovery | Natural Selection',
+  title: 'Dig This DJ Crate Discovery | Natural Selection',
   description:
     'Enter any song title you love to dig deeper into the artist, record label catalog, official Bandcamp pages, and similar music across DJ stores.',
 };
@@ -48,7 +48,7 @@ export default function DigThisPage() {
               Dig This
             </h1>
             <p className="text-sm sm:text-base text-slate-200 max-w-2xl drop-shadow-md">
-              Enter a song you like, to dig deeper into the artist, uncover the record label's catalog, jump to Bandcamp pages, and discover new music.
+              Enter a song you like to dig deeper into the artist, record label, jump to Bandcamp pages, and discover new music.
             </p>
           </div>
 
