@@ -160,7 +160,7 @@ export default function Navigation() {
   ];
 
   const desktopLinkClass =
-    'px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors duration-200';
+    'px-2 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors duration-200';
   const dropdownItemClass =
     'block px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-950 dark:hover:text-white transition-colors duration-200';
   const mobileLinkClass =
@@ -176,7 +176,7 @@ export default function Navigation() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16 gap-2 sm:gap-4">
           {/* Logo & Transport Controls Group */}
-          <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1 mr-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             {/* Logo - Dynamic based on active page route & adapts brightness between Light and Dark mode */}
             <Link href="/" className="shrink-0 flex items-center space-x-2">
               <Image
@@ -195,8 +195,8 @@ export default function Navigation() {
           </div>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-4 shrink-0">
-            <div className="flex items-baseline space-x-1 lg:space-x-2">
+          <div className="hidden md:flex items-center space-x-2 lg:space-x-3 shrink-0">
+            <div className="flex items-baseline space-x-0.5 lg:space-x-1 xl:space-x-1.5">
               {leadingNavItems.map((item) => (
                 <Link
                   key={item.name}
