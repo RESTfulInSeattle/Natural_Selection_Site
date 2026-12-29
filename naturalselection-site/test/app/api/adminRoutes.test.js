@@ -356,6 +356,21 @@ describe('Music Admin API Routes (/api/musicadmin/*) & Public Media Catalog Rout
     expect(statsJson.summary.activeListeners).toBe(2);
     expect(statsJson.summary.customUploadedTracks).toBe(1);
     expect(statsJson.dailySeries).toHaveLength(14);
+    expect(statsJson.summary.storageWarning).toBeUndefined();
+
+    // Verify storageWarning surfaces when disk is read-only (ephemeral memory fallback)
+    const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => {
+      throw new Error('EROFS');
+    });
+    resetStatsStore();
+    await recordPlay('the-soul-purpose-1', 'listener-ro');
+    const memStatsRes = await adminStatsGet(
+      authedRequest('http://localhost:3000/api/musicadmin/stats', { token })
+    );
+    const memStatsJson = await memStatsRes.json();
+    expect(memStatsJson.summary.statsStorage).toBe('memory');
+    expect(memStatsJson.summary.storageWarning).toContain('ephemeral serverless memory');
+    mkdirSpy.mockRestore();
 
     // Delete custom track (also test missing id error & deleteFiles=1 S3 deletion branch)
     const missingIdRes = await tracksDelete(

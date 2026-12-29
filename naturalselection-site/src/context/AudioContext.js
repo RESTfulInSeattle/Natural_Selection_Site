@@ -151,6 +151,8 @@ export function AudioProvider({ children }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
+        cache: 'no-store',
+        credentials: 'same-origin',
         keepalive: useBeacon,
       });
       if (!response?.ok) return;
@@ -200,6 +202,8 @@ export function AudioProvider({ children }) {
     const audio = audioRef.current;
     if (!audio || !track) return;
 
+    // Suppress redundant 'leave' beacon when swapping audio.src triggers a native 'pause' event
+    isListenerActiveRef.current = false;
     countedTrackKeyRef.current = null;
     setCurrentTrack(track);
     latestRef.current = { ...latestRef.current, currentTrack: track };

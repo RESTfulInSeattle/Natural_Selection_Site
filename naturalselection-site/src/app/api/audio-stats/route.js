@@ -15,10 +15,16 @@ const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
 };
 
+function toPublicSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return snapshot;
+  const { storageError: _storageError, s3Configured: _s3Configured, ...publicFields } = snapshot;
+  return publicFields;
+}
+
 export async function GET() {
   try {
     const snapshot = await getStatsSnapshot();
-    return NextResponse.json(snapshot, { headers: NO_STORE_HEADERS });
+    return NextResponse.json(toPublicSnapshot(snapshot), { headers: NO_STORE_HEADERS });
   } catch {
     return NextResponse.json(
       { error: 'Unable to load audio statistics' },
@@ -86,7 +92,7 @@ export async function POST(request) {
       snapshot = await recordLeave(sessionId);
     }
 
-    return NextResponse.json(snapshot, { headers: NO_STORE_HEADERS });
+    return NextResponse.json(toPublicSnapshot(snapshot), { headers: NO_STORE_HEADERS });
   } catch {
     return NextResponse.json(
       { error: 'Unable to record audio event' },

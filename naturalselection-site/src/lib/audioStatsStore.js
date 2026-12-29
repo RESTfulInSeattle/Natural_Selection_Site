@@ -1,11 +1,18 @@
 import fs from 'fs';
 import path from 'path';
-import { getS3Config, getS3Json, putS3Json } from '@/lib/s3Client';
+import {
+  getS3Config,
+  getS3JsonWithMeta,
+  putS3JsonWithMeta,
+} from '@/lib/s3Client';
 
-export const LISTENER_TTL_MS = 45_000;
+export const LISTENER_TTL_MS = 65_000;
 export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const S3_STATS_KEY = '_analytics/audio-stats.json';
 export const S3_STATS_FLUSH_INTERVAL_MS = 30_000;
+export const STATS_READ_CACHE_TTL_MS = 5_000;
+export const S3_CAS_MAX_RETRIES = 3;
+
 const DAILY_RETENTION_DAYS = 90;
 const RECENT_EVENTS_LIMIT = 50;
 
@@ -14,6 +21,7 @@ const DOWNLOADS_KEY = 'ns:audio:downloads';
 const LISTEN_SECONDS_KEY = 'ns:audio:listen_seconds';
 const LAST_PLAYED_KEY = 'ns:audio:last_played';
 const DAILY_PLAYS_KEY = 'ns:audio:daily_plays';
+const RECENT_EVENTS_KEY = 'ns:audio:recent_events';
 const LISTENERS_ZSET_KEY = 'ns:audio:listeners';
 const LISTENER_TRACKS_KEY = 'ns:audio:listener_tracks';
 const VALID_ACTIONS = new Set(['play', 'heartbeat', 'leave', 'download']);
@@ -51,6 +59,44 @@ function formatDayKey(timestampMs = Date.now()) {
   return new Date(timestampMs).toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
 }
 
+function createEmptyBase() {
+  return {
+    plays: {},
+    downloads: {},
+    listeningSeconds: {},
+    lastPlayedAt: {},
+    dailyPlays: {},
+    recentEvents: [],
+    activeSessions: {}, // sessionId -> { trackId: string | null, lastSeen: number }
+  };
+}
+
+function createEmptyPending() {
+  return {
+    plays: {},
+    downloads: {},
+    listeningSeconds: {},
+    dailyPlays: {},
+    lastPlayedAt: {},
+    recentEvents: [],
+    sessionUpserts: {}, // sessionId -> { trackId: string | null, lastSeen: number }
+    sessionRemovals: {}, // sessionId -> removedAtMs
+  };
+}
+
+function hasPendingChanges(pending) {
+  return (
+    Object.keys(pending.plays).length > 0 ||
+    Object.keys(pending.downloads).length > 0 ||
+    Object.keys(pending.listeningSeconds).length > 0 ||
+    Object.keys(pending.dailyPlays).length > 0 ||
+    Object.keys(pending.lastPlayedAt).length > 0 ||
+    pending.recentEvents.length > 0 ||
+    Object.keys(pending.sessionUpserts).length > 0 ||
+    Object.keys(pending.sessionRemovals).length > 0
+  );
+}
+
 function sanitizeCounterMap(obj) {
   const out = {};
   if (!obj || typeof obj !== 'object') return out;
@@ -76,6 +122,39 @@ function sanitizeTimestampMap(obj) {
   return out;
 }
 
+function sanitizeActiveSessionsMap(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object') return out;
+  for (const [sid, entry] of Object.entries(obj)) {
+    const cleanSid = sanitizeId(sid, 128);
+    const lastSeen = Number(entry?.lastSeen);
+    if (cleanSid && Number.isFinite(lastSeen) && lastSeen > 0) {
+      const cleanTrack = entry?.trackId ? sanitizeId(entry.trackId) : null;
+      out[cleanSid] = {
+        trackId: cleanTrack,
+        lastSeen: Math.floor(lastSeen),
+      };
+    }
+  }
+  return out;
+}
+
+function sanitizeRecentEvents(events) {
+  if (!Array.isArray(events)) return [];
+  const out = [];
+  for (const ev of events) {
+    if (!ev || typeof ev !== 'object') continue;
+    const type = typeof ev.type === 'string' ? ev.type.trim() : '';
+    const trackId = sanitizeId(ev.trackId);
+    const timestamp = typeof ev.timestamp === 'string' && ev.timestamp.length <= 40 ? ev.timestamp : '';
+    if (!type || !trackId || !timestamp) continue;
+    const id = typeof ev.id === 'string' && ev.id.length <= 96 ? ev.id : `${type}:${trackId}:${timestamp}`;
+    out.push({ id, type, trackId, timestamp });
+    if (out.length >= RECENT_EVENTS_LIMIT) break;
+  }
+  return out;
+}
+
 function pruneDailyPlays(dailyPlays) {
   if (!dailyPlays || typeof dailyPlays !== 'object') return {};
   const entries = Object.entries(dailyPlays)
@@ -89,115 +168,174 @@ function pruneDailyPlays(dailyPlays) {
   return out;
 }
 
+function parsePersistedState(parsed) {
+  if (!parsed || typeof parsed !== 'object') {
+    return createEmptyBase();
+  }
+  return {
+    plays: sanitizeCounterMap(parsed.plays),
+    downloads: sanitizeCounterMap(parsed.downloads),
+    listeningSeconds: sanitizeCounterMap(parsed.listeningSeconds),
+    lastPlayedAt: sanitizeTimestampMap(parsed.lastPlayedAt),
+    dailyPlays: pruneDailyPlays(parsed.dailyPlays),
+    recentEvents: sanitizeRecentEvents(parsed.recentEvents),
+    activeSessions: sanitizeActiveSessionsMap(parsed.activeSessions),
+  };
+}
+
+function mergeCounterMaps(baseMap, deltaMap) {
+  const out = { ...baseMap };
+  for (const [k, delta] of Object.entries(deltaMap)) {
+    const add = Number(delta) || 0;
+    if (add > 0) {
+      out[k] = (out[k] || 0) + add;
+    }
+  }
+  return out;
+}
+
+function mergeBaseAndPending(base, pending, now = Date.now()) {
+  const cutoff = now - LISTENER_TTL_MS;
+
+  const plays = mergeCounterMaps(base.plays, pending.plays);
+  const downloads = mergeCounterMaps(base.downloads, pending.downloads);
+  const listeningSeconds = mergeCounterMaps(base.listeningSeconds, pending.listeningSeconds);
+  const dailyPlays = pruneDailyPlays(mergeCounterMaps(base.dailyPlays, pending.dailyPlays));
+
+  const lastPlayedAt = { ...base.lastPlayedAt };
+  for (const [trackId, ts] of Object.entries(pending.lastPlayedAt)) {
+    if (!lastPlayedAt[trackId] || ts > lastPlayedAt[trackId]) {
+      lastPlayedAt[trackId] = ts;
+    }
+  }
+
+  const seenEventIds = new Set();
+  const recentEvents = [];
+  for (const ev of [...pending.recentEvents, ...base.recentEvents]) {
+    if (!ev) continue;
+    const key = ev.id || `${ev.type}:${ev.trackId}:${ev.timestamp}`;
+    if (seenEventIds.has(key)) continue;
+    seenEventIds.add(key);
+    recentEvents.push(ev);
+    if (recentEvents.length >= RECENT_EVENTS_LIMIT) break;
+  }
+
+  const activeSessions = {};
+  for (const [sid, entry] of Object.entries(base.activeSessions || {})) {
+    if (entry && entry.lastSeen >= cutoff) {
+      activeSessions[sid] = { ...entry };
+    }
+  }
+  for (const [sid, entry] of Object.entries(pending.sessionUpserts || {})) {
+    if (!entry || entry.lastSeen < cutoff) continue;
+    const prev = activeSessions[sid];
+    if (!prev || entry.lastSeen >= prev.lastSeen) {
+      activeSessions[sid] = { ...entry };
+    }
+  }
+  for (const [sid, removedAt] of Object.entries(pending.sessionRemovals || {})) {
+    const current = activeSessions[sid];
+    if (current && removedAt >= current.lastSeen) {
+      delete activeSessions[sid];
+    }
+  }
+
+  return {
+    plays,
+    downloads,
+    listeningSeconds,
+    lastPlayedAt,
+    dailyPlays,
+    recentEvents,
+    activeSessions,
+  };
+}
+
 function getGlobalState() {
   if (!globalThis.__nsAudioStats) {
     globalThis.__nsAudioStats = {
-      plays: {},
-      downloads: {},
-      listeningSeconds: {},
-      lastPlayedAt: {},
-      dailyPlays: {},
-      recentEvents: [],
-      activeSessions: new Map(), // sessionId -> { trackId: string | null, lastSeen: number }
+      base: createEmptyBase(),
+      pending: createEmptyPending(),
       loadedFromDisk: false,
+      diskMtimeMs: 0,
       loadedFromS3: false,
-      fileWritable: true,
+      lastS3ReadAt: 0,
       lastS3FlushAt: 0,
-      s3Dirty: false,
+      s3Etag: null,
+      s3ObjectExists: false,
+      s3HasHeaders: false,
+      lastS3Error: null,
+      fileWritable: true,
       storageBackend: null,
+      writeChain: Promise.resolve(),
     };
   }
   return globalThis.__nsAudioStats;
 }
 
-function applyParsedPersistedState(state, parsed) {
-  if (!parsed || typeof parsed !== 'object') return;
-  if (parsed.plays) {
-    const incomingPlays = sanitizeCounterMap(parsed.plays);
-    for (const [k, v] of Object.entries(incomingPlays)) {
-      state.plays[k] = Math.max(state.plays[k] || 0, v);
-    }
-  }
-  if (parsed.downloads) {
-    const incomingDownloads = sanitizeCounterMap(parsed.downloads);
-    for (const [k, v] of Object.entries(incomingDownloads)) {
-      state.downloads[k] = Math.max(state.downloads[k] || 0, v);
-    }
-  }
-  if (parsed.listeningSeconds) {
-    const incomingSeconds = sanitizeCounterMap(parsed.listeningSeconds);
-    for (const [k, v] of Object.entries(incomingSeconds)) {
-      state.listeningSeconds[k] = Math.max(state.listeningSeconds[k] || 0, v);
-    }
-  }
-  if (parsed.lastPlayedAt) {
-    Object.assign(state.lastPlayedAt, sanitizeTimestampMap(parsed.lastPlayedAt));
-  }
-  if (parsed.dailyPlays) {
-    const incomingDaily = pruneDailyPlays(parsed.dailyPlays);
-    for (const [day, count] of Object.entries(incomingDaily)) {
-      state.dailyPlays[day] = Math.max(state.dailyPlays[day] || 0, count);
-    }
-  }
-  if (Array.isArray(parsed.recentEvents) && state.recentEvents.length === 0) {
-    state.recentEvents = parsed.recentEvents.slice(0, RECENT_EVENTS_LIMIT);
-  }
+function withWriteLock(state, fn) {
+  const next = state.writeChain.then(fn, fn);
+  state.writeChain = next.catch(() => {});
+  return next;
 }
 
-function loadFromDiskIfNeeded(state) {
-  if (state.loadedFromDisk) return;
-  state.loadedFromDisk = true;
+function syncFromDiskIfNeeded(state, { force = false } = {}) {
   const filePath = getStoreFilePath();
   try {
-    if (!fs.existsSync(filePath)) return;
+    if (!fs.existsSync(filePath)) {
+      state.loadedFromDisk = true;
+      return false;
+    }
+    const stat = fs.statSync(filePath);
+    if (!force && state.loadedFromDisk && stat.mtimeMs === state.diskMtimeMs) {
+      return false;
+    }
     const raw = fs.readFileSync(filePath, 'utf8');
     const parsed = JSON.parse(raw);
-    applyParsedPersistedState(state, parsed);
+    state.base = parsePersistedState(parsed);
+    state.loadedFromDisk = true;
+    state.diskMtimeMs = stat.mtimeMs;
+    return true;
   } catch {
-    // Ignore corrupt or inaccessible stats file and keep operating in memory
+    state.loadedFromDisk = true;
+    return false;
   }
 }
 
-async function hydrateFromS3IfNeeded(state) {
-  if (state.loadedFromS3 || !isS3StatsEnabled()) return;
-  state.loadedFromS3 = true;
-  try {
-    const s3Cfg = getS3Config();
-    const s3Data = await getS3Json({
-      bucket: s3Cfg.primaryBucket,
-      key: S3_STATS_KEY,
-    });
-    if (s3Data) {
-      applyParsedPersistedState(state, s3Data);
-    }
-    state.storageBackend = 's3';
-  } catch {
-    // Fall back gracefully if S3 object isn't accessible yet
-  }
-}
-
-function serializePersistedPayload(state, now = Date.now()) {
+function serializePersistedPayload(mergedState, now = Date.now()) {
   return {
-    plays: state.plays,
-    downloads: state.downloads,
-    listeningSeconds: state.listeningSeconds,
-    lastPlayedAt: state.lastPlayedAt,
-    dailyPlays: pruneDailyPlays(state.dailyPlays),
-    recentEvents: state.recentEvents.slice(0, RECENT_EVENTS_LIMIT),
+    plays: mergedState.plays,
+    downloads: mergedState.downloads,
+    listeningSeconds: mergedState.listeningSeconds,
+    lastPlayedAt: mergedState.lastPlayedAt,
+    dailyPlays: pruneDailyPlays(mergedState.dailyPlays),
+    recentEvents: mergedState.recentEvents.slice(0, RECENT_EVENTS_LIMIT).map((ev) => ({
+      id: ev.id,
+      type: ev.type,
+      trackId: ev.trackId,
+      timestamp: ev.timestamp,
+    })),
+    activeSessions: mergedState.activeSessions,
     updatedAt: new Date(now).toISOString(),
   };
 }
 
-function persistToDisk(state, now = Date.now()) {
+function persistSnapshotToDisk(state, mergedState, now = Date.now()) {
   if (!state.fileWritable) return false;
   const filePath = getStoreFilePath();
   try {
     const dir = path.dirname(filePath);
     fs.mkdirSync(dir, { recursive: true });
-    const tmpPath = `${filePath}.${process.pid}.${now}.tmp`;
-    const payload = JSON.stringify(serializePersistedPayload(state, now));
+    const tmpPath = `${filePath}.${process.pid}.${now}.${Math.random().toString(36).slice(2, 7)}.tmp`;
+    const payload = JSON.stringify(serializePersistedPayload(mergedState, now));
     fs.writeFileSync(tmpPath, payload, 'utf8');
     fs.renameSync(tmpPath, filePath);
+    try {
+      state.diskMtimeMs = fs.statSync(filePath).mtimeMs;
+    } catch {
+      state.diskMtimeMs = now;
+    }
+    state.loadedFromDisk = true;
     return true;
   } catch {
     state.fileWritable = false;
@@ -205,58 +343,159 @@ function persistToDisk(state, now = Date.now()) {
   }
 }
 
-async function maybeFlushToS3(state, { force = false, now = Date.now() } = {}) {
-  if (!isS3StatsEnabled() || !state.s3Dirty) return false;
-  if (!force && state.lastS3FlushAt > 0 && now - state.lastS3FlushAt < S3_STATS_FLUSH_INTERVAL_MS) {
-    return false;
+async function fetchS3BaseIntoState(state, now = Date.now()) {
+  const s3Cfg = getS3Config();
+  const meta = await getS3JsonWithMeta({
+    bucket: s3Cfg.primaryBucket,
+    key: S3_STATS_KEY,
+  });
+
+  if (meta.exists && meta.data) {
+    state.base = parsePersistedState(meta.data);
+  } else if (!meta.exists && !state.loadedFromS3) {
+    // Bootstrap from local disk on first S3 initialization if S3 object does not exist yet
+    syncFromDiskIfNeeded(state);
+  }
+
+  state.s3Etag = meta.etag;
+  state.s3ObjectExists = meta.exists;
+  state.s3HasHeaders = meta.hasHeaders;
+  state.loadedFromS3 = true;
+  state.lastS3ReadAt = now;
+  state.lastS3Error = null;
+  state.storageBackend = 's3';
+  return true;
+}
+
+async function hydrateFromS3IfNeeded(state, { forceRefresh = false, now = Date.now() } = {}) {
+  if (!isS3StatsEnabled()) return false;
+  const cacheExpired =
+    !state.loadedFromS3 ||
+    state.lastS3ReadAt <= 0 ||
+    now - state.lastS3ReadAt >= STATS_READ_CACHE_TTL_MS;
+
+  if (!forceRefresh && !cacheExpired) {
+    return true;
   }
 
   try {
-    const s3Cfg = getS3Config();
-    state.lastS3FlushAt = now;
-    state.s3Dirty = false;
-    await putS3Json({
-      bucket: s3Cfg.primaryBucket,
-      key: S3_STATS_KEY,
-      data: serializePersistedPayload(state, now),
-      cacheControl: 'no-cache, no-store, must-revalidate',
-    });
-    state.storageBackend = 's3';
+    await fetchS3BaseIntoState(state, now);
     return true;
-  } catch {
-    state.s3Dirty = true;
+  } catch (err) {
+    state.lastS3Error = err?.message || 'Unable to read S3 audio stats';
+    if (!hasPendingChanges(state.pending)) {
+      syncFromDiskIfNeeded(state);
+    }
     return false;
   }
 }
 
-function appendRecentEvent(state, type, trackId, now = Date.now()) {
-  state.recentEvents = [
-    {
-      type,
-      trackId,
-      timestamp: new Date(now).toISOString(),
-    },
-    ...state.recentEvents,
-  ].slice(0, RECENT_EVENTS_LIMIT);
-}
+async function flushPendingToS3(state, { force = false, now = Date.now() } = {}) {
+  if (!isS3StatsEnabled()) return false;
+  if (!hasPendingChanges(state.pending)) return false;
 
-function pruneExpiredSessions(state, now = Date.now()) {
-  const cutoff = now - LISTENER_TTL_MS;
-  for (const [sessionId, entry] of state.activeSessions.entries()) {
-    if (!entry || entry.lastSeen < cutoff) {
-      state.activeSessions.delete(sessionId);
+  if (
+    !force &&
+    state.lastS3FlushAt > 0 &&
+    now - state.lastS3FlushAt < S3_STATS_FLUSH_INTERVAL_MS
+  ) {
+    return false;
+  }
+
+  const s3Cfg = getS3Config();
+
+  for (let attempt = 0; attempt <= S3_CAS_MAX_RETRIES; attempt += 1) {
+    try {
+      // Fetch S3 state on initial load, after CAS conflict, or if real HTTP headers were seen without a cached ETag
+      if (!state.loadedFromS3 || attempt > 0 || (state.s3HasHeaders && state.s3ObjectExists && !state.s3Etag)) {
+        await fetchS3BaseIntoState(state, now);
+      }
+
+      const merged = mergeBaseAndPending(state.base, state.pending, now);
+      const payload = serializePersistedPayload(merged, now);
+
+      const ifMatch = state.s3ObjectExists && state.s3Etag ? state.s3Etag : null;
+      const ifNoneMatch =
+        !state.s3ObjectExists && state.s3HasHeaders ? '*' : null;
+
+      const putRes = await putS3JsonWithMeta({
+        bucket: s3Cfg.primaryBucket,
+        key: S3_STATS_KEY,
+        data: payload,
+        cacheControl: 'no-cache, no-store, must-revalidate',
+        ifMatch,
+        ifNoneMatch,
+      });
+
+      state.base = merged;
+      state.pending = createEmptyPending();
+      state.s3ObjectExists = true;
+      state.lastS3FlushAt = now;
+      state.lastS3ReadAt = now;
+      state.lastS3Error = null;
+      state.storageBackend = 's3';
+
+      if (putRes.etag) {
+        state.s3Etag = putRes.etag;
+        state.s3HasHeaders = true;
+      } else if (state.s3HasHeaders) {
+        // Force a fresh ETag lookup before the next conditional write
+        state.s3Etag = null;
+        state.loadedFromS3 = false;
+      }
+
+      persistSnapshotToDisk(state, merged, now);
+      return true;
+    } catch (err) {
+      if (err?.isPreconditionFailed && attempt < S3_CAS_MAX_RETRIES) {
+        // Another serverless instance updated S3 concurrently — loop to re-fetch and re-apply deltas
+        continue;
+      }
+      state.lastS3Error = err?.message || 'Unable to flush S3 audio stats';
+      return false;
     }
   }
+
+  return false;
+}
+
+function flushPendingToDiskOnly(state, now = Date.now()) {
+  syncFromDiskIfNeeded(state);
+  const merged = mergeBaseAndPending(state.base, state.pending, now);
+  const wrote = persistSnapshotToDisk(state, merged, now);
+  state.base = merged;
+  state.pending = createEmptyPending();
+  return wrote;
+}
+
+function createEventRecord(type, trackId, now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  const nonce = Math.random().toString(36).slice(2, 8);
+  return {
+    id: `${type}:${trackId}:${now}:${nonce}`,
+    type,
+    trackId,
+    timestamp: iso,
+  };
+}
+
+function appendPendingEvent(state, type, trackId, now = Date.now()) {
+  const record = createEventRecord(type, trackId, now);
+  state.pending.recentEvents = [record, ...state.pending.recentEvents].slice(0, RECENT_EVENTS_LIMIT);
+  return record;
 }
 
 function buildLocalSnapshot(state, now = Date.now()) {
-  pruneExpiredSessions(state, now);
+  const merged = mergeBaseAndPending(state.base, state.pending, now);
+  const activeEntries = Object.values(merged.activeSessions);
   const activeByTrack = {};
-  for (const entry of state.activeSessions.values()) {
-    if (entry.trackId) {
+  for (const entry of activeEntries) {
+    if (entry?.trackId) {
       activeByTrack[entry.trackId] = (activeByTrack[entry.trackId] || 0) + 1;
     }
   }
+
+  const s3Configured = isS3StatsEnabled();
   const storage =
     state.storageBackend === 's3'
       ? 's3'
@@ -265,16 +504,22 @@ function buildLocalSnapshot(state, now = Date.now()) {
         : 'memory';
 
   return {
-    activeListeners: state.activeSessions.size,
-    plays: { ...state.plays },
-    downloads: { ...state.downloads },
-    listeningSeconds: { ...state.listeningSeconds },
-    lastPlayedAt: { ...state.lastPlayedAt },
-    dailyPlays: pruneDailyPlays(state.dailyPlays),
-    recentEvents: [...state.recentEvents],
+    activeListeners: activeEntries.length,
+    plays: { ...merged.plays },
+    downloads: { ...merged.downloads },
+    listeningSeconds: { ...merged.listeningSeconds },
+    lastPlayedAt: { ...merged.lastPlayedAt },
+    dailyPlays: pruneDailyPlays(merged.dailyPlays),
+    recentEvents: merged.recentEvents.map(({ type, trackId, timestamp }) => ({
+      type,
+      trackId,
+      timestamp,
+    })),
     activeByTrack,
     updatedAt: new Date(now).toISOString(),
     storage,
+    s3Configured,
+    ...(state.lastS3Error ? { storageError: state.lastS3Error } : {}),
   };
 }
 
@@ -320,6 +565,26 @@ function parseKvNumericHash(raw) {
   return counts;
 }
 
+function parseKvRecentEvents(raw) {
+  if (!Array.isArray(raw)) return [];
+  const parsed = [];
+  for (const item of raw) {
+    try {
+      const obj = typeof item === 'string' ? JSON.parse(item) : item;
+      if (obj && obj.type && obj.trackId && obj.timestamp) {
+        parsed.push({
+          type: String(obj.type),
+          trackId: String(obj.trackId),
+          timestamp: String(obj.timestamp),
+        });
+      }
+    } catch {
+      // Skip malformed event entry
+    }
+  }
+  return parsed.slice(0, RECENT_EVENTS_LIMIT);
+}
+
 async function getKvSnapshot(kv, now = Date.now()) {
   const cutoff = now - LISTENER_TTL_MS;
   const results = await runKvPipeline(kv, [
@@ -339,17 +604,20 @@ async function getKvSnapshot(kv, now = Date.now()) {
   let listeningSeconds = {};
   let lastPlayedAt = {};
   let dailyPlays = {};
+  let recentEvents = [];
   try {
     const extResults = await runKvPipeline(kv, [
       ['HGETALL', DOWNLOADS_KEY],
       ['HGETALL', LISTEN_SECONDS_KEY],
       ['HGETALL', LAST_PLAYED_KEY],
       ['HGETALL', DAILY_PLAYS_KEY],
+      ['LRANGE', RECENT_EVENTS_KEY, 0, RECENT_EVENTS_LIMIT - 1],
     ]);
     downloads = parseKvNumericHash(extResults?.[0]?.result);
     listeningSeconds = parseKvNumericHash(extResults?.[1]?.result);
     lastPlayedAt = parseHashReply(extResults?.[2]?.result);
     dailyPlays = pruneDailyPlays(parseKvNumericHash(extResults?.[3]?.result));
+    recentEvents = parseKvRecentEvents(extResults?.[4]?.result);
   } catch {
     // Keep base snapshot working if extended hash fetch is mocked or unavailable
   }
@@ -372,27 +640,39 @@ async function getKvSnapshot(kv, now = Date.now()) {
     listeningSeconds,
     lastPlayedAt,
     dailyPlays,
-    recentEvents: [],
+    recentEvents,
     activeByTrack,
     updatedAt: new Date(now).toISOString(),
     storage: 'kv',
   };
 }
 
-export async function getStatsSnapshot(now = Date.now()) {
+export async function getStatsSnapshot(nowOrOptions = Date.now()) {
+  const isOptions = nowOrOptions && typeof nowOrOptions === 'object';
+  const now = isOptions && Number.isFinite(nowOrOptions.now) ? nowOrOptions.now : (typeof nowOrOptions === 'number' ? nowOrOptions : Date.now());
+  const forceRefresh = Boolean(isOptions && nowOrOptions.forceRefresh);
+
   const kv = getKvConfig();
   if (kv) {
     try {
       return await getKvSnapshot(kv, now);
     } catch {
-      // Fall back to local/S3 store if KV is temporarily unreachable
+      // Fall back to S3/local store if KV is temporarily unreachable
     }
   }
 
   const state = getGlobalState();
-  loadFromDiskIfNeeded(state);
-  await hydrateFromS3IfNeeded(state);
-  return buildLocalSnapshot(state, now);
+  return withWriteLock(state, async () => {
+    if (isS3StatsEnabled()) {
+      const ok = await hydrateFromS3IfNeeded(state, { forceRefresh, now });
+      if (!ok && !hasPendingChanges(state.pending)) {
+        syncFromDiskIfNeeded(state, { force: forceRefresh });
+      }
+    } else {
+      syncFromDiskIfNeeded(state, { force: forceRefresh });
+    }
+    return buildLocalSnapshot(state, now);
+  });
 }
 
 export async function recordPlay(trackId, sessionId = null, now = Date.now()) {
@@ -407,10 +687,17 @@ export async function recordPlay(trackId, sessionId = null, now = Date.now()) {
   const kv = getKvConfig();
   if (kv) {
     try {
+      const eventJson = JSON.stringify({
+        type: 'play',
+        trackId: cleanTrackId,
+        timestamp: isoNow,
+      });
       const commands = [
         ['HINCRBY', PLAYS_KEY, cleanTrackId, 1],
         ['HINCRBY', DAILY_PLAYS_KEY, dayKey, 1],
         ['HSET', LAST_PLAYED_KEY, cleanTrackId, isoNow],
+        ['LPUSH', RECENT_EVENTS_KEY, eventJson],
+        ['LTRIM', RECENT_EVENTS_KEY, 0, RECENT_EVENTS_LIMIT - 1],
       ];
       if (cleanSessionId) {
         commands.push(['ZADD', LISTENERS_ZSET_KEY, now, cleanSessionId]);
@@ -419,26 +706,37 @@ export async function recordPlay(trackId, sessionId = null, now = Date.now()) {
       await runKvPipeline(kv, commands);
       return await getKvSnapshot(kv, now);
     } catch {
-      // Fall back to local/S3 store
+      // Fall back to S3/local store
     }
   }
 
   const state = getGlobalState();
-  loadFromDiskIfNeeded(state);
-  await hydrateFromS3IfNeeded(state);
+  return withWriteLock(state, async () => {
+    state.pending.plays[cleanTrackId] = (state.pending.plays[cleanTrackId] || 0) + 1;
+    state.pending.dailyPlays[dayKey] = (state.pending.dailyPlays[dayKey] || 0) + 1;
+    state.pending.lastPlayedAt[cleanTrackId] = isoNow;
+    appendPendingEvent(state, 'play', cleanTrackId, now);
 
-  state.plays[cleanTrackId] = (state.plays[cleanTrackId] || 0) + 1;
-  state.dailyPlays[dayKey] = (state.dailyPlays[dayKey] || 0) + 1;
-  state.lastPlayedAt[cleanTrackId] = isoNow;
-  appendRecentEvent(state, 'play', cleanTrackId, now);
+    if (cleanSessionId) {
+      delete state.pending.sessionRemovals[cleanSessionId];
+      state.pending.sessionUpserts[cleanSessionId] = {
+        trackId: cleanTrackId,
+        lastSeen: now,
+      };
+    }
 
-  if (cleanSessionId) {
-    state.activeSessions.set(cleanSessionId, { trackId: cleanTrackId, lastSeen: now });
-  }
-  persistToDisk(state, now);
-  state.s3Dirty = true;
-  await maybeFlushToS3(state, { now });
-  return buildLocalSnapshot(state, now);
+    if (isS3StatsEnabled()) {
+      const flushed = await flushPendingToS3(state, { force: true, now });
+      if (!flushed) {
+        const merged = mergeBaseAndPending(state.base, state.pending, now);
+        persistSnapshotToDisk(state, merged, now);
+      }
+    } else {
+      flushPendingToDiskOnly(state, now);
+    }
+
+    return buildLocalSnapshot(state, now);
+  });
 }
 
 export async function recordDownload(trackId, now = Date.now()) {
@@ -446,27 +744,44 @@ export async function recordDownload(trackId, now = Date.now()) {
   if (!cleanTrackId) {
     throw new Error('Invalid trackId');
   }
+  const isoNow = new Date(now).toISOString();
 
   const kv = getKvConfig();
   if (kv) {
     try {
-      await runKvPipeline(kv, [['HINCRBY', DOWNLOADS_KEY, cleanTrackId, 1]]);
+      const eventJson = JSON.stringify({
+        type: 'download',
+        trackId: cleanTrackId,
+        timestamp: isoNow,
+      });
+      await runKvPipeline(kv, [
+        ['HINCRBY', DOWNLOADS_KEY, cleanTrackId, 1],
+        ['LPUSH', RECENT_EVENTS_KEY, eventJson],
+        ['LTRIM', RECENT_EVENTS_KEY, 0, RECENT_EVENTS_LIMIT - 1],
+      ]);
       return await getKvSnapshot(kv, now);
     } catch {
-      // Fall back to local/S3 store
+      // Fall back to S3/local store
     }
   }
 
   const state = getGlobalState();
-  loadFromDiskIfNeeded(state);
-  await hydrateFromS3IfNeeded(state);
+  return withWriteLock(state, async () => {
+    state.pending.downloads[cleanTrackId] = (state.pending.downloads[cleanTrackId] || 0) + 1;
+    appendPendingEvent(state, 'download', cleanTrackId, now);
 
-  state.downloads[cleanTrackId] = (state.downloads[cleanTrackId] || 0) + 1;
-  appendRecentEvent(state, 'download', cleanTrackId, now);
-  persistToDisk(state, now);
-  state.s3Dirty = true;
-  await maybeFlushToS3(state, { now });
-  return buildLocalSnapshot(state, now);
+    if (isS3StatsEnabled()) {
+      const flushed = await flushPendingToS3(state, { force: true, now });
+      if (!flushed) {
+        const merged = mergeBaseAndPending(state.base, state.pending, now);
+        persistSnapshotToDisk(state, merged, now);
+      }
+    } else {
+      flushPendingToDiskOnly(state, now);
+    }
+
+    return buildLocalSnapshot(state, now);
+  });
 }
 
 export async function recordHeartbeat(sessionId, trackId = null, now = Date.now()) {
@@ -488,34 +803,48 @@ export async function recordHeartbeat(sessionId, trackId = null, now = Date.now(
       await runKvPipeline(kv, commands);
       return await getKvSnapshot(kv, now);
     } catch {
-      // Fall back to local/S3 store
+      // Fall back to S3/local store
     }
   }
 
   const state = getGlobalState();
-  loadFromDiskIfNeeded(state);
-  await hydrateFromS3IfNeeded(state);
+  return withWriteLock(state, async () => {
+    if (isS3StatsEnabled()) {
+      await hydrateFromS3IfNeeded(state, { now });
+    } else {
+      syncFromDiskIfNeeded(state);
+    }
 
-  const prev = state.activeSessions.get(cleanSessionId);
-  if (cleanTrackId) {
-    const elapsedSec = prev
-      ? Math.min(60, Math.max(1, Math.round((now - prev.lastSeen) / 1000)))
-      : heartbeatSeconds;
-    state.listeningSeconds[cleanTrackId] =
-      (state.listeningSeconds[cleanTrackId] || 0) + elapsedSec;
-    state.s3Dirty = true;
-  }
+    const currentMerged = mergeBaseAndPending(state.base, state.pending, now);
+    const prev = currentMerged.activeSessions[cleanSessionId];
 
-  state.activeSessions.set(cleanSessionId, {
-    trackId: cleanTrackId,
-    lastSeen: now,
+    if (cleanTrackId) {
+      const elapsedSec = prev
+        ? Math.min(60, Math.max(1, Math.round((now - prev.lastSeen) / 1000)))
+        : heartbeatSeconds;
+      state.pending.listeningSeconds[cleanTrackId] =
+        (state.pending.listeningSeconds[cleanTrackId] || 0) + elapsedSec;
+    }
+
+    delete state.pending.sessionRemovals[cleanSessionId];
+    state.pending.sessionUpserts[cleanSessionId] = {
+      trackId: cleanTrackId,
+      lastSeen: now,
+    };
+
+    if (isS3StatsEnabled()) {
+      // Batch-flush heartbeats every 30s to keep S3 PUT requests near $0.00/mo while preserving active presence
+      const flushed = await flushPendingToS3(state, { force: false, now });
+      if (!flushed) {
+        const merged = mergeBaseAndPending(state.base, state.pending, now);
+        persistSnapshotToDisk(state, merged, now);
+      }
+    } else {
+      flushPendingToDiskOnly(state, now);
+    }
+
+    return buildLocalSnapshot(state, now);
   });
-
-  if (cleanTrackId) {
-    persistToDisk(state, now);
-    await maybeFlushToS3(state, { now });
-  }
-  return buildLocalSnapshot(state, now);
 }
 
 export async function recordLeave(sessionId, now = Date.now()) {
@@ -533,32 +862,51 @@ export async function recordLeave(sessionId, now = Date.now()) {
       ]);
       return await getKvSnapshot(kv, now);
     } catch {
-      // Fall back to local/S3 store
+      // Fall back to S3/local store
     }
   }
 
   const state = getGlobalState();
-  loadFromDiskIfNeeded(state);
-  await hydrateFromS3IfNeeded(state);
-  state.activeSessions.delete(cleanSessionId);
-  await maybeFlushToS3(state, { force: true, now });
-  return buildLocalSnapshot(state, now);
+  return withWriteLock(state, async () => {
+    const hadSessionInBase = Boolean(state.base.activeSessions[cleanSessionId]);
+    const hadSessionInPending = Boolean(state.pending.sessionUpserts[cleanSessionId]);
+    const hadOtherPending = hasPendingChanges(state.pending);
+
+    delete state.pending.sessionUpserts[cleanSessionId];
+
+    if (isS3StatsEnabled()) {
+      if (hadSessionInBase || hadSessionInPending || hadOtherPending || !state.loadedFromS3) {
+        state.pending.sessionRemovals[cleanSessionId] = now;
+        const flushed = await flushPendingToS3(state, { force: true, now });
+        if (!flushed) {
+          const merged = mergeBaseAndPending(state.base, state.pending, now);
+          persistSnapshotToDisk(state, merged, now);
+        }
+      }
+    } else {
+      state.pending.sessionRemovals[cleanSessionId] = now;
+      flushPendingToDiskOnly(state, now);
+    }
+
+    return buildLocalSnapshot(state, now);
+  });
 }
 
 export function resetStatsStore() {
   globalThis.__nsAudioStats = {
-    plays: {},
-    downloads: {},
-    listeningSeconds: {},
-    lastPlayedAt: {},
-    dailyPlays: {},
-    recentEvents: [],
-    activeSessions: new Map(),
-    loadedFromDisk: true,
-    loadedFromS3: true,
-    fileWritable: true,
+    base: createEmptyBase(),
+    pending: createEmptyPending(),
+    loadedFromDisk: false,
+    diskMtimeMs: 0,
+    loadedFromS3: false,
+    lastS3ReadAt: 0,
     lastS3FlushAt: 0,
-    s3Dirty: false,
+    s3Etag: null,
+    s3ObjectExists: false,
+    s3HasHeaders: false,
+    lastS3Error: null,
+    fileWritable: true,
     storageBackend: null,
+    writeChain: Promise.resolve(),
   };
 }
