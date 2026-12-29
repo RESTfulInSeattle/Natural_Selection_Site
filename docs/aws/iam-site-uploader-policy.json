@@ -13,6 +13,12 @@
         "arn:aws:s3:::natural-selection-media/*",
         "arn:aws:s3:::clayton-and-fulcrum-dj-mixes/*"
       ]
+    },
+    {
+      "Sid": "AllowListForNotFoundStatus",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::natural-selection-media"
     }
   ]
 }
