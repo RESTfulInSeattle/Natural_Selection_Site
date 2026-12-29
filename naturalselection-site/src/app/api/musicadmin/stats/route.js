@@ -40,8 +40,8 @@ export async function GET(request) {
 
   try {
     const [stats, customCatalog] = await Promise.all([
-      getStatsSnapshot(),
-      getCustomTracks(),
+      getStatsSnapshot({ forceRefresh: true }),
+      getCustomTracks({ forceRefresh: true }),
     ]);
 
     const combinedTracks = [
@@ -128,6 +128,14 @@ export async function GET(request) {
     const dailySeries = buildLastNDaysSeries(stats.dailyPlays || {}, 14);
     const playsLast7Days = dailySeries.slice(-7).reduce((sum, d) => sum + d.plays, 0);
 
+    let storageWarning = null;
+    if (stats.storageError) {
+      storageWarning = `S3 analytics sync error (${stats.storageError}). Verify AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and s3:GetObject/s3:PutObject permissions on _analytics/audio-stats.json.`;
+    } else if (stats.storage === 'memory') {
+      storageWarning =
+        'Analytics are currently stored in ephemeral serverless memory because AWS S3 credentials are not configured and local disk is read-only. Configure AWS S3 environment variables so plays persist across serverless instances.';
+    }
+
     return NextResponse.json(
       {
         summary: {
@@ -140,6 +148,7 @@ export async function GET(request) {
           customUploadedTracks: customCatalog.tracks.length,
           statsStorage: stats.storage,
           catalogStorage: customCatalog.storage,
+          ...(storageWarning ? { storageWarning } : {}),
           updatedAt: stats.updatedAt,
         },
         dailySeries,

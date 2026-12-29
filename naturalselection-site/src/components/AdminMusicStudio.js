@@ -189,8 +189,10 @@ export default function AdminMusicStudio() {
     return combined;
   }, [sourceSection, allCombinedItems]);
 
-  const loadDashboardData = useCallback(async () => {
-    setStatsLoading(true);
+  const loadDashboardData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setStatsLoading(true);
+    }
     setStatsError('');
     try {
       const [statsRes, tracksRes] = await Promise.all([
@@ -215,7 +217,9 @@ export default function AdminMusicStudio() {
     } catch (err) {
       setStatsError(err?.message || 'Unable to load dashboard data');
     } finally {
-      setStatsLoading(false);
+      if (!silent) {
+        setStatsLoading(false);
+      }
     }
   }, []);
 
@@ -251,6 +255,32 @@ export default function AdminMusicStudio() {
       void loadDashboardData();
     }
   }, [authenticated, loadDashboardData]);
+
+  // Keep dashboard stats fresh when returning from another tab or polling every 30s
+  useEffect(() => {
+    if (!authenticated || activeTab !== 'dashboard') return undefined;
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void loadDashboardData({ silent: true });
+      }
+    };
+
+    const pollTimer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void loadDashboardData({ silent: true });
+      }
+    }, 30_000);
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    return () => {
+      clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [authenticated, activeTab, loadDashboardData]);
 
   const getGenresForSection = useCallback(
     (sectionId) => {
@@ -867,6 +897,16 @@ export default function AdminMusicStudio() {
           {statsError && (
             <div className="p-4 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-700 dark:text-red-300">
               {statsError}
+            </div>
+          )}
+
+          {statsData?.summary?.storageWarning && (
+            <div
+              role="status"
+              className="p-4 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200"
+            >
+              <span className="font-bold">Analytics Storage Notice: </span>
+              {statsData.summary.storageWarning}
             </div>
           )}
 

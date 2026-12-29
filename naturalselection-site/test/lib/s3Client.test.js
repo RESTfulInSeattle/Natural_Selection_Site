@@ -8,7 +8,9 @@ import {
   createPresignedS3Url,
   signS3Request,
   putS3Json,
+  putS3JsonWithMeta,
   getS3Json,
+  getS3JsonWithMeta,
   deleteS3Object,
 } from '@/lib/s3Client';
 
@@ -151,5 +153,76 @@ describe('s3Client SigV4 utilities', () => {
     ).rejects.toThrow('S3 DELETE');
 
     expect(fetchSpy).toHaveBeenCalledTimes(7);
+  });
+
+  it('supports conditional If-Match / If-None-Match headers and reports 412 CAS conflicts', async () => {
+    const fixedDate = new Date('2026-12-28T12:00:00Z');
+    const condSigned = signS3Request({
+      method: 'PUT',
+      bucket: 'natural-selection-media',
+      key: '_analytics/audio-stats.json',
+      body: '{"plays":{}}',
+      contentType: 'application/json',
+      ifMatch: '"etag-v1"',
+      now: fixedDate,
+    });
+    expect(condSigned.headers['If-Match']).toBe('"etag-v1"');
+    expect(condSigned.headers.Authorization).toContain('SignedHeaders=content-type;host;if-match;');
+
+    const createSigned = signS3Request({
+      method: 'PUT',
+      bucket: 'natural-selection-media',
+      key: '_analytics/audio-stats.json',
+      body: '{"plays":{}}',
+      ifNoneMatch: '*',
+      now: fixedDate,
+    });
+    expect(createSigned.headers['If-None-Match']).toBe('*');
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ etag: '"etag-v1"' }),
+        json: async () => ({ plays: { 'the-soul-purpose-1': 1 } }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 412,
+        headers: new Headers(),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ etag: '"etag-v2"' }),
+      });
+
+    const getMeta = await getS3JsonWithMeta({
+      bucket: 'natural-selection-media',
+      key: '_analytics/audio-stats.json',
+    });
+    expect(getMeta).toEqual({
+      data: { plays: { 'the-soul-purpose-1': 1 } },
+      etag: '"etag-v1"',
+      exists: true,
+      hasHeaders: true,
+    });
+
+    await expect(
+      putS3JsonWithMeta({
+        bucket: 'natural-selection-media',
+        key: '_analytics/audio-stats.json',
+        data: { plays: {} },
+        ifMatch: '"stale-etag"',
+      })
+    ).rejects.toMatchObject({ status: 412, isPreconditionFailed: true });
+
+    const putMeta = await putS3JsonWithMeta({
+      bucket: 'natural-selection-media',
+      key: '_analytics/audio-stats.json',
+      data: { plays: { 'the-soul-purpose-1': 2 } },
+      ifMatch: '"etag-v1"',
+    });
+    expect(putMeta).toEqual({ ok: true, etag: '"etag-v2"', hasHeaders: true });
   });
 });

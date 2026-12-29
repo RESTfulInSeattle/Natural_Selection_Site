@@ -30,9 +30,9 @@ To stay well under **$5/month** (typically **$0.15 – $1.25/month** in practice
 | AWS Service | Usage Pattern | Monthly Cost Estimate |
 | :--- | :--- | :--- |
 | **Amazon S3 Storage** (`us-west-2`) | ~10 GB – 50 GB of 320 kbps MP3s, JPG cover art, `_catalog/custom-tracks.json`, and `_analytics/audio-stats.json` ($0.023 / GB-month) | **$0.23 – $1.15 / mo** |
-| **Amazon S3 Requests** | Presigned `PUT` uploads + catalog/stats JSON reads & batched 30s analytics flushes ($0.005 per 1,000 PUTs, $0.0004 per 1,000 GETs) | **$0.01 – $0.15 / mo** |
+| **Amazon S3 Requests** | Presigned `PUT` uploads + immediate ETag-guarded (`If-Match` / `If-None-Match` CAS) play/download writes + 30s batched heartbeat flushes + 5s read TTL ($0.005 per 1,000 PUTs, $0.0004 per 1,000 GETs) | **$0.01 – $0.25 / mo** |
 | **Amazon CloudFront CDN** *(Recommended for high traffic)* | AWS Always-Free Tier includes **1 TB / month of data transfer out** and **10,000,000 HTTP/HTTPS requests / month** at **$0.00** (vs. $0.09/GB direct S3 egress after 100 GB free tier) | **$0.00 / mo** (up to 1 TB/mo) |
-| **Database / Auth** | Replaced DynamoDB/RDS/Cognito with signed HttpOnly HMAC cookies (`src/lib/adminAuth.js`) and S3 JSON objects (`_catalog/custom-tracks.json` & `_analytics/audio-stats.json`) | **$0.00 / mo** |
+| **Database / Auth** | Replaced DynamoDB/RDS/Cognito with signed HttpOnly HMAC cookies (`src/lib/adminAuth.js`) and conditional-write S3 JSON objects (`_catalog/custom-tracks.json` & `_analytics/audio-stats.json`) | **$0.00 / mo** |
 | **Estimated Total** | Full 3-site catalog + admin uploads + listening dashboard | **~$0.25 – $1.30 / mo** (well below $5/mo) |
 
 ### AWS Cost Guardrail Tip (Recommended)

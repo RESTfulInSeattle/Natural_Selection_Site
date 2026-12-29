@@ -23,11 +23,13 @@ describe('Mastering Articles & Streaming Loudness Guide', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: /Automatic Volume Leveling: How Spotify & Apple Music Affect the Sound of Your Song/i,
+        name: /How Automatic Volume Normalization Affects Your Master/i,
       })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: /How Prevalent Is Automatic Volume Leveling\?/i })
+      screen.getByRole('heading', {
+        name: /Four Ways Volume Leveling Affects the Sound of Your Song/i,
+      })
     ).toBeInTheDocument();
     expect(screen.getAllByText(/-14 LUFS/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Sound Check/i).length).toBeGreaterThan(0);

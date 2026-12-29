@@ -4,6 +4,8 @@ import os from 'os';
 import path from 'path';
 import {
   LISTENER_TTL_MS,
+  S3_STATS_FLUSH_INTERVAL_MS,
+  STATS_READ_CACHE_TTL_MS,
   sanitizeId,
   validateAction,
   getStatsSnapshot,
@@ -22,6 +24,9 @@ describe('audioStatsStore', () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ns-audio-stats-'));
     tempFile = path.join(tempDir, 'stats.json');
     process.env.AUDIO_STATS_FILE = tempFile;
+    delete process.env.AWS_ACCESS_KEY_ID;
+    delete process.env.AWS_SECRET_ACCESS_KEY;
+    delete process.env.AUDIO_STATS_DISABLE_S3;
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
     delete process.env.KV_REST_API_URL;
@@ -180,5 +185,208 @@ describe('audioStatsStore', () => {
 
     delete process.env.AWS_ACCESS_KEY_ID;
     delete process.env.AWS_SECRET_ACCESS_KEY;
+  });
+
+  it('re-hydrates stale serverless instances on forceRefresh / TTL expiry and resolves S3 412 CAS conflicts without losing plays', async () => {
+    process.env.AWS_ACCESS_KEY_ID = 'AKIAEXAMPLE';
+    process.env.AWS_SECRET_ACCESS_KEY = 'SECRETEXAMPLE';
+
+    // Simulated remote S3 object shared across separate serverless Lambda instances
+    let remoteS3Doc = null;
+    let remoteVersion = 0;
+    let injectConflictOnce = false;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init = {}) => {
+      const method = (init.method || 'GET').toUpperCase();
+      if (method === 'GET') {
+        if (!remoteS3Doc) {
+          return {
+            ok: false,
+            status: 404,
+            headers: new Headers(),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ etag: `"v${remoteVersion}"` }),
+          json: async () => JSON.parse(JSON.stringify(remoteS3Doc)),
+        };
+      }
+
+      if (method === 'PUT') {
+        const ifMatch = init.headers?.['If-Match'] || null;
+        const ifNoneMatch = init.headers?.['If-None-Match'] || null;
+
+        if (injectConflictOnce) {
+          injectConflictOnce = false;
+          // Simulate another Lambda writing a play for a different track concurrently
+          remoteVersion += 1;
+          remoteS3Doc = {
+            ...(remoteS3Doc || {}),
+            plays: { ...(remoteS3Doc?.plays || {}), 'concurrent-track': 1 },
+          };
+          return {
+            ok: false,
+            status: 412,
+            headers: new Headers(),
+          };
+        }
+
+        if (ifNoneMatch === '*' && remoteS3Doc !== null) {
+          return { ok: false, status: 412, headers: new Headers() };
+        }
+        if (ifMatch && ifMatch !== `"v${remoteVersion}"`) {
+          return { ok: false, status: 412, headers: new Headers() };
+        }
+
+        remoteVersion += 1;
+        remoteS3Doc = JSON.parse(Buffer.from(init.body).toString('utf8'));
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ etag: `"v${remoteVersion}"` }),
+        };
+      }
+
+      return { ok: false, status: 405 };
+    });
+
+    const t0 = 5_000_000;
+
+    // 1. Admin instance opens /musicadmin first when S3 has 0 plays
+    const initialAdminSnap = await getStatsSnapshot({ now: t0, forceRefresh: true });
+    expect(initialAdminSnap.plays).toEqual({});
+    expect(initialAdminSnap.storage).toBe('s3');
+    const savedAdminInstanceState = globalThis.__nsAudioStats;
+
+    // 2. Separate serverless instance handles POST /api/audio-stats for "We Like It Hot" (the-soul-purpose-1)
+    delete globalThis.__nsAudioStats;
+    const playSnap = await recordPlay('the-soul-purpose-1', 'tab-listener-1', t0 + 1_000);
+    expect(playSnap.plays['the-soul-purpose-1']).toBe(1);
+    expect(playSnap.activeListeners).toBe(1);
+
+    // Batch heartbeat within 30s does NOT trigger an extra S3 PUT yet, then flushes after 30s
+    const vAfterPlay = remoteVersion;
+    await recordHeartbeat('tab-listener-1', 'the-soul-purpose-1', t0 + 15_000);
+    expect(remoteVersion).toBe(vAfterPlay);
+    await recordHeartbeat(
+      'tab-listener-1',
+      'the-soul-purpose-1',
+      t0 + 1_000 + S3_STATS_FLUSH_INTERVAL_MS + 1_000
+    );
+    expect(remoteVersion).toBe(vAfterPlay + 1);
+
+    // 3. Concurrent write triggers 412 CAS retry and preserves BOTH plays
+    injectConflictOnce = true;
+    const casSnap = await recordPlay('the-soul-purpose-1', 'tab-listener-2', t0 + 35_000);
+    expect(casSnap.plays['the-soul-purpose-1']).toBe(2);
+    expect(casSnap.plays['concurrent-track']).toBe(1);
+
+    // 4. Restore the warm Admin instance memory and refresh (/api/musicadmin/stats uses forceRefresh: true)
+    globalThis.__nsAudioStats = savedAdminInstanceState;
+    const refreshedAdminSnap = await getStatsSnapshot({ now: t0 + 36_000, forceRefresh: true });
+    expect(refreshedAdminSnap.plays['the-soul-purpose-1']).toBe(2);
+    expect(refreshedAdminSnap.plays['concurrent-track']).toBe(1);
+    expect(refreshedAdminSnap.activeListeners).toBe(2);
+    expect(refreshedAdminSnap.activeByTrack['the-soul-purpose-1']).toBe(2);
+
+    // 5. Public GET also refreshes automatically after STATS_READ_CACHE_TTL_MS without forceRefresh
+    remoteVersion += 1;
+    remoteS3Doc.plays['the-soul-purpose-1'] = 3;
+    const publicTtlSnap = await getStatsSnapshot(
+      t0 + 36_000 + STATS_READ_CACHE_TTL_MS + 500
+    );
+    expect(publicTtlSnap.plays['the-soul-purpose-1']).toBe(3);
+
+    delete process.env.AWS_ACCESS_KEY_ID;
+    delete process.env.AWS_SECRET_ACCESS_KEY;
+  });
+
+  it('surfaces storageError when S3 fails and falls back to disk gracefully', async () => {
+    process.env.AWS_ACCESS_KEY_ID = 'AKIAEXAMPLE';
+    process.env.AWS_SECRET_ACCESS_KEY = 'SECRETEXAMPLE';
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 403,
+      headers: new Headers(),
+    });
+
+    const snap = await recordPlay('the-soul-purpose-1', 'sess-err', 9_000_000);
+    expect(snap.plays['the-soul-purpose-1']).toBe(1);
+    expect(snap.storage).toBe('file');
+    expect(snap.storageError).toContain('403');
+
+    // Also cover S3 failure paths on recordDownload, recordHeartbeat, recordLeave, and getStatsSnapshot
+    const dlErrSnap = await recordDownload('the-soul-purpose-1', 9_001_000);
+    expect(dlErrSnap.downloads['the-soul-purpose-1']).toBe(1);
+
+    const hbErrSnap = await recordHeartbeat('sess-err', 'the-soul-purpose-1', 9_040_000);
+    expect(hbErrSnap.listeningSeconds['the-soul-purpose-1']).toBeGreaterThan(0);
+
+    const leaveErrSnap = await recordLeave('sess-err', 9_045_000);
+    expect(leaveErrSnap.activeListeners).toBe(0);
+
+    const getErrSnap = await getStatsSnapshot({ now: 9_060_000, forceRefresh: true });
+    expect(getErrSnap.plays['the-soul-purpose-1']).toBe(1);
+
+    delete process.env.AWS_ACCESS_KEY_ID;
+    delete process.env.AWS_SECRET_ACCESS_KEY;
+  });
+
+  it('records downloads and parses recentEvents over KV pipeline and falls back on write failure', async () => {
+    process.env.UPSTASH_REDIS_REST_URL = 'https://kv.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'kv-token';
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      if (body[0]?.[0] === 'HGETALL' && body.length === 5) {
+        return {
+          ok: true,
+          json: async () => [
+            { result: ['track-kv', '2'] },
+            { result: ['track-kv', '40'] },
+            { result: ['track-kv', '2026-12-28T00:00:00.000Z'] },
+            { result: ['2026-12-28', '5'] },
+            {
+              result: [
+                JSON.stringify({
+                  type: 'download',
+                  trackId: 'track-kv',
+                  timestamp: '2026-12-28T00:00:00.000Z',
+                }),
+                'malformed-json',
+              ],
+            },
+          ],
+        };
+      }
+      if (body[0]?.[0] === 'ZRANGEBYSCORE') {
+        return {
+          ok: true,
+          json: async () => [
+            { result: [] },
+            { result: 0 },
+            { result: 0 },
+            { result: ['track-kv', '5'] },
+            { result: [] },
+          ],
+        };
+      }
+      return { ok: true, json: async () => body.map(() => ({ result: 1 })) };
+    });
+
+    const dlSnap = await recordDownload('track-kv', 123_000);
+    expect(dlSnap.storage).toBe('kv');
+    expect(dlSnap.downloads['track-kv']).toBe(2);
+    expect(dlSnap.recentEvents).toHaveLength(1);
+
+    // KV failure on mutations gracefully falls back to local disk
+    fetchSpy.mockRejectedValue(new Error('KV unreachable'));
+    expect((await recordPlay('track-fb', 's-fb', 124_000)).storage).toBe('file');
+    expect((await recordHeartbeat('s-fb', 'track-fb', 125_000)).storage).toBe('file');
+    expect((await recordDownload('track-fb', 126_000)).storage).toBe('file');
+    expect((await recordLeave('s-fb', 127_000)).storage).toBe('file');
   });
 });

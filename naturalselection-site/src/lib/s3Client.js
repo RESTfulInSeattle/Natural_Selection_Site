@@ -195,6 +195,8 @@ export function signS3Request({
   body = '',
   contentType = null,
   cacheControl = null,
+  ifMatch = null,
+  ifNoneMatch = null,
   now = new Date(),
 }) {
   const cfg = getS3Config();
@@ -215,6 +217,8 @@ export function signS3Request({
   };
   if (contentType) headerMap['content-type'] = contentType;
   if (cacheControl) headerMap['cache-control'] = cacheControl;
+  if (ifMatch) headerMap['if-match'] = ifMatch;
+  if (ifNoneMatch) headerMap['if-none-match'] = ifNoneMatch;
   if (cfg.sessionToken) headerMap['x-amz-security-token'] = cfg.sessionToken;
 
   const sortedNames = Object.keys(headerMap).sort();
@@ -248,6 +252,8 @@ export function signS3Request({
   };
   if (contentType) requestHeaders['Content-Type'] = contentType;
   if (cacheControl) requestHeaders['Cache-Control'] = cacheControl;
+  if (ifMatch) requestHeaders['If-Match'] = ifMatch;
+  if (ifNoneMatch) requestHeaders['If-None-Match'] = ifNoneMatch;
   if (cfg.sessionToken) requestHeaders['x-amz-security-token'] = cfg.sessionToken;
 
   return {
@@ -257,7 +263,14 @@ export function signS3Request({
   };
 }
 
-export async function putS3Json({ bucket, key, data, cacheControl = 'no-cache' }) {
+export async function putS3JsonWithMeta({
+  bucket,
+  key,
+  data,
+  cacheControl = 'no-cache',
+  ifMatch = null,
+  ifNoneMatch = null,
+}) {
   const payload = JSON.stringify(data, null, 2);
   const signed = signS3Request({
     method: 'PUT',
@@ -266,6 +279,8 @@ export async function putS3Json({ bucket, key, data, cacheControl = 'no-cache' }
     body: payload,
     contentType: 'application/json; charset=utf-8',
     cacheControl,
+    ifMatch,
+    ifNoneMatch,
   });
 
   const response = await fetch(signed.url, {
@@ -275,13 +290,44 @@ export async function putS3Json({ bucket, key, data, cacheControl = 'no-cache' }
     cache: 'no-store',
   });
 
-  if (!response.ok) {
-    throw new Error(`S3 PUT ${key} failed with status ${response.status}`);
+  if (response.status === 412 || response.status === 409) {
+    const err = new Error(`S3 PUT ${key} precondition failed with status ${response.status}`);
+    err.status = response.status;
+    err.isPreconditionFailed = true;
+    throw err;
   }
+
+  if (!response.ok) {
+    const err = new Error(`S3 PUT ${key} failed with status ${response.status}`);
+    err.status = response.status;
+    throw err;
+  }
+
+  const hasHeaders = Boolean(response.headers && typeof response.headers.get === 'function');
+  const etag = hasHeaders ? response.headers.get('etag') : null;
+  return { ok: true, etag: etag || null, hasHeaders };
+}
+
+export async function putS3Json({
+  bucket,
+  key,
+  data,
+  cacheControl = 'no-cache',
+  ifMatch = null,
+  ifNoneMatch = null,
+}) {
+  await putS3JsonWithMeta({
+    bucket,
+    key,
+    data,
+    cacheControl,
+    ifMatch,
+    ifNoneMatch,
+  });
   return true;
 }
 
-export async function getS3Json({ bucket, key }) {
+export async function getS3JsonWithMeta({ bucket, key }) {
   const signed = signS3Request({
     method: 'GET',
     bucket,
@@ -294,13 +340,25 @@ export async function getS3Json({ bucket, key }) {
     cache: 'no-store',
   });
 
+  const hasHeaders = Boolean(response.headers && typeof response.headers.get === 'function');
+  const etag = hasHeaders ? response.headers.get('etag') : null;
+
   if (response.status === 404) {
-    return null;
+    return { data: null, etag: null, exists: false, hasHeaders };
   }
   if (!response.ok) {
-    throw new Error(`S3 GET ${key} failed with status ${response.status}`);
+    const err = new Error(`S3 GET ${key} failed with status ${response.status}`);
+    err.status = response.status;
+    throw err;
   }
-  return response.json();
+
+  const data = typeof response.json === 'function' ? await response.json() : null;
+  return { data, etag: etag || null, exists: true, hasHeaders };
+}
+
+export async function getS3Json({ bucket, key }) {
+  const result = await getS3JsonWithMeta({ bucket, key });
+  return result.exists ? result.data : null;
 }
 
 export async function deleteS3Object({ bucket, key }) {
