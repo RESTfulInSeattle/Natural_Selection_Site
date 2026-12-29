@@ -101,7 +101,7 @@ export default function NavbarTransport() {
 
   return (
     <div
-      className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md min-w-0 max-w-[240px] xs:max-w-[290px] sm:max-w-md md:max-w-md lg:max-w-xl transition-all duration-200"
+      className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md min-w-0 max-w-full overflow-hidden transition-all duration-200"
       role="region"
       aria-label="Audio Transport Controls"
     >
@@ -109,7 +109,7 @@ export default function NavbarTransport() {
       <button
         onClick={() => prevTrack?.()}
         disabled={queue.length === 0}
-        className="hidden md:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
+        className="hidden sm:inline-flex md:hidden p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
         title="Previous track"
         aria-label="Previous track"
       >
@@ -122,7 +122,7 @@ export default function NavbarTransport() {
       <button
         onClick={togglePlayPause}
         disabled={isLoading || audioError}
-        className="w-7 h-7 sm:w-8 sm:h-8 brand-btn-glass rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
+        className="w-7 h-7 brand-btn-glass rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
         title={audioError ? 'Audio Error' : isPlaying ? 'Pause' : 'Play'}
         aria-label={isPlaying ? 'Pause mix' : 'Play mix'}
       >
@@ -143,7 +143,7 @@ export default function NavbarTransport() {
       <button
         onClick={() => nextTrack?.(false)}
         disabled={queue.length <= 1}
-        className="hidden md:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
+        className="hidden sm:inline-flex md:hidden p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
         title="Next track"
         aria-label="Next track"
       >
@@ -152,11 +152,11 @@ export default function NavbarTransport() {
         </svg>
       </button>
 
-      {/* Rewind 10s (Hidden on small mobile) */}
+      {/* Rewind 10s (Hidden on desktop navbar where space is shared with nav links) */}
       <button
         onClick={() => skip(-10)}
         disabled={audioError || !duration}
-        className="hidden sm:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
+        className="hidden sm:inline-flex md:hidden p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
         title="Rewind 10 seconds"
         aria-label="Rewind 10 seconds"
       >
@@ -168,11 +168,11 @@ export default function NavbarTransport() {
       {/* Track info & dynamic link back to source */}
       <Link
         href={trackHref}
-        className="flex items-center gap-1.5 min-w-0 max-w-[110px] sm:max-w-[140px] md:max-w-[155px] group text-left shrink"
+        className="flex items-center gap-1.5 min-w-0 max-w-[140px] sm:max-w-[155px] xl:max-w-[175px] group text-left shrink overflow-hidden"
         title={`Playing: ${currentTrack.mixTitle} — Click to view source`}
       >
         {currentTrack.artworkUrl && (
-          <div className="relative w-6 h-6 rounded-md overflow-hidden shrink-0 bg-slate-200 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700/60 hidden md:block">
+          <div className="relative w-6 h-6 rounded-md overflow-hidden shrink-0 bg-slate-200 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700/60 hidden xl:block">
             <Image
               src={currentTrack.artworkUrl}
               alt=""
@@ -183,8 +183,8 @@ export default function NavbarTransport() {
           </div>
         )}
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1 min-w-0">
             {isPlaying && (
               <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
                 <span className="w-0.5 bg-slate-800 dark:bg-white rounded-full animate-pulse h-2"></span>
@@ -202,11 +202,11 @@ export default function NavbarTransport() {
         </div>
       </Link>
 
-      {/* Forward 10s (Hidden on small mobile) */}
+      {/* Forward 10s (Hidden on desktop navbar where space is shared with nav links) */}
       <button
         onClick={() => skip(10)}
         disabled={audioError || !duration}
-        className="hidden sm:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
+        className="hidden sm:inline-flex md:hidden p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
         title="Forward 10 seconds"
         aria-label="Forward 10 seconds"
       >
@@ -215,8 +215,8 @@ export default function NavbarTransport() {
         </svg>
       </button>
 
-      {/* Scrubber & Time (Visible on tablets & desktop) */}
-      <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-[72px] lg:min-w-[120px]">
+      {/* Scrubber & Time (Visible on landscape mobile & xl desktop) */}
+      <div className="hidden sm:flex md:hidden xl:flex items-center gap-1.5 flex-1 min-w-[64px] max-w-[140px]">
         <div
           ref={progressBarRef}
           onClick={handleSeek}
@@ -238,10 +238,10 @@ export default function NavbarTransport() {
         </span>
       </div>
 
-      {/* Mute/Volume Toggle (Visible on lg screens) */}
+      {/* Mute/Volume Toggle (Available in drawer on desktop; shown on landscape mobile only if room) */}
       <button
         onClick={toggleMute}
-        className="hidden lg:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors shrink-0"
+        className="hidden sm:inline-flex md:hidden p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors shrink-0"
         title={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
         aria-label={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
       >
@@ -260,7 +260,7 @@ export default function NavbarTransport() {
       {/* Live Listener Count Badge */}
       {activeListeners > 0 && (
         <span
-          className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono tabular-nums shrink-0"
+          className="hidden sm:inline-flex md:hidden xl:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono tabular-nums shrink-0"
           title={`${activeListeners} ${activeListeners === 1 ? 'listener' : 'listeners'} playing now`}
           aria-label={`${activeListeners} listening now`}
         >
