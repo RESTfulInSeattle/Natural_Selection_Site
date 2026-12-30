@@ -478,4 +478,24 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clear Saved Key/i }));
     expect(window.sessionStorage.getItem('ns-dig-this-ai-key')).toBeNull();
   });
+
+  it('expands the MCP Server & Agent Skill connect drawer with endpoint, tools, and SKILL.md download link', () => {
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /MCP & Agent Skill/i }));
+    expect(screen.getByText(/Streamable HTTP MCP Endpoint/i)).toBeInTheDocument();
+    expect(screen.getByText('search_tracks')).toBeInTheDocument();
+    expect(screen.getByText('dig_label_catalog')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Download SKILL\.md/i })).toHaveAttribute(
+      'href',
+      '/dj-tools/dig-this/skill.md?download=1'
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Agent Skill \(SKILL\.md\)/i }));
+    expect(screen.getByText(/dig-this-dj-crate-digger/i)).toBeInTheDocument();
+  });
 });

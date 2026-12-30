@@ -104,6 +104,6 @@ While the initial rollout serves media directly from `https://natural-selection-
   - Stateless `/api/dj-tools/dig-this/ai` proxy supporting OpenAI, Anthropic, Google Gemini, and custom OpenAI-compatible endpoints (OpenRouter, Ollama).
   - Client-only key storage (`sessionStorage` / `localStorage`, never stored or logged server-side).
   - AI digging modes grounded in live `digData`: "Before & After" transition planner, natural-language Vibe/Room search, Label & Scene liner notes, and Crate Bag gap analyzer.
-- [ ] **Phase 3 — MCP Server & Agent Skills Exposure**:
+- [x] **Phase 3 — MCP Server & Agent Skills Exposure**:
   - Remote Streamable HTTP MCP JSON-RPC 2.0 endpoint (`/api/mcp/dig-this`) exposing `search_tracks`, `dig_track`, `build_crate_links`, and `dig_label_catalog`.
   - Downloadable `SKILL.md` Agent Skill (`/dj-tools/dig-this/skill.md`) and in-app "Connect Your AI Agent" configuration drawer for Claude Desktop, Cursor, Antigravity, and Codex.

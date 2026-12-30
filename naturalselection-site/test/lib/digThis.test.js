@@ -12,6 +12,7 @@ import {
   buildCrateDigLinks,
   searchTracks,
   digTrack,
+  digLabelCatalog,
 } from '@/lib/digThis';
 
 describe('digThis library', () => {
@@ -540,6 +541,40 @@ describe('digThis library', () => {
       });
       // Recording URL was cached, so fewer or only uncached failing URLs are retried
       expect(callCount).toBeLessThan(beforeSecond * 2);
+    });
+  });
+
+  describe('digLabelCatalog', () => {
+    it('resolves a record label by name and returns official URLs and catalog releases', async () => {
+      const mockFetch = vi.fn(async (url) => {
+        if (url.includes('/ws/2/label/?query=')) {
+          return {
+            ok: true,
+            json: async () => ({
+              labels: [{ id: 'lbl-warp', name: 'Warp Records' }],
+            }),
+          };
+        }
+        if (url.includes('/ws/2/label/lbl-warp')) {
+          return {
+            ok: true,
+            json: async () => ({
+              id: 'lbl-warp',
+              name: 'Warp Records',
+              country: 'GB',
+              relations: [{ type: 'bandcamp', url: { resource: 'https://warp.bandcamp.com' } }],
+              tags: [{ name: 'electronic', count: 12 }],
+              releases: [{ id: 'r-1', title: 'Selected Ambient Works', date: '1992-11-09', country: 'GB' }],
+            }),
+          };
+        }
+        return { ok: false };
+      });
+
+      const res = await digLabelCatalog({ label: 'Warp Records', fetchImpl: mockFetch });
+      expect(res.label.name).toBe('Warp Records');
+      expect(res.links.bandcamp).toBe('https://warp.bandcamp.com');
+      expect(res.releases[0].title).toBe('Selected Ambient Works');
     });
   });
 });

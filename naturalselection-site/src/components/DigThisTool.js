@@ -7,6 +7,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useAudio } from '@/context/AudioContext';
 import { formatCrateExport } from '@/lib/digThis';
 import DigThisAiPartner from '@/components/DigThisAiPartner';
+import DigThisAgentConnect from '@/components/DigThisAgentConnect';
 
 const HISTORY_STORAGE_KEY = 'ns-dig-this-history';
 const CRATE_STORAGE_KEY = 'ns-dig-this-crate';
@@ -746,6 +747,9 @@ export default function DigThisTool() {
         onToggleCrateItem={toggleCrateItem}
         onDigTrack={(title, artist) => runSearch(title, artist, true)}
       />
+
+      {/* MCP Server & Agent Skill Connect */}
+      <DigThisAgentConnect />
 
       {/* Candidate Song Matches Switcher */}
       {matches.length > 1 && (

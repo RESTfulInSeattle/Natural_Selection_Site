@@ -1136,3 +1136,96 @@ export async function digTrack({
     links,
   };
 }
+
+/**
+ * Looks up a record label imprint by name or MusicBrainz ID and returns its
+ * official URLs, tags, and catalog releases for DJ crate digging.
+ */
+export async function digLabelCatalog({ label = '', labelId = '', fetchImpl = fetch } = {}) {
+  const cleanLabel = String(label || '').trim();
+  let resolvedLabelId = String(labelId || '').trim();
+  let resolvedName = cleanLabel;
+
+  if (!resolvedLabelId && !cleanLabel) {
+    return {
+      label: null,
+      releases: [],
+      links: {},
+    };
+  }
+
+  if (!resolvedLabelId && cleanLabel) {
+    const searchUrl = `https://musicbrainz.org/ws/2/label/?query=${encodeURIComponent(
+      `label:"${cleanLabel.replace(/"/g, '')}"`
+    )}&limit=3&fmt=json`;
+    const searchData = await fetchJsonCached(searchUrl, { fetchImpl });
+    const firstMatch = Array.isArray(searchData?.labels) ? searchData.labels[0] : null;
+    if (firstMatch) {
+      resolvedLabelId = firstMatch.id || '';
+      resolvedName = firstMatch.name || cleanLabel;
+    }
+  }
+
+  let labelData = null;
+  if (resolvedLabelId) {
+    labelData = await fetchJsonCached(
+      `https://musicbrainz.org/ws/2/label/${encodeURIComponent(
+        resolvedLabelId
+      )}?inc=url-rels+releases+tags&fmt=json`,
+      { fetchImpl }
+    );
+  }
+
+  const finalName = labelData?.name || resolvedName || cleanLabel;
+  const urls = extractUrlRelations(labelData?.relations);
+  const tags = Array.isArray(labelData?.tags)
+    ? labelData.tags
+        .sort((a, b) => (b.count || 0) - (a.count || 0))
+        .map((t) => t.name)
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
+
+  const releases = [];
+  const seenTitles = new Set();
+  const rawReleases = Array.isArray(labelData?.releases) ? labelData.releases : [];
+  for (const rel of rawReleases) {
+    if (!rel?.title) continue;
+    const norm = normalizeComparisonKey(rel.title);
+    if (seenTitles.has(norm)) continue;
+    seenTitles.add(norm);
+
+    releases.push({
+      id: rel.id,
+      title: rel.title,
+      date: (rel.date || '').slice(0, 4),
+      country: rel.country || '',
+      artworkUrl: rel.id ? `https://coverartarchive.org/release/${rel.id}/front-250` : '',
+      bandcampSearchUrl: `https://bandcamp.com/search?q=${encodeURIComponent(`${finalName} ${rel.title}`)}`,
+      discogsSearchUrl: `https://www.discogs.com/search/?q=${encodeURIComponent(`${finalName} ${rel.title}`)}&type=release`,
+    });
+    if (releases.length >= 15) break;
+  }
+
+  return {
+    label: {
+      id: resolvedLabelId,
+      name: finalName,
+      country: labelData?.country || '',
+      type: labelData?.type || '',
+      disambiguation: labelData?.disambiguation || '',
+      tags,
+      urls,
+    },
+    releases,
+    links: {
+      bandcamp:
+        urls.bandcamp ||
+        `https://bandcamp.com/search?q=${encodeURIComponent(finalName)}&item_type=b`,
+      discogs:
+        urls.discogs ||
+        `https://www.discogs.com/search/?q=${encodeURIComponent(finalName)}&type=label`,
+      beatport: `https://www.beatport.com/search/labels?q=${encodeURIComponent(finalName)}`,
+    },
+  };
+}
