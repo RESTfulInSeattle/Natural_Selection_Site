@@ -146,8 +146,24 @@ export default function DigThisTool() {
   const [crateItems, setCrateItems] = useState(() => readStoredCrate());
   const [crateOpen, setCrateOpen] = useState(false);
   const [crateCopied, setCrateCopied] = useState(false);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [agentPanelOpen, setAgentPanelOpen] = useState(false);
   const [digTrail, setDigTrail] = useState([]);
   const [previewingUrl, setPreviewingUrl] = useState('');
+
+  const jumpToSection = useCallback((elementId, beforeScroll) => {
+    if (typeof beforeScroll === 'function') {
+      beforeScroll();
+    }
+    if (typeof document !== 'undefined') {
+      setTimeout(() => {
+        const el = document.getElementById(elementId);
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 20);
+    }
+  }, []);
 
   const previewAudioRef = useRef(null);
   const initialAutoRanRef = useRef('');
@@ -480,9 +496,66 @@ export default function DigThisTool() {
     : false;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* Quick-Jump Workspace Navigation */}
+      <nav
+        aria-label="Dig This workspace navigation"
+        className="theme-card-glass rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => jumpToSection('dig-search')}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle theme-heading hover:opacity-85 cursor-pointer"
+          >
+            Crate Search
+          </button>
+          {digData && (
+            <button
+              type="button"
+              onClick={() => jumpToSection('dig-results')}
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30 hover:bg-cyan-500/25 cursor-pointer"
+            >
+              Active Dig
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              jumpToSection(crateItems.length > 0 ? 'dig-crate-bag' : 'dig-search', () => {
+                if (crateItems.length > 0) setCrateOpen(true);
+              })
+            }
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle theme-heading hover:opacity-85 cursor-pointer"
+          >
+            Crate Bag ({crateItems.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => jumpToSection('dig-ai-partner', () => setAiPanelOpen(true))}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/12 text-cyan-800 dark:text-cyan-200 border border-cyan-500/25 hover:bg-cyan-500/20 cursor-pointer"
+          >
+            AI Crate Partner (BYOK)
+          </button>
+          <button
+            type="button"
+            onClick={() => jumpToSection('dig-agent-connect', () => setAgentPanelOpen(true))}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/12 text-indigo-800 dark:text-indigo-200 border border-indigo-500/25 hover:bg-indigo-500/20 cursor-pointer"
+          >
+            MCP Server &amp; Skill
+          </button>
+        </div>
+
+        <Link
+          href="/dj-tools/bpm-counter"
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle theme-muted hover:opacity-85 transition-opacity"
+        >
+          BPM Counter →
+        </Link>
+      </nav>
+
       {/* Search Console Card */}
-      <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
+      <div id="dig-search" className="theme-card-glass rounded-2xl p-6 sm:p-8 scroll-mt-24">
         <form onSubmit={handleFormSubmit} className="space-y-4">
           <div className="grid md:grid-cols-12 gap-3.5">
             <div className="md:col-span-6">
@@ -581,7 +654,7 @@ export default function DigThisTool() {
 
         {/* Session Crate Bag Bar */}
         {crateItems.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-slate-900/10 dark:border-white/10">
+          <div id="dig-crate-bag" className="mt-4 pt-4 border-t border-slate-900/10 dark:border-white/10 scroll-mt-24">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
@@ -739,6 +812,9 @@ export default function DigThisTool() {
 
       {/* BYOK AI Crate Partner */}
       <DigThisAiPartner
+        id="dig-ai-partner"
+        isOpen={aiPanelOpen}
+        onToggleOpen={setAiPanelOpen}
         activeTrack={activeTrack}
         labels={labels}
         credits={credits}
@@ -749,7 +825,11 @@ export default function DigThisTool() {
       />
 
       {/* MCP Server & Agent Skill Connect */}
-      <DigThisAgentConnect />
+      <DigThisAgentConnect
+        id="dig-agent-connect"
+        isOpen={agentPanelOpen}
+        onToggleOpen={setAgentPanelOpen}
+      />
 
       {/* Candidate Song Matches Switcher */}
       {matches.length > 1 && (
@@ -854,50 +934,149 @@ export default function DigThisTool() {
         </div>
       )}
 
-      {/* Empty Initial Guide State */}
+      {/* Empty Initial Guide & Capability Showcase */}
       {!hasSearched && !isSearching && !digData && (
-        <div className="grid md:grid-cols-3 gap-6">
-          <div className="theme-card-glass rounded-2xl p-6">
-            <div className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold mb-4">
-              01
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="theme-card-glass rounded-2xl p-6 flex flex-col justify-between gap-4">
+            <div>
+              <div className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold mb-4">
+                01
+              </div>
+              <h3 className="text-lg font-bold theme-heading mb-2">
+                Artist, Label &amp; Credits Lineage
+              </h3>
+              <p className="text-sm theme-body leading-relaxed">
+                Uncover the record label, catalog number, producers, remixers, and artist aliases behind a track—then browse sister releases across the imprint.
+              </p>
             </div>
-            <h3 className="text-lg font-bold theme-heading mb-2">
-              Artist &amp; Label Lineage
-            </h3>
-            <p className="text-sm theme-body leading-relaxed">
-              Uncover the exact record label, catalog number, and release history behind a track—then browse other releases from both the artist and the imprint.
-            </p>
+            <button
+              type="button"
+              onClick={() => runSearch('Good Life', 'Inner City', true)}
+              className="text-xs font-bold text-cyan-700 dark:text-cyan-300 hover:underline self-start cursor-pointer"
+            >
+              Try with Inner City – Good Life →
+            </button>
           </div>
 
-          <div className="theme-card-glass rounded-2xl p-6">
-            <div className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold mb-4">
-              02
+          <div className="theme-card-glass rounded-2xl p-6 flex flex-col justify-between gap-4">
+            <div>
+              <div className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold mb-4">
+                02
+              </div>
+              <h3 className="text-lg font-bold theme-heading mb-2">
+                Bandcamp &amp; DJ Record Stores
+              </h3>
+              <p className="text-sm theme-body leading-relaxed">
+                Jump straight to verified official Bandcamp pages and 12+ crate portals including Discogs, Beatport, Traxsource, Juno, WhoSampled, NTS Radio, and MixesDB.
+              </p>
             </div>
-            <h3 className="text-lg font-bold theme-heading mb-2">
-              Bandcamp &amp; DJ Record Stores
-            </h3>
-            <p className="text-sm theme-body leading-relaxed">
-              Jump straight to verified official Bandcamp pages or deep-search Bandcamp, Discogs, Beatport, Traxsource, and Juno Download in one click.
-            </p>
+            <button
+              type="button"
+              onClick={() => runSearch('Windowlicker', 'Aphex Twin', true)}
+              className="text-xs font-bold text-cyan-700 dark:text-cyan-300 hover:underline self-start cursor-pointer"
+            >
+              Explore Aphex Twin on Bandcamp →
+            </button>
           </div>
 
-          <div className="theme-card-glass rounded-2xl p-6">
-            <div className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold mb-4">
-              03
+          <div className="theme-card-glass rounded-2xl p-6 flex flex-col justify-between gap-4">
+            <div>
+              <div className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold mb-4">
+                03
+              </div>
+              <h3 className="text-lg font-bold theme-heading mb-2">
+                BPM Mix Windows &amp; Crate Bag
+              </h3>
+              <p className="text-sm theme-body leading-relaxed">
+                See ±6% / ±8% pitch mix ranges and half/double-time bridges, save discoveries to your persistent Crate Bag, follow Dig Trail breadcrumbs, and export to CSV or M3U.
+              </p>
             </div>
-            <h3 className="text-lg font-bold theme-heading mb-2">
-              Sonic Neighbors &amp; Setlists
-            </h3>
-            <p className="text-sm theme-body leading-relaxed">
-              Explore related artists, Bandcamp genre tag feeds, and 1001Tracklists DJ sets to see what working DJs mix before and after the track.
-            </p>
+            <Link
+              href="/dj-tools/bpm-counter"
+              className="text-xs font-bold text-cyan-700 dark:text-cyan-300 hover:underline self-start"
+            >
+              Open BPM Counter →
+            </Link>
+          </div>
+
+          <div className="theme-card-glass rounded-2xl p-6 flex flex-col justify-between gap-4">
+            <div>
+              <div className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold mb-4">
+                04
+              </div>
+              <h3 className="text-lg font-bold theme-heading mb-2">
+                Sonic Neighbors &amp; Setlists
+              </h3>
+              <p className="text-sm theme-body leading-relaxed">
+                Explore related artists, Bandcamp genre tag feeds, and 1001Tracklists club sets to see what working DJs mix before and after the record.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => runSearch('Strings of Life', 'Rhythim Is Rhythim', true)}
+              className="text-xs font-bold text-cyan-700 dark:text-cyan-300 hover:underline self-start cursor-pointer"
+            >
+              Dig Detroit techno lineage →
+            </button>
+          </div>
+
+          <div className="theme-card-glass rounded-2xl p-6 flex flex-col justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 mb-4">
+                <span className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold">
+                  05
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
+                  BYOK AI
+                </span>
+              </div>
+              <h3 className="text-lg font-bold theme-heading mb-2">
+                AI Crate Partner (Your Own Key)
+              </h3>
+              <p className="text-sm theme-body leading-relaxed">
+                Plug in your own OpenAI, Claude, Gemini, or OpenRouter/Ollama key for Before &amp; After transitions, natural-language Vibe Search, liner notes, and Crate Gap analysis.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => jumpToSection('dig-ai-partner', () => setAiPanelOpen(true))}
+              className="text-xs font-bold text-cyan-700 dark:text-cyan-300 hover:underline self-start cursor-pointer"
+            >
+              Open AI Crate Partner →
+            </button>
+          </div>
+
+          <div className="theme-card-glass rounded-2xl p-6 flex flex-col justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 mb-4">
+                <span className="w-10 h-10 rounded-xl brand-icon-glass flex items-center justify-center font-bold">
+                  06
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 border border-indigo-500/30">
+                  MCP &amp; Skill
+                </span>
+              </div>
+              <h3 className="text-lg font-bold theme-heading mb-2">
+                MCP Server &amp; Agent Skill
+              </h3>
+              <p className="text-sm theme-body leading-relaxed">
+                Connect Antigravity, Cursor, Claude, or Codex directly to our Streamable HTTP MCP server or download SKILL.md to automate DJ crate research.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => jumpToSection('dig-agent-connect', () => setAgentPanelOpen(true))}
+              className="text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:underline self-start cursor-pointer"
+            >
+              Connect Agent / Get SKILL.md →
+            </button>
           </div>
         </div>
       )}
 
       {/* Deep Dig Results Workspace */}
       {digData && !isDigging && (
-        <div className="space-y-6">
+        <div id="dig-results" className="space-y-6 scroll-mt-24">
           {/* Active Track Spotlight Header */}
           <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
             <div className="flex flex-col md:flex-row md:items-center gap-6">

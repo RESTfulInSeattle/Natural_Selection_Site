@@ -6,8 +6,17 @@ import DigThisTool from '@/components/DigThisTool';
 export const metadata = {
   title: 'Dig This DJ Crate Discovery | Natural Selection',
   description:
-    'Enter any song title you love to dig deeper into the artist, record label catalog, official Bandcamp pages, and similar music across DJ stores.',
+    'Enter any song to uncover its record label, BPM mix range, producer/remixer credits, Bandcamp & DJ store links, build a session Crate Bag, dig with a BYOK AI partner, or connect via MCP & SKILL.md.',
 };
+
+const CAPABILITY_PILLS = [
+  'Label & Credits Lineage',
+  'BPM Mix Windows',
+  'Bandcamp + 12 DJ Portals',
+  'Session Crate Bag & CSV/M3U',
+  'BYOK AI Crate Partner',
+  'MCP Server & SKILL.md',
+];
 
 export default function DigThisPage() {
   return (
@@ -43,13 +52,23 @@ export default function DigThisPage() {
           </div>
 
           {/* Header */}
-          <div className="mb-8 text-center sm:text-left">
+          <div className="mb-7 text-center sm:text-left">
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white drop-shadow-lg mb-2">
               Dig This
             </h1>
-            <p className="text-sm sm:text-base text-slate-200 max-w-2xl drop-shadow-md">
-              Enter a song you like to dig deeper into the artist, record label, jump to Bandcamp pages, and discover new music.
+            <p className="text-sm sm:text-base text-slate-200 max-w-3xl drop-shadow-md">
+              Start with any track to trace its artist, record label, BPM mix range, remixers, and aliases—save finds to your Crate Bag, brainstorm sets with your own LLM API key, or connect an AI agent via MCP.
             </p>
+            <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-2">
+              {CAPABILITY_PILLS.map((pill) => (
+                <span
+                  key={pill}
+                  className="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/14 text-white/95 backdrop-blur-md border border-white/20"
+                >
+                  {pill}
+                </span>
+              ))}
+            </div>
           </div>
 
           {/* Tool Workspace */}

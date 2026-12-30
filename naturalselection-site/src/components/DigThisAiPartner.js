@@ -56,6 +56,9 @@ function readStoredApiKey() {
 }
 
 export default function DigThisAiPartner({
+  id = 'dig-ai-partner',
+  isOpen: controlledOpen,
+  onToggleOpen,
   activeTrack = null,
   labels = [],
   credits = [],
@@ -65,7 +68,15 @@ export default function DigThisAiPartner({
   onDigTrack,
 }) {
   const initialConfig = readStoredConfig();
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = typeof controlledOpen === 'boolean' ? controlledOpen : internalOpen;
+  const toggleOpen = () => {
+    if (onToggleOpen) {
+      onToggleOpen(!isOpen);
+    } else {
+      setInternalOpen((prev) => !prev);
+    }
+  };
   const [showKeySettings, setShowKeySettings] = useState(() => !readStoredApiKey());
 
   const [provider, setProvider] = useState(initialConfig.provider);
@@ -209,7 +220,7 @@ export default function DigThisAiPartner({
   };
 
   return (
-    <div className="theme-card-glass rounded-2xl p-5 sm:p-6">
+    <div id={id} className="theme-card-glass rounded-2xl p-5 sm:p-6 scroll-mt-24">
       {/* Collapsible Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -242,7 +253,7 @@ export default function DigThisAiPartner({
           )}
           <button
             type="button"
-            onClick={() => setIsOpen((prev) => !prev)}
+            onClick={toggleOpen}
             aria-expanded={isOpen}
             className="px-3.5 py-1.5 rounded-xl text-xs font-bold brand-icon-glass hover:opacity-85 cursor-pointer"
           >

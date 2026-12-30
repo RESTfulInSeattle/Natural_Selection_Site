@@ -9,8 +9,20 @@ const CLIENT_TABS = [
   { id: 'skill', label: 'Agent Skill (SKILL.md)' },
 ];
 
-export default function DigThisAgentConnect() {
-  const [isOpen, setIsOpen] = useState(false);
+export default function DigThisAgentConnect({
+  id = 'dig-agent-connect',
+  isOpen: controlledOpen,
+  onToggleOpen,
+} = {}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = typeof controlledOpen === 'boolean' ? controlledOpen : internalOpen;
+  const toggleOpen = () => {
+    if (onToggleOpen) {
+      onToggleOpen(!isOpen);
+    } else {
+      setInternalOpen((prev) => !prev);
+    }
+  };
   const [activeClientTab, setActiveClientTab] = useState('mcp-json');
   const [copiedKey, setCopiedKey] = useState('');
 
@@ -59,7 +71,7 @@ curl -s -X POST "${mcpEndpoint}" \\
   };
 
   return (
-    <div className="theme-card-glass rounded-2xl p-5 sm:p-6">
+    <div id={id} className="theme-card-glass rounded-2xl p-5 sm:p-6 scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-800 dark:text-indigo-200 border border-indigo-500/30">
@@ -75,7 +87,7 @@ curl -s -X POST "${mcpEndpoint}" \\
 
         <button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
+          onClick={toggleOpen}
           aria-expanded={isOpen}
           className="px-3.5 py-1.5 rounded-xl text-xs font-bold brand-icon-glass hover:opacity-85 cursor-pointer"
         >
