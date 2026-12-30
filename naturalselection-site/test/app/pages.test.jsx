@@ -160,10 +160,28 @@ describe('App Router Pages and Layout', () => {
   });
 
   describe('Publishing Page', () => {
-    it('renders sync licensing and publishing rights information', () => {
-      render(<Publishing />);
+    it('renders sync licensing, interactive catalog, featured film & media posters, and publishing contact info', () => {
+      render(
+        <AudioProvider>
+          <Publishing />
+        </AudioProvider>
+      );
       expect(screen.getByText(/Music Publishing & Licensing/i)).toBeInTheDocument();
       expect(screen.getByText(/Licensing Catalog/i)).toBeInTheDocument();
+      expect(screen.getByText(/Featured in Film & Media/i)).toBeInTheDocument();
+      expect(screen.getByText('Kind of a Blur')).toBeInTheDocument();
+      expect(screen.getByText(/All You Give/i)).toBeInTheDocument();
+      expect(screen.getByText('ONE: A Lucid Experience')).toBeInTheDocument();
+      expect(screen.getByText(/Soul Fan/i)).toBeInTheDocument();
+      expect(screen.getByText('Dave Clayton')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Contact Licensing/i })).toHaveAttribute(
+        'href',
+        '/contact'
+      );
+      expect(screen.queryByText(/215-920-3151/)).not.toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: /Generate a licensing request email/i })).toHaveLength(10);
+      expect(screen.getAllByRole('button', { name: /^Listen to /i })).toHaveLength(10);
+      expect(screen.getAllByRole('link', { name: /^Download /i })).toHaveLength(10);
       expect(screen.getByAltText(/Sunset over Puget Sound and the Olympic Mountains/i)).toBeInTheDocument();
     });
   });
