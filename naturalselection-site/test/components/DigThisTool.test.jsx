@@ -45,12 +45,28 @@ const MOCK_DIG_RESPONSE = {
     year: '1999',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/600x600bb.jpg',
     previewUrl: 'https://audio.itunes.apple.com/preview1.m4a',
+    bpm: 127,
+    bpmInfo: {
+      bpm: 127,
+      range6: { min: 119.4, max: 134.6 },
+      range8: { min: 116.8, max: 137.2 },
+      halfTime: 63.5,
+      doubleTime: 254,
+    },
     tags: ['IDM', 'Techno'],
   },
   artist: {
     id: 'art-1',
     name: 'Aphex Twin',
     urls: { bandcamp: 'https://aphextwin.bandcamp.com' },
+    aliases: [
+      {
+        name: 'AFX',
+        type: 'Artist name',
+        bandcampSearchUrl: 'https://bandcamp.com/search?q=AFX&item_type=b',
+        discogsSearchUrl: 'https://www.discogs.com/search/?q=AFX&type=artist',
+      },
+    ],
     topTracks: [
       {
         id: 'song-2',
@@ -74,6 +90,24 @@ const MOCK_DIG_RESPONSE = {
       },
     ],
   },
+  credits: [
+    {
+      role: 'Producer',
+      type: 'producer',
+      name: 'Richard D. James',
+      artistId: 'art-1',
+      bandcampSearchUrl: 'https://bandcamp.com/search?q=Richard+D.+James&item_type=b',
+      discogsSearchUrl: 'https://www.discogs.com/search/?q=Richard+D.+James&type=artist',
+    },
+  ],
+  relatedRecordings: [
+    {
+      relation: 'Remix of',
+      title: 'Nannou',
+      artist: 'Aphex Twin',
+      recordingId: 'rec-99',
+    },
+  ],
   labels: [
     {
       id: 'lbl-1',
@@ -232,7 +266,12 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
       expect(screen.getByText('Label: Warp Records (WAP105)')).toBeInTheDocument();
     });
 
-    // Verified Bandcamp links, artist tracks, label catalog, and similar artists appear
+    // Verified Bandcamp links, BPM mix range, credits/aliases, artist tracks, label catalog, and similar artists appear
+    expect(screen.getByText('127 BPM')).toBeInTheDocument();
+    expect(screen.getByText('119.4–134.6')).toBeInTheDocument();
+    expect(screen.getByText('Richard D. James')).toBeInTheDocument();
+    expect(screen.getByText('AFX')).toBeInTheDocument();
+    expect(screen.getByText('Nannou')).toBeInTheDocument();
     expect(screen.getByText('Aphex Twin Bandcamp')).toBeInTheDocument();
     expect(screen.getByText('Warp Records Bandcamp')).toBeInTheDocument();
     expect(screen.getByText('Alberto Balsalm')).toBeInTheDocument();
@@ -268,6 +307,16 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     expect(screen.getByText(/Recent digs:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByText(/Recent digs:/i)).not.toBeInTheDocument();
+
+    // Add active track to Crate Bag, open drawer, copy tracklist, and clear crate
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add to Crate/i }));
+    expect(screen.getByRole('button', { name: /✓ In Crate Bag/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Crate Bag \(1\)/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Crate Bag \(1\)/i }));
+    expect(screen.getByRole('button', { name: /Remove Windowlicker from crate/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Crate' }));
+    expect(screen.queryByRole('button', { name: /Crate Bag/i })).not.toBeInTheDocument();
   });
 
   it('displays API error message gracefully when search fails', async () => {
@@ -299,7 +348,25 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
           json: async () => ({
             track: { title: 'Good Life', artist: 'Inner City', tags: [] },
             artist: { name: 'Inner City', topTracks: [], releases: [] },
-            labels: [],
+            credits: [
+    {
+      role: 'Producer',
+      type: 'producer',
+      name: 'Richard D. James',
+      artistId: 'art-1',
+      bandcampSearchUrl: 'https://bandcamp.com/search?q=Richard+D.+James&item_type=b',
+      discogsSearchUrl: 'https://www.discogs.com/search/?q=Richard+D.+James&type=artist',
+    },
+  ],
+  relatedRecordings: [
+    {
+      relation: 'Remix of',
+      title: 'Nannou',
+      artist: 'Aphex Twin',
+      recordingId: 'rec-99',
+    },
+  ],
+  labels: [],
             similarArtists: [
               {
                 id: '88',

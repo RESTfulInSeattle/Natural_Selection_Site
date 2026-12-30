@@ -5,6 +5,10 @@ import {
   slugifyBandcampTag,
   extractLabelFromCopyright,
   extractUrlRelations,
+  computeBpmMixInfo,
+  extractRecordingCredits,
+  extractArtistAliases,
+  formatCrateExport,
   buildCrateDigLinks,
   searchTracks,
   digTrack,
@@ -121,6 +125,10 @@ describe('digThis library', () => {
         'https://bandcamp.com/discover/techno',
       ]);
       expect(links.stores.some((s) => s.id === '1001tracklists')).toBe(true);
+      expect(links.stores.some((s) => s.id === 'whosampled')).toBe(true);
+      expect(links.stores.some((s) => s.id === 'nts')).toBe(true);
+      expect(links.stores.some((s) => s.id === 'mixesdb')).toBe(true);
+      expect(links.stores.some((s) => s.id === 'rateyourmusic')).toBe(true);
     });
 
     it('falls back to Bandcamp search links when direct URLs are absent', () => {
@@ -132,6 +140,85 @@ describe('digThis library', () => {
 
       expect(links.bandcamp.some((b) => b.id === 'bc-artist-search')).toBe(true);
       expect(links.bandcamp.some((b) => b.id === 'bc-label-search')).toBe(true);
+    });
+  });
+
+  describe('Phase 1 DJ helpers (BPM, credits, aliases, crate export)', () => {
+    it('computes ±6% and ±8% BPM mix windows and half/double-time bridges', () => {
+      expect(computeBpmMixInfo(0)).toBeNull();
+      expect(computeBpmMixInfo('invalid')).toBeNull();
+      expect(computeBpmMixInfo(125)).toEqual({
+        bpm: 125,
+        range6: { min: 117.5, max: 132.5 },
+        range8: { min: 115, max: 135 },
+        halfTime: 62.5,
+        doubleTime: 250,
+      });
+    });
+
+    it('extracts recording credits and related recordings from MusicBrainz relations', () => {
+      const { credits, relatedRecordings } = extractRecordingCredits([
+        { type: 'remixer', artist: { id: 'a1', name: 'Kerri Chandler' } },
+        { type: 'producer', artist: { id: 'a2', name: 'Kevin Saunderson' }, attributes: ['co-producer'] },
+        {
+          type: 'samples material',
+          direction: 'forward',
+          recording: {
+            id: 'r2',
+            title: 'Amen, Brother',
+            'artist-credit': [{ name: 'The Winstons' }],
+          },
+        },
+      ]);
+
+      expect(credits).toHaveLength(2);
+      expect(credits[0]).toMatchObject({ role: 'Remixer', name: 'Kerri Chandler' });
+      expect(credits[1]).toMatchObject({ role: 'Producer (co-producer)', name: 'Kevin Saunderson' });
+      expect(relatedRecordings).toEqual([
+        {
+          relation: 'Samples',
+          title: 'Amen, Brother',
+          artist: 'The Winstons',
+          recordingId: 'r2',
+        },
+      ]);
+    });
+
+    it('extracts distinct artist aliases excluding the primary artist name', () => {
+      const aliases = extractArtistAliases(
+        [
+          { name: 'Aphex Twin', type: 'Artist name' },
+          { name: 'AFX', type: 'Artist name' },
+          { name: 'Polygon Window', type: 'Artist name' },
+          { name: 'afx', type: 'Duplicate' },
+        ],
+        'Aphex Twin'
+      );
+      expect(aliases.map((a) => a.name)).toEqual(['AFX', 'Polygon Window']);
+    });
+
+    it('formats Crate Bag items into text, CSV, and M3U exports', () => {
+      const items = [
+        {
+          artist: 'Inner City',
+          title: 'Good Life, Vol. 1',
+          album: 'Paradise',
+          label: 'KMS',
+          year: '1988',
+          bpm: 124,
+          tags: ['House', 'Detroit'],
+          bandcampUrl: 'https://bandcamp.com/search?q=Inner+City',
+          discogsUrl: 'https://www.discogs.com/search/?q=Inner+City',
+        },
+      ];
+
+      expect(formatCrateExport(items, 'text')).toContain('1. Inner City – Good Life, Vol. 1 [KMS] (1988) 124 BPM');
+      const csv = formatCrateExport(items, 'csv');
+      expect(csv).toContain('Artist,Title,Album,Label,Year,BPM,Tags,Bandcamp URL,Discogs URL');
+      expect(csv).toContain('"Good Life, Vol. 1"');
+      const m3u = formatCrateExport(items, 'm3u');
+      expect(m3u).toContain('#EXTM3U');
+      expect(m3u).toContain('#EXTINF:-1,Inner City - Good Life, Vol. 1 [KMS | 124 BPM]');
     });
   });
 
@@ -223,6 +310,18 @@ describe('digThis library', () => {
   describe('digTrack', () => {
     it('aggregates release labels, artist releases/tracks, label catalog, Bandcamp URLs, and similar artists', async () => {
       const mockFetch = vi.fn(async (url) => {
+        if (url.includes('/ws/2/recording/rec-1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              id: 'rec-1',
+              length: 367000,
+              relations: [
+                { type: 'producer', artist: { id: 'art-1', name: 'Richard D. James' } },
+              ],
+            }),
+          };
+        }
         if (url.includes('/ws/2/release/rel-1')) {
           return {
             ok: true,
@@ -254,6 +353,7 @@ describe('digThis library', () => {
               'release-groups': [
                 { id: 'rg-1', title: 'Selected Ambient Works 85-92', 'primary-type': 'Album', 'first-release-date': '1992-11-09' },
               ],
+              aliases: [{ name: 'AFX', type: 'Artist name' }],
               tags: [{ name: 'idm', count: 10 }],
             }),
           };
@@ -316,6 +416,16 @@ describe('digThis library', () => {
             }),
           };
         }
+        if (url.includes('api.deezer.com/track/1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              id: 1,
+              bpm: 127,
+              duration: 367,
+            }),
+          };
+        }
         if (url.includes('api.deezer.com/search')) {
           return {
             ok: true,
@@ -353,6 +463,10 @@ describe('digThis library', () => {
       expect(dig.artist.urls.bandcamp).toBe('https://aphextwin.bandcamp.com');
       expect(dig.artist.topTracks[0].title).toBe('Alberto Balsalm');
       expect(dig.artist.releases[0].title).toBe('Selected Ambient Works 85-92');
+      expect(dig.artist.aliases[0].name).toBe('AFX');
+      expect(dig.credits[0]).toMatchObject({ role: 'Producer', name: 'Richard D. James' });
+      expect(dig.track.bpm).toBe(127);
+      expect(dig.track.bpmInfo.range6).toEqual({ min: 119.4, max: 134.6 });
       expect(dig.similarArtists[0].name).toBe('Squarepusher');
     });
 

@@ -2,10 +2,13 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAudio } from '@/context/AudioContext';
+import { formatCrateExport } from '@/lib/digThis';
 
 const HISTORY_STORAGE_KEY = 'ns-dig-this-history';
+const CRATE_STORAGE_KEY = 'ns-dig-this-crate';
 
 const EXAMPLE_TRACKS = [
   { title: 'Good Life', artist: 'Inner City' },
@@ -20,6 +23,7 @@ const DIG_TABS = [
   { id: 'bandcamp', label: 'Bandcamp & Stores' },
   { id: 'artist', label: 'More From Artist' },
   { id: 'label', label: 'Record Label' },
+  { id: 'credits', label: 'Credits & Lineage' },
   { id: 'similar', label: 'More Like It' },
 ];
 
@@ -87,6 +91,34 @@ function readStoredHistory() {
   }
 }
 
+function readStoredCrate() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CRATE_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, 100) : [];
+  } catch {
+    return [];
+  }
+}
+
+function makeCrateKey(artist = '', title = '') {
+  return `${String(artist || '').trim().toLowerCase()}::${String(title || '').trim().toLowerCase()}`;
+}
+
+function triggerFileDownload(content, filename, mimeType) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 export default function DigThisTool() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -109,6 +141,10 @@ export default function DigThisTool() {
   const [hasSearched, setHasSearched] = useState(false);
 
   const [recentDigs, setRecentDigs] = useState(() => readStoredHistory());
+  const [crateItems, setCrateItems] = useState(() => readStoredCrate());
+  const [crateOpen, setCrateOpen] = useState(false);
+  const [crateCopied, setCrateCopied] = useState(false);
+  const [digTrail, setDigTrail] = useState([]);
   const [previewingUrl, setPreviewingUrl] = useState('');
 
   const previewAudioRef = useRef(null);
@@ -196,6 +232,112 @@ export default function DigThisTool() {
     }
   };
 
+  const persistCrate = useCallback((nextItems) => {
+    try {
+      window.localStorage.setItem(CRATE_STORAGE_KEY, JSON.stringify(nextItems));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, []);
+
+  const isTrackInCrate = useCallback(
+    (artist, title) => {
+      const key = makeCrateKey(artist, title);
+      return crateItems.some((item) => makeCrateKey(item.artist, item.title) === key);
+    },
+    [crateItems]
+  );
+
+  const toggleCrateItem = useCallback(
+    (item) => {
+      if (!item?.title) return;
+      const key = makeCrateKey(item.artist, item.title);
+      setCrateItems((prev) => {
+        const exists = prev.some((c) => makeCrateKey(c.artist, c.title) === key);
+        const next = exists
+          ? prev.filter((c) => makeCrateKey(c.artist, c.title) !== key)
+          : [
+              {
+                id: key,
+                title: item.title,
+                artist: item.artist || '',
+                album: item.album || '',
+                label: item.label || '',
+                year: item.year || '',
+                bpm: item.bpm || null,
+                tags: Array.isArray(item.tags) ? item.tags.slice(0, 4) : [],
+                artworkUrl: item.artworkUrl || '',
+                previewUrl: item.previewUrl || '',
+                bandcampUrl:
+                  item.bandcampUrl ||
+                  `https://bandcamp.com/search?q=${encodeURIComponent(
+                    [item.artist, item.title].filter(Boolean).join(' ')
+                  )}&item_type=t`,
+                discogsUrl:
+                  item.discogsUrl ||
+                  `https://www.discogs.com/search/?q=${encodeURIComponent(
+                    [item.artist, item.title].filter(Boolean).join(' ')
+                  )}&type=all`,
+              },
+              ...prev,
+            ].slice(0, 100);
+        persistCrate(next);
+        return next;
+      });
+    },
+    [persistCrate]
+  );
+
+  const clearCrate = () => {
+    setCrateItems([]);
+    setCrateOpen(false);
+    try {
+      window.localStorage.removeItem(CRATE_STORAGE_KEY);
+    } catch {
+      // Ignore storage issues
+    }
+  };
+
+  const handleCopyCrate = async () => {
+    const text = formatCrateExport(crateItems, 'text');
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setCrateCopied(true);
+      setTimeout(() => setCrateCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleExportCrate = (format) => {
+    const content = formatCrateExport(crateItems, format);
+    if (format === 'csv') {
+      triggerFileDownload(content, 'dig-this-crate.csv', 'text/csv;charset=utf-8');
+    } else if (format === 'm3u') {
+      triggerFileDownload(content, 'dig-this-crate.m3u', 'audio/x-mpegurl;charset=utf-8');
+    }
+  };
+
+  const pushDigTrail = useCallback((entry) => {
+    if (!entry?.title) return;
+    const key = makeCrateKey(entry.artist, entry.title);
+    setDigTrail((prev) => {
+      const existingIdx = prev.findIndex((t) => makeCrateKey(t.artist, t.title) === key);
+      if (existingIdx !== -1) {
+        return prev.slice(0, existingIdx + 1);
+      }
+      return [
+        ...prev,
+        {
+          title: entry.title,
+          artist: entry.artist || '',
+        },
+      ].slice(-8);
+    });
+  }, []);
+
   const executeDeepDig = useCallback(
     async (trackCandidate) => {
       if (!trackCandidate) return;
@@ -225,17 +367,19 @@ export default function DigThisTool() {
         }
 
         setDigData(payload);
-        saveRecentDig({
+        const resolvedEntry = {
           title: payload?.track?.title || trackCandidate.title,
           artist: payload?.track?.artist || trackCandidate.artist,
-        });
+        };
+        saveRecentDig(resolvedEntry);
+        pushDigTrail(resolvedEntry);
       } catch (err) {
         setErrorMsg(err?.message || 'Unable to dig further on this track right now.');
       } finally {
         setIsDigging(false);
       }
     },
-    [saveRecentDig, stopPreview]
+    [pushDigTrail, saveRecentDig, stopPreview]
   );
 
   const runSearch = useCallback(
@@ -313,6 +457,11 @@ export default function DigThisTool() {
   const activeArtist = digData?.artist;
   const labels = Array.isArray(digData?.labels) ? digData.labels : [];
   const primaryLabel = labels[0] || null;
+  const credits = Array.isArray(digData?.credits) ? digData.credits : [];
+  const relatedRecordings = Array.isArray(digData?.relatedRecordings)
+    ? digData.relatedRecordings
+    : [];
+  const artistAliases = Array.isArray(activeArtist?.aliases) ? activeArtist.aliases : [];
   const similarArtists = Array.isArray(digData?.similarArtists) ? digData.similarArtists : [];
   const bandcampLinks = Array.isArray(digData?.links?.bandcamp) ? digData.links.bandcamp : [];
   const tagLinks = Array.isArray(digData?.links?.tags) ? digData.links.tags : [];
@@ -321,7 +470,12 @@ export default function DigThisTool() {
   const showBandcampSection = activeTab === 'all' || activeTab === 'bandcamp';
   const showArtistSection = activeTab === 'all' || activeTab === 'artist';
   const showLabelSection = activeTab === 'all' || activeTab === 'label';
+  const showCreditsSection = activeTab === 'all' || activeTab === 'credits';
   const showSimilarSection = activeTab === 'all' || activeTab === 'similar';
+
+  const activeTrackInCrate = activeTrack
+    ? isTrackInCrate(activeTrack.artist, activeTrack.title)
+    : false;
 
   return (
     <div className="space-y-8">
@@ -421,6 +575,163 @@ export default function DigThisTool() {
           >
             {errorMsg}
           </div>
+        )}
+
+        {/* Session Crate Bag Bar */}
+        {crateItems.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-slate-900/10 dark:border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setCrateOpen((prev) => !prev)}
+                aria-expanded={crateOpen}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30 hover:bg-cyan-500/25 transition-colors cursor-pointer"
+              >
+                <span>Crate Bag ({crateItems.length})</span>
+                <span aria-hidden="true">{crateOpen ? '▲' : '▼'}</span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleCopyCrate}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold theme-card-subtle theme-heading hover:opacity-80 cursor-pointer"
+                >
+                  {crateCopied ? 'Copied!' : 'Copy Tracklist'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportCrate('csv')}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold theme-card-subtle theme-heading hover:opacity-80 cursor-pointer"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportCrate('m3u')}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold theme-card-subtle theme-heading hover:opacity-80 cursor-pointer"
+                >
+                  Export M3U
+                </button>
+                <button
+                  type="button"
+                  onClick={clearCrate}
+                  className="px-2 py-1 text-xs theme-muted underline hover:opacity-80 cursor-pointer"
+                >
+                  Clear Crate
+                </button>
+              </div>
+            </div>
+
+            {crateOpen && (
+              <div className="mt-3 grid sm:grid-cols-2 gap-2.5">
+                {crateItems.map((item) => {
+                  const isPlayingCrate =
+                    Boolean(item.previewUrl) && previewingUrl === item.previewUrl;
+                  return (
+                    <div
+                      key={item.id}
+                      className="theme-card-subtle rounded-xl p-2.5 flex items-center gap-2.5"
+                    >
+                      <CrateArtwork
+                        src={item.artworkUrl}
+                        alt={`${item.artist} - ${item.title}`}
+                        className="w-10 h-10"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold theme-heading truncate">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] theme-muted truncate">
+                          {[item.artist, item.label, item.bpm ? `${item.bpm} BPM` : '']
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {item.previewUrl && (
+                          <button
+                            type="button"
+                            onClick={() => togglePreview(item.previewUrl)}
+                            aria-label={
+                              isPlayingCrate
+                                ? `Stop preview for ${item.title}`
+                                : `Preview ${item.title}`
+                            }
+                            className="w-7 h-7 rounded-lg brand-icon-glass flex items-center justify-center text-[11px] font-bold cursor-pointer"
+                          >
+                            {isPlayingCrate ? '■' : '▶'}
+                          </button>
+                        )}
+                        <a
+                          href={item.bandcampUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/12 text-cyan-800 dark:text-cyan-300 border border-cyan-500/25"
+                        >
+                          BC
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => runSearch(item.title, item.artist, true)}
+                          className="px-2 py-1 rounded-lg text-[11px] font-semibold brand-icon-glass cursor-pointer"
+                        >
+                          Dig
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleCrateItem(item)}
+                          aria-label={`Remove ${item.title} from crate`}
+                          className="w-7 h-7 rounded-lg theme-card-subtle theme-muted hover:text-red-500 flex items-center justify-center text-xs font-bold cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Interactive Dig Trail Breadcrumbs */}
+        {digTrail.length > 1 && (
+          <nav
+            aria-label="Dig trail"
+            className="mt-3 pt-3 border-t border-slate-900/10 dark:border-white/10 flex flex-wrap items-center gap-1.5 text-xs"
+          >
+            <span className="theme-muted font-semibold mr-1">Dig trail:</span>
+            {digTrail.map((node, index) => {
+              const isCurrent = index === digTrail.length - 1;
+              const label = node.artist ? `${node.artist} – ${node.title}` : node.title;
+              return (
+                <span key={`${node.artist}-${node.title}-${index}`} className="inline-flex items-center gap-1.5">
+                  {index > 0 && <span aria-hidden="true" className="theme-muted">→</span>}
+                  {isCurrent ? (
+                    <span className="px-2 py-0.5 rounded-md font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
+                      {label}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => runSearch(node.title, node.artist, true)}
+                      className="px-2 py-0.5 rounded-md theme-card-subtle theme-body hover:opacity-80 cursor-pointer"
+                    >
+                      {label}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setDigTrail((prev) => prev.slice(-1))}
+              className="ml-1 px-1.5 py-0.5 text-[11px] theme-muted underline hover:opacity-80 cursor-pointer"
+            >
+              Reset trail
+            </button>
+          </nav>
         )}
       </div>
 
@@ -591,6 +902,11 @@ export default function DigThisTool() {
                       {primaryLabel.catalogNumber ? ` (${primaryLabel.catalogNumber})` : ''}
                     </span>
                   )}
+                  {activeTrack?.bpm && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
+                      {activeTrack.bpm} BPM
+                    </span>
+                  )}
                   {activeTrack?.year && (
                     <span className="text-xs font-mono theme-muted">
                       {activeTrack.year}
@@ -609,6 +925,38 @@ export default function DigThisTool() {
                   ) : null}
                 </div>
 
+                {/* Tempo Mix Window & BPM Counter Bridge */}
+                {activeTrack?.bpmInfo ? (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs theme-muted pt-0.5">
+                    <span>
+                      ±6%: <strong className="theme-heading font-mono">{activeTrack.bpmInfo.range6.min}–{activeTrack.bpmInfo.range6.max}</strong> BPM
+                    </span>
+                    <span>•</span>
+                    <span>
+                      ±8%: <strong className="theme-heading font-mono">{activeTrack.bpmInfo.range8.min}–{activeTrack.bpmInfo.range8.max}</strong> BPM
+                    </span>
+                    <span>•</span>
+                    <span>
+                      Half / Double: <strong className="theme-heading font-mono">{activeTrack.bpmInfo.halfTime} / {activeTrack.bpmInfo.doubleTime}</strong>
+                    </span>
+                    <Link
+                      href="/dj-tools/bpm-counter"
+                      className="font-semibold text-cyan-700 dark:text-cyan-300 hover:underline"
+                    >
+                      Open BPM Counter →
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="pt-0.5">
+                    <Link
+                      href="/dj-tools/bpm-counter"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 dark:text-cyan-300 hover:underline"
+                    >
+                      <span>Tap tempo in BPM Counter →</span>
+                    </Link>
+                  </div>
+                )}
+
                 {Array.isArray(activeTrack?.tags) && activeTrack.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {activeTrack.tags.map((tag) => (
@@ -623,20 +971,45 @@ export default function DigThisTool() {
                 )}
               </div>
 
-              {/* Audio Preview Action */}
-              {activeTrack?.previewUrl && (
-                <div className="shrink-0">
+              {/* Audio Preview & Save to Crate Actions */}
+              <div className="shrink-0 flex flex-wrap md:flex-col gap-2">
+                {activeTrack?.previewUrl && (
                   <button
                     type="button"
                     onClick={() => togglePreview(activeTrack.previewUrl)}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl brand-btn-glass font-bold text-sm cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-btn-glass font-bold text-sm cursor-pointer"
                   >
                     <span>
                       {previewingUrl === activeTrack.previewUrl ? '■ Stop Preview' : '▶ 30s Preview'}
                     </span>
                   </button>
-                </div>
-              )}
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    toggleCrateItem({
+                      title: activeTrack?.title,
+                      artist: activeTrack?.artist,
+                      album: activeTrack?.album,
+                      label: primaryLabel?.name || '',
+                      year: activeTrack?.year || '',
+                      bpm: activeTrack?.bpm || null,
+                      tags: activeTrack?.tags || [],
+                      artworkUrl: activeTrack?.artworkUrl || '',
+                      previewUrl: activeTrack?.previewUrl || '',
+                      bandcampUrl: bandcampLinks[0]?.url || '',
+                      discogsUrl: storeLinks.find((s) => s.id === 'discogs')?.url || '',
+                    })
+                  }
+                  className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                    activeTrackInCrate
+                      ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500/35'
+                      : 'theme-card-subtle theme-heading hover:opacity-85'
+                  }`}
+                >
+                  <span>{activeTrackInCrate ? '✓ In Crate Bag' : '+ Add to Crate'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Filter Section Tabs */}
@@ -821,6 +1194,32 @@ export default function DigThisTool() {
                             >
                               BC
                             </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                toggleCrateItem({
+                                  title: song.title,
+                                  artist: song.artist,
+                                  album: song.album,
+                                  year: song.year,
+                                  artworkUrl: song.artworkUrl,
+                                  previewUrl: song.previewUrl,
+                                  bandcampUrl: song.bandcampSearchUrl,
+                                })
+                              }
+                              aria-label={
+                                isTrackInCrate(song.artist, song.title)
+                                  ? `Remove ${song.title} from crate`
+                                  : `Add ${song.title} to crate`
+                              }
+                              className={`px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                                isTrackInCrate(song.artist, song.title)
+                                  ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500/35'
+                                  : 'theme-card-subtle theme-heading hover:opacity-80'
+                              }`}
+                            >
+                              {isTrackInCrate(song.artist, song.title) ? '✓' : '+'}
+                            </button>
                             <button
                               type="button"
                               onClick={() => runSearch(song.title, song.artist, true)}
@@ -1048,6 +1447,166 @@ export default function DigThisTool() {
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* 3.5 Credits, Aliases & Sample Lineage */}
+          {showCreditsSection && (
+            <div className="theme-card-glass rounded-2xl p-6 sm:p-8 space-y-6">
+              <div>
+                <h3 className="text-xl font-bold theme-heading mb-1">
+                  Credits, Aliases &amp; Sample Lineage
+                </h3>
+                <p className="text-sm theme-muted">
+                  Follow remixers, producers, side-project aliases, and sampled recordings to uncover deep crate connections
+                </p>
+              </div>
+
+              {credits.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider theme-muted mb-3">
+                    Producers, Remixers &amp; Personnel
+                  </h4>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {credits.map((credit) => (
+                      <div
+                        key={`${credit.role}-${credit.name}`}
+                        className="theme-card-subtle rounded-xl p-3.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                            {credit.role}
+                          </div>
+                          <div className="text-sm font-bold theme-heading truncate">
+                            {credit.name}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={credit.bandcampSearchUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-1 rounded-lg text-xs font-semibold bg-cyan-500/12 text-cyan-800 dark:text-cyan-300 border border-cyan-500/25"
+                          >
+                            BC
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => runSearch(credit.name, '', true)}
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold brand-icon-glass hover:opacity-80 cursor-pointer"
+                          >
+                            Dig
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {artistAliases.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider theme-muted mb-3">
+                    Artist Aliases &amp; Side Projects
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {artistAliases.map((alias) => (
+                      <div
+                        key={alias.name}
+                        className="theme-card-subtle rounded-xl px-3 py-2 inline-flex items-center gap-2 text-xs"
+                      >
+                        <span className="font-bold theme-heading">{alias.name}</span>
+                        <a
+                          href={alias.bandcampSearchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-cyan-700 dark:text-cyan-300 hover:underline"
+                        >
+                          BC
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => runSearch(alias.name, '', true)}
+                          className="px-2 py-0.5 rounded-md font-semibold brand-icon-glass hover:opacity-80 cursor-pointer"
+                        >
+                          Dig
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {relatedRecordings.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider theme-muted mb-3">
+                    Connected Recordings &amp; Remixes
+                  </h4>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {relatedRecordings.map((rec) => (
+                      <div
+                        key={`${rec.relation}-${rec.title}`}
+                        className="theme-card-subtle rounded-xl p-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
+                            {rec.relation}
+                          </div>
+                          <div className="text-sm font-bold theme-heading truncate">
+                            {rec.title}
+                          </div>
+                          {rec.artist && (
+                            <div className="text-xs theme-muted truncate">{rec.artist}</div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => runSearch(rec.title, rec.artist, true)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold brand-icon-glass hover:opacity-80 shrink-0 cursor-pointer"
+                        >
+                          Dig
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* WhoSampled & NTS Radio Lineage Quick Links */}
+              <div className="theme-card-subtle rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold theme-heading">
+                    Trace Samples, Remixes &amp; Underground Radio Plays
+                  </div>
+                  <div className="text-xs theme-muted">
+                    Check WhoSampled for sample lineage and NTS Radio / MixesDB for underground DJ sets featuring this track.
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <a
+                    href={`https://www.whosampled.com/search/?q=${encodeURIComponent(
+                      [activeTrack?.artist, activeTrack?.title].filter(Boolean).join(' ')
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold brand-btn-glass"
+                  >
+                    <span>WhoSampled</span>
+                    <ExternalLinkIcon />
+                  </a>
+                  <a
+                    href={`https://www.nts.live/find?q=${encodeURIComponent(
+                      [activeTrack?.artist, activeTrack?.title].filter(Boolean).join(' ')
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold theme-card-subtle theme-heading hover:opacity-85"
+                  >
+                    <span>NTS Radio</span>
+                    <ExternalLinkIcon />
+                  </a>
+                </div>
+              </div>
             </div>
           )}
 
