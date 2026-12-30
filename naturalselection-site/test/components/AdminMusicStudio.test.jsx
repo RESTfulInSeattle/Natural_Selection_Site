@@ -164,6 +164,49 @@ describe('AdminMusicStudio & /musicadmin page', () => {
               })),
             ],
             recentEvents: [],
+            djTools: {
+              totalInteractions: 27,
+              last7DaysInteractions: 14,
+              dailySeries: [
+                { date: '2026-12-23', count: 5 },
+                { date: '2026-12-24', count: 9 },
+              ],
+              tools: [
+                {
+                  id: 'dig-this',
+                  name: 'Dig This',
+                  description: 'Crate discovery, artist catalogs, labels & store links',
+                  href: '/dj-tools/dig-this',
+                  totalUses: 15,
+                  lastUsedAt: '2026-12-24T09:00:00.000Z',
+                  metrics: [
+                    { key: 'search', label: 'Crate Searches', count: 10 },
+                    { key: 'dig', label: 'Deep Digs', count: 5 },
+                  ],
+                },
+                {
+                  id: 'bpm-counter',
+                  name: 'BPM Counter',
+                  description: 'Tap tempo, pitch % calculator & crate scratchpad',
+                  href: '/dj-tools/bpm-counter',
+                  totalUses: 12,
+                  lastUsedAt: '2026-12-24T11:00:00.000Z',
+                  metrics: [
+                    { key: 'tap-session', label: 'Tap Sessions', count: 8 },
+                    { key: 'log-bpm', label: 'Crate Logs', count: 3 },
+                    { key: 'copy-bpm', label: 'BPM Copies', count: 1 },
+                  ],
+                },
+              ],
+              recentEvents: [
+                {
+                  toolId: 'dig-this',
+                  action: 'search',
+                  label: 'Inner City – Good Life',
+                  timestamp: '2026-12-24T09:00:00.000Z',
+                },
+              ],
+            },
           }),
         };
       }
@@ -269,11 +312,15 @@ describe('AdminMusicStudio & /musicadmin page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Sign In to Music Studio/i }));
 
-    // Dashboard loads — test section filter, search filter, and manual refresh
+    // Dashboard loads — test section filter, search filter, DJ Tools usage, and manual refresh
     await waitFor(() => {
       expect(screen.getByText('Natural Selection Music Studio')).toBeInTheDocument();
       expect(screen.getByText('142')).toBeInTheDocument();
       expect(screen.getByText('Just Do You')).toBeInTheDocument();
+      expect(screen.getByText('DJ Tools Usage')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Dig This' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'BPM Counter' })).toBeInTheDocument();
+      expect(screen.getByText('Inner City – Good Life')).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByLabelText('Filter analytics by section'), {

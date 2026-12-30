@@ -8,11 +8,13 @@ import {
   STATS_READ_CACHE_TTL_MS,
   sanitizeId,
   validateAction,
+  validateDjToolEvent,
   getStatsSnapshot,
   recordPlay,
   recordDownload,
   recordHeartbeat,
   recordLeave,
+  recordDjToolUsage,
   resetStatsStore,
 } from '@/lib/audioStatsStore';
 
@@ -341,7 +343,7 @@ describe('audioStatsStore', () => {
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       const body = JSON.parse(init.body);
-      if (body[0]?.[0] === 'HGETALL' && body.length === 5) {
+      if (body[0]?.[0] === 'HGETALL' && body.length >= 5) {
         return {
           ok: true,
           json: async () => [
@@ -388,5 +390,40 @@ describe('audioStatsStore', () => {
     expect((await recordHeartbeat('s-fb', 'track-fb', 125_000)).storage).toBe('file');
     expect((await recordDownload('track-fb', 126_000)).storage).toBe('file');
     expect((await recordLeave('s-fb', 127_000)).storage).toBe('file');
+  });
+
+  it('records and persists DJ tool usage across dig-this and bpm-counter', async () => {
+    expect(validateDjToolEvent('dig-this', 'search')).toEqual({
+      toolId: 'dig-this',
+      action: 'search',
+    });
+    expect(validateDjToolEvent('bpm-counter', 'invalid')).toBeNull();
+
+    await expect(recordDjToolUsage('invalid-tool', 'search')).rejects.toThrow(
+      'Invalid DJ tool event'
+    );
+
+    const t0 = Date.UTC(2026, 11, 29, 12, 0, 0);
+    await recordDjToolUsage('dig-this', 'search', 'Inner City – Good Life', t0);
+    await recordDjToolUsage('dig-this', 'dig', 'Inner City – Good Life', t0 + 1_000);
+    const snap = await recordDjToolUsage('bpm-counter', 'tap-session', '124.0 BPM', t0 + 2_000);
+
+    expect(snap.djTools.usage['dig-this:search']).toBe(1);
+    expect(snap.djTools.usage['dig-this:dig']).toBe(1);
+    expect(snap.djTools.usage['bpm-counter:tap-session']).toBe(1);
+    expect(snap.djTools.daily['2026-12-29']).toBe(3);
+    expect(snap.djTools.lastUsedAt['dig-this']).toBe(new Date(t0 + 1_000).toISOString());
+    expect(snap.djTools.recentEvents).toHaveLength(3);
+    expect(snap.djTools.recentEvents[0]).toMatchObject({
+      toolId: 'bpm-counter',
+      action: 'tap-session',
+      label: '124.0 BPM',
+    });
+
+    // Reset in-memory state and confirm persistence from disk
+    resetStatsStore();
+    const reloaded = await getStatsSnapshot({ now: t0 + 5_000, forceRefresh: true });
+    expect(reloaded.djTools.usage['dig-this:search']).toBe(1);
+    expect(reloaded.djTools.usage['bpm-counter:tap-session']).toBe(1);
   });
 });
