@@ -85,3 +85,25 @@ While the initial rollout serves media directly from `https://natural-selection-
   - Enable HTTP/2 & HTTP/3 delivery, cache `HTTP 206 Partial Content` byte ranges at global edge POPs, enable Brotli/Gzip compression for `waveform.json` / manifest JSON, and standardize long-lived `Cache-Control: public, max-age=31536000, immutable` headers.
 - [ ] **Edge Response Headers & Clean Download Delivery**:
   - Add a CloudFront Response Headers Policy (CORS + security headers) and a lightweight CloudFront Function / query-parameter rule (`?download=1`) so cross-origin downloads return `Content-Disposition: attachment; filename="..."` with clean human-readable filenames.
+
+---
+
+## 7. Dig This DJ Crate Discovery Platform (`/dj-tools/dig-this`)
+> Detailed multi-phase roadmap & technical specifications: [DIG_THIS_ROADMAP.md](./DIG_THIS_ROADMAP.md)
+
+- [x] **Core Crate Discovery Engine (v1)**:
+  - MusicBrainz, iTunes, and Deezer metadata aggregation (`src/lib/digThis.js`, `src/app/api/dj-tools/dig-this/route.js`, `src/components/DigThisTool.js`).
+  - Record label imprint & catalog number lookup, verified Bandcamp links, DJ store searches, 30s audio previews, and one-click chain-digging.
+- [x] **Phase 1 — Core DJ Crate-Digging Upgrades**:
+  - **BPM, Tempo Range & BPM Counter Integration**: Fetch track BPM from Deezer's track endpoint, compute ±6% / ±8% turntable & CDJ mix windows plus half/double-time bridges, and add a direct link to `/dj-tools/bpm-counter`.
+  - **Producer, Remixer, Alias & Sample Lineage**: Expand MusicBrainz relations (`artist-rels`, `recording-rels`, `aliases`) to surface remixers, producers, featured artists, aliases, and WhoSampled/sampling lookup paths.
+  - **Session Crate Bag & Exports**: Client-side persistent Crate Bag (`localStorage`) with add/remove from any track or release card, copy tracklist, CSV export, and M3U export.
+  - **Dig Trail Breadcrumbs**: Interactive rabbit-hole breadcrumb trail allowing DJs to jump back to earlier tracks in a chain-dig session.
+  - **Expanded Underground Portals**: Add WhoSampled, NTS Radio, MixesDB, and RateYourMusic deep-search links alongside Bandcamp, Discogs, Beatport, Traxsource, Juno, and 1001Tracklists.
+- [x] **Phase 2 — BYOK (Bring Your Own Key) AI Crate Partner**:
+  - Stateless `/api/dj-tools/dig-this/ai` proxy supporting OpenAI, Anthropic, Google Gemini, and custom OpenAI-compatible endpoints (OpenRouter, Ollama).
+  - Client-only key storage (`sessionStorage` / `localStorage`, never stored or logged server-side).
+  - AI digging modes grounded in live `digData`: "Before & After" transition planner, natural-language Vibe/Room search, Label & Scene liner notes, and Crate Bag gap analyzer.
+- [x] **Phase 3 — MCP Server & Agent Skills Exposure**:
+  - Remote Streamable HTTP MCP JSON-RPC 2.0 endpoint (`/api/mcp/dig-this`) exposing `search_tracks`, `dig_track`, `build_crate_links`, and `dig_label_catalog`.
+  - Downloadable `SKILL.md` Agent Skill (`/dj-tools/dig-this/skill.md`) and in-app "Connect Your AI Agent" configuration drawer for Claude Desktop, Cursor, Antigravity, and Codex.

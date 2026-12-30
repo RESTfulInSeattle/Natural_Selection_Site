@@ -148,6 +148,205 @@ export function extractUrlRelations(relations = []) {
 }
 
 /**
+ * Computes DJ tempo mix windows (±6% & ±8%) and half/double-time bridges for a BPM.
+ */
+export function computeBpmMixInfo(rawBpm) {
+  const bpm = Number(rawBpm);
+  if (!Number.isFinite(bpm) || bpm <= 0) return null;
+
+  const round1 = (val) => Math.round(val * 10) / 10;
+  return {
+    bpm: round1(bpm),
+    range6: { min: round1(bpm * 0.94), max: round1(bpm * 1.06) },
+    range8: { min: round1(bpm * 0.92), max: round1(bpm * 1.08) },
+    halfTime: round1(bpm / 2),
+    doubleTime: round1(bpm * 2),
+  };
+}
+
+const CREDIT_ROLE_LABELS = {
+  remixer: 'Remixer',
+  producer: 'Producer',
+  mix: 'Mix Engineer',
+  'mix-DJ': 'Mix DJ',
+  engineer: 'Engineer',
+  recording: 'Recording Engineer',
+  mastering: 'Mastering',
+  programming: 'Programming',
+  vocal: 'Vocals',
+  instrument: 'Instrument',
+  arranger: 'Arranger',
+  composer: 'Composer',
+  performer: 'Performer',
+};
+
+const RECORDING_RELATION_LABELS = {
+  remix: 'Remix of',
+  'samples material': 'Samples',
+  'DJ-mix': 'DJ Mix of',
+  edit: 'Edit of',
+  'karaoke': 'Karaoke of',
+  'mash-up': 'Mash-up of',
+  medley: 'Medley of',
+};
+
+/**
+ * Extracts producer, remixer, engineer, and sample/remix lineage from MusicBrainz recording relations.
+ */
+export function extractRecordingCredits(relations = []) {
+  const credits = [];
+  const relatedRecordings = [];
+  if (!Array.isArray(relations)) {
+    return { credits, relatedRecordings };
+  }
+
+  const seenCredits = new Set();
+  const seenRecordings = new Set();
+
+  for (const rel of relations) {
+    const type = String(rel?.type || '').trim();
+    if (!type) continue;
+
+    if (rel?.artist?.name) {
+      const name = String(rel.artist.name).trim();
+      const baseRole = CREDIT_ROLE_LABELS[type] || (type.charAt(0).toUpperCase() + type.slice(1));
+      const attrs = Array.isArray(rel.attributes) && rel.attributes.length > 0
+        ? ` (${rel.attributes.slice(0, 2).join(', ')})`
+        : '';
+      const role = `${baseRole}${attrs}`;
+      const key = `${normalizeComparisonKey(baseRole)}::${normalizeComparisonKey(name)}`;
+      if (!seenCredits.has(key)) {
+        seenCredits.add(key);
+        credits.push({
+          role,
+          type,
+          name,
+          artistId: rel.artist.id || '',
+          bandcampSearchUrl: `https://bandcamp.com/search?q=${encodeURIComponent(name)}&item_type=b`,
+          discogsSearchUrl: `https://www.discogs.com/search/?q=${encodeURIComponent(name)}&type=artist`,
+        });
+      }
+    } else if (rel?.recording?.title) {
+      const recTitle = String(rel.recording.title).trim();
+      const recArtist =
+        rel.recording?.['artist-credit']?.[0]?.name ||
+        rel.recording?.['artist-credit']?.[0]?.artist?.name ||
+        '';
+      const direction = rel.direction === 'backward' && type === 'samples material'
+        ? 'Sampled by'
+        : rel.direction === 'backward' && type === 'remix'
+          ? 'Remixed as'
+          : RECORDING_RELATION_LABELS[type] || (type.charAt(0).toUpperCase() + type.slice(1));
+      const key = `${normalizeComparisonKey(direction)}::${normalizeComparisonKey(recTitle)}`;
+      if (!seenRecordings.has(key)) {
+        seenRecordings.add(key);
+        relatedRecordings.push({
+          relation: direction,
+          title: recTitle,
+          artist: recArtist,
+          recordingId: rel.recording.id || '',
+        });
+      }
+    }
+  }
+
+  return {
+    credits: credits.slice(0, 12),
+    relatedRecordings: relatedRecordings.slice(0, 8),
+  };
+}
+
+/**
+ * Extracts distinct artist aliases / side-project pseudonyms from MusicBrainz artist aliases.
+ */
+export function extractArtistAliases(aliases = [], primaryName = '') {
+  if (!Array.isArray(aliases)) return [];
+  const normPrimary = normalizeComparisonKey(primaryName);
+  const seen = new Set(normPrimary ? [normPrimary] : []);
+  const result = [];
+
+  for (const alias of aliases) {
+    const name = String(alias?.name || '').trim();
+    if (!name || name.length < 2) continue;
+    const key = normalizeComparisonKey(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+
+    result.push({
+      name,
+      type: alias?.type || 'Alias',
+      bandcampSearchUrl: `https://bandcamp.com/search?q=${encodeURIComponent(name)}&item_type=b`,
+      discogsSearchUrl: `https://www.discogs.com/search/?q=${encodeURIComponent(name)}&type=artist`,
+    });
+    if (result.length >= 10) break;
+  }
+
+  return result;
+}
+
+function escapeCsvCell(value = '') {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Formats saved Crate Bag items for DJ export in plain text, CSV, or M3U format.
+ */
+export function formatCrateExport(items = [], format = 'text') {
+  const list = Array.isArray(items) ? items : [];
+
+  if (format === 'csv') {
+    const header = 'Artist,Title,Album,Label,Year,BPM,Tags,Bandcamp URL,Discogs URL';
+    const rows = list.map((item) =>
+      [
+        item.artist || '',
+        item.title || '',
+        item.album || '',
+        item.label || '',
+        item.year || '',
+        item.bpm || '',
+        Array.isArray(item.tags) ? item.tags.join('; ') : '',
+        item.bandcampUrl || '',
+        item.discogsUrl || '',
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    return [header, ...rows].join('\n');
+  }
+
+  if (format === 'm3u') {
+    const lines = ['#EXTM3U', '#PLAYLIST:Natural Selection Dig This Crate'];
+    for (const item of list) {
+      const label = [item.artist, item.title].filter(Boolean).join(' - ') || 'Untitled Track';
+      const meta = [item.label, item.bpm ? `${item.bpm} BPM` : ''].filter(Boolean).join(' | ');
+      lines.push(`#EXTINF:-1,${meta ? `${label} [${meta}]` : label}`);
+      lines.push(item.bandcampUrl || item.discogsUrl || `${label}.mp3`);
+    }
+    return lines.join('\n');
+  }
+
+  // Default: readable DJ tracklist text
+  return list
+    .map((item, idx) => {
+      const core = [item.artist, item.title].filter(Boolean).join(' – ') || 'Untitled Track';
+      const extras = [
+        item.label ? `[${item.label}]` : '',
+        item.year ? `(${item.year})` : '',
+        item.bpm ? `${item.bpm} BPM` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const url = item.bandcampUrl || item.discogsUrl || '';
+      return `${idx + 1}. ${core}${extras ? ` ${extras}` : ''}${url ? ` — ${url}` : ''}`;
+    })
+    .join('\n');
+}
+
+/**
  * Builds direct + search-based Bandcamp, DJ record store, and mix discovery links.
  */
 export function buildCrateDigLinks({
@@ -313,6 +512,34 @@ export function buildCrateDigLinks({
         artistUrls?.appleMusic ||
         `https://music.apple.com/us/search?term=${encodeURIComponent(combinedQuery)}`,
       verified: Boolean(appleMusicUrl || artistUrls?.appleMusic),
+    },
+    {
+      id: 'whosampled',
+      platform: 'WhoSampled',
+      category: 'Samples, Remixes & Covers',
+      url: `https://www.whosampled.com/search/?q=${encodeURIComponent(combinedQuery)}`,
+      verified: false,
+    },
+    {
+      id: 'nts',
+      platform: 'NTS Radio',
+      category: 'Underground Radio Tracklists',
+      url: `https://www.nts.live/find?q=${encodeURIComponent(combinedQuery)}`,
+      verified: false,
+    },
+    {
+      id: 'mixesdb',
+      platform: 'MixesDB',
+      category: 'Club, Rave & Archive Setlists',
+      url: `https://www.mixesdb.com/w/index.php?search=${encodeURIComponent(combinedQuery)}`,
+      verified: false,
+    },
+    {
+      id: 'rateyourmusic',
+      platform: 'RateYourMusic',
+      category: 'Genre Charts & Pressings',
+      url: `https://rateyourmusic.com/search?searchterm=${encodeURIComponent(combinedQuery)}&searchtype=a`,
+      verified: false,
     },
   ];
 
@@ -555,18 +782,22 @@ export async function digTrack({
       )
     : Promise.resolve(null);
 
-  // If a recordingId was passed without releaseId, look up the recording directly; otherwise resolve by title/artist
-  if (recordingId && !resolvedReleaseId) {
-    const recData = await fetchJsonCached(
-      `https://musicbrainz.org/ws/2/recording/${encodeURIComponent(recordingId)}?inc=releases+artist-credits+tags&fmt=json`,
+  let resolvedRecordingId = recordingId;
+  let recordingData = null;
+
+  // Resolve recording details (including producer/remixer/sample relations) when recordingId is provided,
+  // or look up by title/artist when IDs are missing.
+  if (resolvedRecordingId) {
+    recordingData = await fetchJsonCached(
+      `https://musicbrainz.org/ws/2/recording/${encodeURIComponent(resolvedRecordingId)}?inc=releases+artist-credits+tags+artist-rels+recording-rels&fmt=json`,
       { fetchImpl }
     );
-    if (recData) {
-      resolvedArtistId = resolvedArtistId || recData['artist-credit']?.[0]?.artist?.id || '';
-      resolvedReleaseId = recData.releases?.[0]?.id || '';
-      resolvedAlbum = resolvedAlbum || recData.releases?.[0]?.title || '';
-      if (Array.isArray(recData.tags)) {
-        recData.tags.forEach((t) => t?.name && collectedTags.add(t.name));
+    if (recordingData) {
+      resolvedArtistId = resolvedArtistId || recordingData['artist-credit']?.[0]?.artist?.id || '';
+      resolvedReleaseId = resolvedReleaseId || recordingData.releases?.[0]?.id || '';
+      resolvedAlbum = resolvedAlbum || recordingData.releases?.[0]?.title || '';
+      if (Array.isArray(recordingData.tags)) {
+        recordingData.tags.forEach((t) => t?.name && collectedTags.add(t.name));
       }
     }
   } else if (!resolvedArtistId && !resolvedReleaseId && title) {
@@ -579,6 +810,7 @@ export async function digTrack({
     );
     const firstRec = mbLookup?.recordings?.[0];
     if (firstRec) {
+      resolvedRecordingId = firstRec.id || '';
       resolvedArtistId = firstRec['artist-credit']?.[0]?.artist?.id || '';
       resolvedReleaseId = firstRec.releases?.[0]?.id || '';
       resolvedAlbum = resolvedAlbum || firstRec.releases?.[0]?.title || '';
@@ -587,6 +819,8 @@ export async function digTrack({
       }
     }
   }
+
+  const { credits, relatedRecordings } = extractRecordingCredits(recordingData?.relations);
 
   // 1. Fetch MusicBrainz Release details (Record Label, Catalog #, Release URL relations)
   let releaseData = null;
@@ -621,16 +855,17 @@ export async function digTrack({
     }
   }
 
-  // 2. Fetch MusicBrainz Artist details (Official Bandcamp/Discogs links, Release Groups, Genre Tags)
+  // 2. Fetch MusicBrainz Artist details (Official Bandcamp/Discogs links, Release Groups, Tags, Aliases)
   let artistData = null;
   if (resolvedArtistId) {
     artistData = await fetchJsonCached(
-      `https://musicbrainz.org/ws/2/artist/${encodeURIComponent(resolvedArtistId)}?inc=url-rels+release-groups+tags&fmt=json`,
+      `https://musicbrainz.org/ws/2/artist/${encodeURIComponent(resolvedArtistId)}?inc=url-rels+release-groups+tags+aliases&fmt=json`,
       { fetchImpl }
     );
   }
 
   const artistUrls = extractUrlRelations(artistData?.relations);
+  const artistAliases = extractArtistAliases(artistData?.aliases, artistData?.name || artist);
   if (Array.isArray(artistData?.tags)) {
     artistData.tags
       .sort((a, b) => (b.count || 0) - (a.count || 0))
@@ -707,8 +942,9 @@ export async function digTrack({
     }
   }
 
-  // Fetch iTunes Artist Songs/Albums + Collection Copyright (fallback label detection!) + Deezer Related Artists
+  // Fetch iTunes Artist Songs/Albums + Collection Copyright (fallback label detection!) + Deezer Related Artists + Deezer Track BPM
   const deezerTrack = Array.isArray(deezerSearchData?.data) ? deezerSearchData.data[0] : null;
+  const deezerTrackId = deezerTrack?.id ? String(deezerTrack.id) : '';
   const deezerArtistId = deezerTrack?.artist?.id ? String(deezerTrack.artist.id) : '';
   if (!primaryArtwork && deezerTrack?.album?.cover_big) {
     primaryArtwork = deezerTrack.album.cover_big;
@@ -717,31 +953,46 @@ export async function digTrack({
     primaryPreviewUrl = deezerTrack.preview;
   }
 
-  const [itunesArtistSongsData, itunesCollectionData, deezerRelatedData] = await Promise.all([
-    resolvedItunesArtistId
-      ? fetchJsonCached(
-          `https://itunes.apple.com/lookup?id=${encodeURIComponent(resolvedItunesArtistId)}&entity=song&limit=15`,
-          { fetchImpl }
-        )
-      : artist
+  const [itunesArtistSongsData, itunesCollectionData, deezerRelatedData, deezerTrackDetails] =
+    await Promise.all([
+      resolvedItunesArtistId
         ? fetchJsonCached(
-            `https://itunes.apple.com/search?term=${encodeURIComponent(artist)}&entity=song&limit=12`,
+            `https://itunes.apple.com/lookup?id=${encodeURIComponent(resolvedItunesArtistId)}&entity=song&limit=15`,
+            { fetchImpl }
+          )
+        : artist
+          ? fetchJsonCached(
+              `https://itunes.apple.com/search?term=${encodeURIComponent(artist)}&entity=song&limit=12`,
+              { fetchImpl }
+            )
+          : Promise.resolve(null),
+      labels.length === 0 && resolvedItunesCollectionId
+        ? fetchJsonCached(
+            `https://itunes.apple.com/lookup?id=${encodeURIComponent(resolvedItunesCollectionId)}`,
             { fetchImpl }
           )
         : Promise.resolve(null),
-    labels.length === 0 && resolvedItunesCollectionId
-      ? fetchJsonCached(
-          `https://itunes.apple.com/lookup?id=${encodeURIComponent(resolvedItunesCollectionId)}`,
-          { fetchImpl }
-        )
-      : Promise.resolve(null),
-    deezerArtistId
-      ? fetchJsonCached(
-          `https://api.deezer.com/artist/${encodeURIComponent(deezerArtistId)}/related?limit=8`,
-          { fetchImpl }
-        )
-      : Promise.resolve(null),
-  ]);
+      deezerArtistId
+        ? fetchJsonCached(
+            `https://api.deezer.com/artist/${encodeURIComponent(deezerArtistId)}/related?limit=8`,
+            { fetchImpl }
+          )
+        : Promise.resolve(null),
+      deezerTrackId
+        ? fetchJsonCached(
+            `https://api.deezer.com/track/${encodeURIComponent(deezerTrackId)}`,
+            { fetchImpl }
+          )
+        : Promise.resolve(null),
+    ]);
+
+  const rawBpm = Number(deezerTrackDetails?.bpm || 0);
+  const bpmInfo = computeBpmMixInfo(rawBpm);
+  const resolvedDurationMs =
+    recordingData?.length ||
+    matchedItunesTrack?.trackTimeMillis ||
+    (deezerTrackDetails?.duration ? deezerTrackDetails.duration * 1000 : null) ||
+    null;
 
   // Fallback label extraction from iTunes collection copyright when MusicBrainz had no label record
   if (labels.length === 0 && Array.isArray(itunesCollectionData?.results)) {
@@ -851,7 +1102,7 @@ export async function digTrack({
       title,
       artist,
       album: resolvedAlbum,
-      recordingId,
+      recordingId: resolvedRecordingId,
       artistId: resolvedArtistId,
       releaseId: resolvedReleaseId,
       year:
@@ -863,6 +1114,9 @@ export async function digTrack({
           : ''),
       previewUrl: primaryPreviewUrl,
       appleMusicUrl: primaryAppleMusicUrl,
+      durationMs: resolvedDurationMs,
+      bpm: bpmInfo?.bpm || null,
+      bpmInfo,
       tags: tagList,
     },
     artist: {
@@ -871,11 +1125,107 @@ export async function digTrack({
       country: artistData?.country || '',
       disambiguation: artistData?.disambiguation || '',
       urls: artistUrls,
+      aliases: artistAliases,
       topTracks: artistTracks,
       releases: artistReleases,
     },
+    credits,
+    relatedRecordings,
     labels,
     similarArtists,
     links,
+  };
+}
+
+/**
+ * Looks up a record label imprint by name or MusicBrainz ID and returns its
+ * official URLs, tags, and catalog releases for DJ crate digging.
+ */
+export async function digLabelCatalog({ label = '', labelId = '', fetchImpl = fetch } = {}) {
+  const cleanLabel = String(label || '').trim();
+  let resolvedLabelId = String(labelId || '').trim();
+  let resolvedName = cleanLabel;
+
+  if (!resolvedLabelId && !cleanLabel) {
+    return {
+      label: null,
+      releases: [],
+      links: {},
+    };
+  }
+
+  if (!resolvedLabelId && cleanLabel) {
+    const searchUrl = `https://musicbrainz.org/ws/2/label/?query=${encodeURIComponent(
+      `label:"${cleanLabel.replace(/"/g, '')}"`
+    )}&limit=3&fmt=json`;
+    const searchData = await fetchJsonCached(searchUrl, { fetchImpl });
+    const firstMatch = Array.isArray(searchData?.labels) ? searchData.labels[0] : null;
+    if (firstMatch) {
+      resolvedLabelId = firstMatch.id || '';
+      resolvedName = firstMatch.name || cleanLabel;
+    }
+  }
+
+  let labelData = null;
+  if (resolvedLabelId) {
+    labelData = await fetchJsonCached(
+      `https://musicbrainz.org/ws/2/label/${encodeURIComponent(
+        resolvedLabelId
+      )}?inc=url-rels+releases+tags&fmt=json`,
+      { fetchImpl }
+    );
+  }
+
+  const finalName = labelData?.name || resolvedName || cleanLabel;
+  const urls = extractUrlRelations(labelData?.relations);
+  const tags = Array.isArray(labelData?.tags)
+    ? labelData.tags
+        .sort((a, b) => (b.count || 0) - (a.count || 0))
+        .map((t) => t.name)
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
+
+  const releases = [];
+  const seenTitles = new Set();
+  const rawReleases = Array.isArray(labelData?.releases) ? labelData.releases : [];
+  for (const rel of rawReleases) {
+    if (!rel?.title) continue;
+    const norm = normalizeComparisonKey(rel.title);
+    if (seenTitles.has(norm)) continue;
+    seenTitles.add(norm);
+
+    releases.push({
+      id: rel.id,
+      title: rel.title,
+      date: (rel.date || '').slice(0, 4),
+      country: rel.country || '',
+      artworkUrl: rel.id ? `https://coverartarchive.org/release/${rel.id}/front-250` : '',
+      bandcampSearchUrl: `https://bandcamp.com/search?q=${encodeURIComponent(`${finalName} ${rel.title}`)}`,
+      discogsSearchUrl: `https://www.discogs.com/search/?q=${encodeURIComponent(`${finalName} ${rel.title}`)}&type=release`,
+    });
+    if (releases.length >= 15) break;
+  }
+
+  return {
+    label: {
+      id: resolvedLabelId,
+      name: finalName,
+      country: labelData?.country || '',
+      type: labelData?.type || '',
+      disambiguation: labelData?.disambiguation || '',
+      tags,
+      urls,
+    },
+    releases,
+    links: {
+      bandcamp:
+        urls.bandcamp ||
+        `https://bandcamp.com/search?q=${encodeURIComponent(finalName)}&item_type=b`,
+      discogs:
+        urls.discogs ||
+        `https://www.discogs.com/search/?q=${encodeURIComponent(finalName)}&type=label`,
+      beatport: `https://www.beatport.com/search/labels?q=${encodeURIComponent(finalName)}`,
+    },
   };
 }

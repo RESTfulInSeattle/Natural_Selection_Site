@@ -45,12 +45,28 @@ const MOCK_DIG_RESPONSE = {
     year: '1999',
     artworkUrl: 'https://is1-ssl.mzstatic.com/image/600x600bb.jpg',
     previewUrl: 'https://audio.itunes.apple.com/preview1.m4a',
+    bpm: 127,
+    bpmInfo: {
+      bpm: 127,
+      range6: { min: 119.4, max: 134.6 },
+      range8: { min: 116.8, max: 137.2 },
+      halfTime: 63.5,
+      doubleTime: 254,
+    },
     tags: ['IDM', 'Techno'],
   },
   artist: {
     id: 'art-1',
     name: 'Aphex Twin',
     urls: { bandcamp: 'https://aphextwin.bandcamp.com' },
+    aliases: [
+      {
+        name: 'AFX',
+        type: 'Artist name',
+        bandcampSearchUrl: 'https://bandcamp.com/search?q=AFX&item_type=b',
+        discogsSearchUrl: 'https://www.discogs.com/search/?q=AFX&type=artist',
+      },
+    ],
     topTracks: [
       {
         id: 'song-2',
@@ -74,6 +90,24 @@ const MOCK_DIG_RESPONSE = {
       },
     ],
   },
+  credits: [
+    {
+      role: 'Producer',
+      type: 'producer',
+      name: 'Richard D. James',
+      artistId: 'art-1',
+      bandcampSearchUrl: 'https://bandcamp.com/search?q=Richard+D.+James&item_type=b',
+      discogsSearchUrl: 'https://www.discogs.com/search/?q=Richard+D.+James&type=artist',
+    },
+  ],
+  relatedRecordings: [
+    {
+      relation: 'Remix of',
+      title: 'Nannou',
+      artist: 'Aphex Twin',
+      recordingId: 'rec-99',
+    },
+  ],
   labels: [
     {
       id: 'lbl-1',
@@ -232,7 +266,12 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
       expect(screen.getByText('Label: Warp Records (WAP105)')).toBeInTheDocument();
     });
 
-    // Verified Bandcamp links, artist tracks, label catalog, and similar artists appear
+    // Verified Bandcamp links, BPM mix range, credits/aliases, artist tracks, label catalog, and similar artists appear
+    expect(screen.getByText('127 BPM')).toBeInTheDocument();
+    expect(screen.getByText('119.4–134.6')).toBeInTheDocument();
+    expect(screen.getByText('Richard D. James')).toBeInTheDocument();
+    expect(screen.getByText('AFX')).toBeInTheDocument();
+    expect(screen.getByText('Nannou')).toBeInTheDocument();
     expect(screen.getByText('Aphex Twin Bandcamp')).toBeInTheDocument();
     expect(screen.getByText('Warp Records Bandcamp')).toBeInTheDocument();
     expect(screen.getByText('Alberto Balsalm')).toBeInTheDocument();
@@ -268,6 +307,16 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     expect(screen.getByText(/Recent digs:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByText(/Recent digs:/i)).not.toBeInTheDocument();
+
+    // Add active track to Crate Bag, open drawer, copy tracklist, and clear crate
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add to Crate/i }));
+    expect(screen.getByRole('button', { name: /✓ In Crate Bag/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Crate Bag \(1\)/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Crate Bag \(1\)/i }));
+    expect(screen.getByRole('button', { name: /Remove Windowlicker from crate/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Crate' }));
+    expect(screen.queryByRole('button', { name: /Crate Bag/i })).not.toBeInTheDocument();
   });
 
   it('displays API error message gracefully when search fails', async () => {
@@ -299,7 +348,25 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
           json: async () => ({
             track: { title: 'Good Life', artist: 'Inner City', tags: [] },
             artist: { name: 'Inner City', topTracks: [], releases: [] },
-            labels: [],
+            credits: [
+    {
+      role: 'Producer',
+      type: 'producer',
+      name: 'Richard D. James',
+      artistId: 'art-1',
+      bandcampSearchUrl: 'https://bandcamp.com/search?q=Richard+D.+James&item_type=b',
+      discogsSearchUrl: 'https://www.discogs.com/search/?q=Richard+D.+James&type=artist',
+    },
+  ],
+  relatedRecordings: [
+    {
+      relation: 'Remix of',
+      title: 'Nannou',
+      artist: 'Aphex Twin',
+      recordingId: 'rec-99',
+    },
+  ],
+  labels: [],
             similarArtists: [
               {
                 id: '88',
@@ -338,5 +405,97 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
         expect.stringContaining('q=Kevin+Saunderson')
       );
     });
+  });
+
+  it('supports BYOK AI Crate Partner key setup, Vibe Search, adding AI picks to Crate Bag, and digging them', async () => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+
+    global.fetch = vi.fn(async (url, opts) => {
+      if (String(url).includes('/api/dj-tools/dig-this/ai')) {
+        expect(opts.headers['x-llm-api-key']).toBe('sk-byok-123');
+        return {
+          ok: true,
+          json: async () => ({
+            provider: 'openai',
+            model: 'gpt-4o-mini',
+            mode: 'vibe',
+            summary: 'Late-night dubby Chicago house crate.',
+            notes: ['Keep filters warm around 122 BPM.'],
+            recommendations: [
+              {
+                id: 'ai-rec-1',
+                category: 'Vibe Pick',
+                artist: 'Glenn Underground',
+                title: 'C.V.O. Trance',
+                label: 'Prescription',
+                year: '1996',
+                bpmEstimate: 122,
+                why: 'Classic deep hypnotic groove.',
+                bandcampSearchUrl: 'https://bandcamp.com/search?q=Glenn+Underground',
+                discogsSearchUrl: 'https://www.discogs.com/search/?q=Glenn+Underground',
+              },
+            ],
+          }),
+        };
+      }
+      if (String(url).includes('mode=dig')) {
+        return { ok: true, json: async () => MOCK_DIG_RESPONSE };
+      }
+      return { ok: true, json: async () => MOCK_SEARCH_RESPONSE };
+    });
+
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    // Open BYOK AI Partner panel
+    fireEvent.click(screen.getByRole('button', { name: /Open AI Partner/i }));
+
+    // Enter API key and save (sessionStorage by default)
+    fireEvent.change(screen.getByLabelText(/API Key/i), { target: { value: 'sk-byok-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Key Settings/i }));
+    expect(window.sessionStorage.getItem('ns-dig-this-ai-key')).toBe('sk-byok-123');
+
+    // Run Vibe Search
+    fireEvent.change(screen.getByLabelText(/AI crate prompt/i), {
+      target: { value: '122 BPM smoky Chicago house' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Run Vibe \/ Room Search/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Glenn Underground – C\.V\.O\. Trance/i)).toBeInTheDocument();
+    });
+
+    // Add AI recommendation to Crate Bag
+    fireEvent.click(screen.getByRole('button', { name: /\+ Crate/i }));
+    expect(screen.getByRole('button', { name: /Crate Bag \(1\)/i })).toBeInTheDocument();
+
+    // Clear saved key
+    fireEvent.click(screen.getByRole('button', { name: /API Key Settings/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear Saved Key/i }));
+    expect(window.sessionStorage.getItem('ns-dig-this-ai-key')).toBeNull();
+  });
+
+  it('expands the MCP Server & Agent Skill connect drawer with endpoint, tools, and SKILL.md download link', () => {
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /MCP & Agent Skill/i }));
+    expect(screen.getByText(/Streamable HTTP MCP Endpoint/i)).toBeInTheDocument();
+    expect(screen.getByText('search_tracks')).toBeInTheDocument();
+    expect(screen.getByText('dig_label_catalog')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Download SKILL\.md/i })).toHaveAttribute(
+      'href',
+      '/dj-tools/dig-this/skill.md?download=1'
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Agent Skill \(SKILL\.md\)/i }));
+    expect(screen.getByText(/dig-this-dj-crate-digger/i)).toBeInTheDocument();
   });
 });
