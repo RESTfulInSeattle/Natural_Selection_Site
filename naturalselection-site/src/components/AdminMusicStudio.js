@@ -698,6 +698,11 @@ export default function AdminMusicStudio() {
     return Math.max(1, ...series.map((d) => d.plays || 0));
   }, [statsData]);
 
+  const maxDailyDjTools = useMemo(() => {
+    const series = statsData?.djTools?.dailySeries || [];
+    return Math.max(1, ...series.map((d) => d.count || 0));
+  }, [statsData]);
+
   // Estimate monthly S3 cost under $10 budget (CloudFront Free Flat-Rate = $0 egress)
   const estimatedMonthlyAwsCost = useMemo(() => {
     const trackCount = statsData?.summary?.totalCatalogTracks || allCombinedItems.length || 52;
@@ -1150,6 +1155,140 @@ export default function AdminMusicStudio() {
                   })}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* DJ Tools Usage Analytics */}
+          <div className="theme-card-glass rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold theme-heading">DJ Tools Usage</h2>
+                <p className="text-xs theme-muted">
+                  {formatCompactCount(statsData?.djTools?.totalInteractions || 0)} total interactions
+                  {' • '}
+                  {statsData?.djTools?.last7DaysInteractions || 0} in last 7 days
+                </p>
+              </div>
+              <Link
+                href="/dj-tools"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold theme-card-subtle theme-heading hover:bg-slate-900/10 dark:hover:bg-white/10 w-fit"
+              >
+                Open DJ Tools →
+              </Link>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              {(statsData?.djTools?.tools || []).map((tool) => (
+                <div key={tool.id} className="theme-card-subtle rounded-xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-bold theme-heading">{tool.name}</h3>
+                        <Link
+                          href={tool.href}
+                          className="text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 hover:underline"
+                        >
+                          Open →
+                        </Link>
+                      </div>
+                      <p className="text-xs theme-muted mt-0.5">{tool.description}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-xl font-bold font-mono theme-heading">
+                        {formatCompactCount(tool.totalUses || 0)}
+                      </p>
+                      <p className="text-[10px] theme-muted">
+                        {tool.lastUsedAt ? `Last: ${tool.lastUsedAt.slice(0, 10)}` : 'No activity yet'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+                    {(tool.metrics || []).map((metric) => (
+                      <div
+                        key={metric.key}
+                        className="rounded-lg bg-white/60 dark:bg-black/25 px-2.5 py-2"
+                      >
+                        <p className="text-[10px] uppercase tracking-wider theme-muted truncate">
+                          {metric.label}
+                        </p>
+                        <p className="text-sm font-bold font-mono theme-heading mt-0.5">
+                          {formatCompactCount(metric.count || 0)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid lg:grid-cols-3 gap-6 pt-2">
+              <div className="lg:col-span-2 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider theme-muted">
+                    Daily DJ Tools Activity (Last 14 Days)
+                  </h3>
+                </div>
+                <div className="h-32 flex items-end gap-1.5 sm:gap-2 pt-5 border-b border-slate-200/70 dark:border-white/10 pb-2">
+                  {(statsData?.djTools?.dailySeries || []).map((day) => {
+                    const heightPct =
+                      day.count > 0 ? Math.max(8, Math.round((day.count / maxDailyDjTools) * 100)) : 3;
+                    return (
+                      <div
+                        key={day.date}
+                        className="flex-1 flex flex-col items-center justify-end h-full group"
+                        title={`${day.date}: ${day.count} DJ tool actions`}
+                      >
+                        <span className="text-[10px] font-mono theme-muted mb-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {day.count}
+                        </span>
+                        <div
+                          className={`w-full rounded-t-md transition-all ${
+                            day.count > 0
+                              ? 'brand-progress-fill'
+                              : 'bg-slate-200 dark:bg-white/10'
+                          }`}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                        <span className="text-[9px] font-mono theme-muted mt-1.5 truncate max-w-full">
+                          {day.date.slice(5)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider theme-muted">
+                  Recent DJ Tool Activity
+                </h3>
+                {(statsData?.djTools?.recentEvents || []).length === 0 ? (
+                  <p className="text-xs theme-muted py-4">No DJ tool activity recorded yet.</p>
+                ) : (
+                  <ul className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                    {(statsData?.djTools?.recentEvents || []).slice(0, 8).map((ev, idx) => (
+                      <li
+                        key={`${ev.toolId}-${ev.action}-${ev.timestamp}-${idx}`}
+                        className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-200/50 dark:border-white/5 last:border-b-0"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold theme-heading">
+                            {ev.toolId === 'dig-this' ? 'Dig This' : 'BPM Counter'}
+                          </span>
+                          <span className="theme-muted"> · {ev.action}</span>
+                          {ev.label && (
+                            <p className="text-[11px] theme-muted truncate">{ev.label}</p>
+                          )}
+                        </div>
+                        <span className="text-[10px] font-mono theme-muted shrink-0">
+                          {ev.timestamp ? ev.timestamp.slice(5, 16).replace('T', ' ') : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           </div>
         </div>

@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   recordTapTimestamp,
   calculateTapMetrics,
   classifyGenrePocket,
 } from '@/lib/bpmCounter';
+import { trackDjToolUsage } from '@/lib/djToolsStats';
 
 export default function BPMCounterQuickLaunch() {
   const [timestamps, setTimestamps] = useState([]);
@@ -25,6 +26,18 @@ export default function BPMCounterQuickLaunch() {
 
   const metrics = calculateTapMetrics(timestamps, 16);
   const genre = classifyGenrePocket(metrics.bpm);
+  const hasTrackedSessionRef = useRef(false);
+
+  useEffect(() => {
+    if (timestamps.length < 4) {
+      hasTrackedSessionRef.current = false;
+      return;
+    }
+    if (!hasTrackedSessionRef.current && metrics.bpm) {
+      hasTrackedSessionRef.current = true;
+      trackDjToolUsage('bpm-counter', 'tap-session', `${metrics.bpm.toFixed(1)} BPM`);
+    }
+  }, [timestamps.length, metrics.bpm]);
   const studioHref = metrics.bpm
     ? `/dj-tools/bpm-counter?bpm=${encodeURIComponent(metrics.bpm)}`
     : '/dj-tools/bpm-counter';

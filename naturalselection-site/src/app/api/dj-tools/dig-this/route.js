@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { searchTracks, digTrack } from '@/lib/digThis';
+import { recordDjToolUsage } from '@/lib/audioStatsStore';
 
 export async function GET(request) {
   try {
@@ -28,6 +29,9 @@ export async function GET(request) {
         itunesCollectionId: (searchParams.get('itunesCollectionId') || '').trim(),
       });
 
+      const digLabel = [artist, title].filter(Boolean).join(' – ');
+      await recordDjToolUsage('dig-this', 'dig', digLabel || null).catch(() => {});
+
       return NextResponse.json(result);
     }
 
@@ -42,6 +46,8 @@ export async function GET(request) {
     }
 
     const result = await searchTracks({ query: q, artist });
+    const searchLabel = [artist, q].filter(Boolean).join(' – ');
+    await recordDjToolUsage('dig-this', 'search', searchLabel || null).catch(() => {});
     return NextResponse.json(result);
   } catch {
     return NextResponse.json(

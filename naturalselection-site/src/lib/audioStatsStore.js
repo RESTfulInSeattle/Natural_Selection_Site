@@ -24,7 +24,15 @@ const DAILY_PLAYS_KEY = 'ns:audio:daily_plays';
 const RECENT_EVENTS_KEY = 'ns:audio:recent_events';
 const LISTENERS_ZSET_KEY = 'ns:audio:listeners';
 const LISTENER_TRACKS_KEY = 'ns:audio:listener_tracks';
+const DJ_TOOLS_USAGE_KEY = 'ns:djtools:usage';
+const DJ_TOOLS_DAILY_KEY = 'ns:djtools:daily';
+const DJ_TOOLS_LAST_USED_KEY = 'ns:djtools:last_used';
+const DJ_TOOLS_RECENT_EVENTS_KEY = 'ns:djtools:recent_events';
 const VALID_ACTIONS = new Set(['play', 'heartbeat', 'leave', 'download']);
+const VALID_DJ_TOOL_ACTIONS = {
+  'dig-this': new Set(['search', 'dig']),
+  'bpm-counter': new Set(['tap-session', 'log-bpm', 'copy-bpm']),
+};
 
 function getStoreFilePath() {
   return process.env.AUDIO_STATS_FILE || path.join(process.cwd(), '.data', 'audio-stats.json');
@@ -55,6 +63,15 @@ export function validateAction(action) {
   return typeof action === 'string' && VALID_ACTIONS.has(action) ? action : null;
 }
 
+export function validateDjToolEvent(toolId, action) {
+  if (typeof toolId !== 'string' || typeof action !== 'string') return null;
+  const cleanTool = toolId.trim();
+  const cleanAction = action.trim();
+  const allowed = VALID_DJ_TOOL_ACTIONS[cleanTool];
+  if (!allowed || !allowed.has(cleanAction)) return null;
+  return { toolId: cleanTool, action: cleanAction };
+}
+
 function formatDayKey(timestampMs = Date.now()) {
   return new Date(timestampMs).toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
 }
@@ -68,6 +85,10 @@ function createEmptyBase() {
     dailyPlays: {},
     recentEvents: [],
     activeSessions: {}, // sessionId -> { trackId: string | null, lastSeen: number }
+    djToolsUsage: {},
+    djToolsDaily: {},
+    djToolsLastUsedAt: {},
+    djToolsRecentEvents: [],
   };
 }
 
@@ -81,6 +102,10 @@ function createEmptyPending() {
     recentEvents: [],
     sessionUpserts: {}, // sessionId -> { trackId: string | null, lastSeen: number }
     sessionRemovals: {}, // sessionId -> removedAtMs
+    djToolsUsage: {},
+    djToolsDaily: {},
+    djToolsLastUsedAt: {},
+    djToolsRecentEvents: [],
   };
 }
 
@@ -93,7 +118,11 @@ function hasPendingChanges(pending) {
     Object.keys(pending.lastPlayedAt).length > 0 ||
     pending.recentEvents.length > 0 ||
     Object.keys(pending.sessionUpserts).length > 0 ||
-    Object.keys(pending.sessionRemovals).length > 0
+    Object.keys(pending.sessionRemovals).length > 0 ||
+    Object.keys(pending.djToolsUsage).length > 0 ||
+    Object.keys(pending.djToolsDaily).length > 0 ||
+    Object.keys(pending.djToolsLastUsedAt).length > 0 ||
+    pending.djToolsRecentEvents.length > 0
   );
 }
 
@@ -155,6 +184,31 @@ function sanitizeRecentEvents(events) {
   return out;
 }
 
+function sanitizeDjToolsRecentEvents(events) {
+  if (!Array.isArray(events)) return [];
+  const out = [];
+  for (const ev of events) {
+    if (!ev || typeof ev !== 'object') continue;
+    const valid = validateDjToolEvent(ev.toolId, ev.action);
+    const timestamp = typeof ev.timestamp === 'string' && ev.timestamp.length <= 40 ? ev.timestamp : '';
+    if (!valid || !timestamp) continue;
+    const label = ev.label ? sanitizeId(ev.label, 120) : null;
+    const id =
+      typeof ev.id === 'string' && ev.id.length <= 128
+        ? ev.id
+        : `${valid.toolId}:${valid.action}:${timestamp}`;
+    out.push({
+      id,
+      toolId: valid.toolId,
+      action: valid.action,
+      ...(label ? { label } : {}),
+      timestamp,
+    });
+    if (out.length >= RECENT_EVENTS_LIMIT) break;
+  }
+  return out;
+}
+
 function pruneDailyPlays(dailyPlays) {
   if (!dailyPlays || typeof dailyPlays !== 'object') return {};
   const entries = Object.entries(dailyPlays)
@@ -180,6 +234,10 @@ function parsePersistedState(parsed) {
     dailyPlays: pruneDailyPlays(parsed.dailyPlays),
     recentEvents: sanitizeRecentEvents(parsed.recentEvents),
     activeSessions: sanitizeActiveSessionsMap(parsed.activeSessions),
+    djToolsUsage: sanitizeCounterMap(parsed.djToolsUsage),
+    djToolsDaily: pruneDailyPlays(parsed.djToolsDaily),
+    djToolsLastUsedAt: sanitizeTimestampMap(parsed.djToolsLastUsedAt),
+    djToolsRecentEvents: sanitizeDjToolsRecentEvents(parsed.djToolsRecentEvents),
   };
 }
 
@@ -248,6 +306,30 @@ function mergeBaseAndPending(base, pending, now = Date.now()) {
     dailyPlays,
     recentEvents,
     activeSessions,
+    djToolsUsage: mergeCounterMaps(base.djToolsUsage, pending.djToolsUsage),
+    djToolsDaily: pruneDailyPlays(mergeCounterMaps(base.djToolsDaily, pending.djToolsDaily)),
+    djToolsLastUsedAt: (() => {
+      const out = { ...base.djToolsLastUsedAt };
+      for (const [toolId, ts] of Object.entries(pending.djToolsLastUsedAt)) {
+        if (!out[toolId] || ts > out[toolId]) {
+          out[toolId] = ts;
+        }
+      }
+      return out;
+    })(),
+    djToolsRecentEvents: (() => {
+      const seen = new Set();
+      const out = [];
+      for (const ev of [...pending.djToolsRecentEvents, ...base.djToolsRecentEvents]) {
+        if (!ev) continue;
+        const key = ev.id || `${ev.toolId}:${ev.action}:${ev.timestamp}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(ev);
+        if (out.length >= RECENT_EVENTS_LIMIT) break;
+      }
+      return out;
+    })(),
   };
 }
 
@@ -316,6 +398,10 @@ function serializePersistedPayload(mergedState, now = Date.now()) {
       timestamp: ev.timestamp,
     })),
     activeSessions: mergedState.activeSessions,
+    djToolsUsage: mergedState.djToolsUsage,
+    djToolsDaily: pruneDailyPlays(mergedState.djToolsDaily),
+    djToolsLastUsedAt: mergedState.djToolsLastUsedAt,
+    djToolsRecentEvents: mergedState.djToolsRecentEvents.slice(0, RECENT_EVENTS_LIMIT),
     updatedAt: new Date(now).toISOString(),
   };
 }
@@ -516,6 +602,17 @@ function buildLocalSnapshot(state, now = Date.now()) {
       timestamp,
     })),
     activeByTrack,
+    djTools: {
+      usage: { ...merged.djToolsUsage },
+      daily: pruneDailyPlays(merged.djToolsDaily),
+      lastUsedAt: { ...merged.djToolsLastUsedAt },
+      recentEvents: merged.djToolsRecentEvents.map(({ toolId, action, label, timestamp }) => ({
+        toolId,
+        action,
+        ...(label ? { label } : {}),
+        timestamp,
+      })),
+    },
     updatedAt: new Date(now).toISOString(),
     storage,
     s3Configured,
@@ -605,6 +702,10 @@ async function getKvSnapshot(kv, now = Date.now()) {
   let lastPlayedAt = {};
   let dailyPlays = {};
   let recentEvents = [];
+  let djToolsUsage = {};
+  let djToolsDaily = {};
+  let djToolsLastUsedAt = {};
+  let djToolsRecentEvents = [];
   try {
     const extResults = await runKvPipeline(kv, [
       ['HGETALL', DOWNLOADS_KEY],
@@ -612,12 +713,28 @@ async function getKvSnapshot(kv, now = Date.now()) {
       ['HGETALL', LAST_PLAYED_KEY],
       ['HGETALL', DAILY_PLAYS_KEY],
       ['LRANGE', RECENT_EVENTS_KEY, 0, RECENT_EVENTS_LIMIT - 1],
+      ['HGETALL', DJ_TOOLS_USAGE_KEY],
+      ['HGETALL', DJ_TOOLS_DAILY_KEY],
+      ['HGETALL', DJ_TOOLS_LAST_USED_KEY],
+      ['LRANGE', DJ_TOOLS_RECENT_EVENTS_KEY, 0, RECENT_EVENTS_LIMIT - 1],
     ]);
     downloads = parseKvNumericHash(extResults?.[0]?.result);
     listeningSeconds = parseKvNumericHash(extResults?.[1]?.result);
     lastPlayedAt = parseHashReply(extResults?.[2]?.result);
     dailyPlays = pruneDailyPlays(parseKvNumericHash(extResults?.[3]?.result));
     recentEvents = parseKvRecentEvents(extResults?.[4]?.result);
+    djToolsUsage = parseKvNumericHash(extResults?.[5]?.result);
+    djToolsDaily = pruneDailyPlays(parseKvNumericHash(extResults?.[6]?.result));
+    djToolsLastUsedAt = parseHashReply(extResults?.[7]?.result);
+    djToolsRecentEvents = sanitizeDjToolsRecentEvents(
+      (Array.isArray(extResults?.[8]?.result) ? extResults[8].result : []).map((item) => {
+        try {
+          return typeof item === 'string' ? JSON.parse(item) : item;
+        } catch {
+          return null;
+        }
+      })
+    );
   } catch {
     // Keep base snapshot working if extended hash fetch is mocked or unavailable
   }
@@ -642,6 +759,17 @@ async function getKvSnapshot(kv, now = Date.now()) {
     dailyPlays,
     recentEvents,
     activeByTrack,
+    djTools: {
+      usage: djToolsUsage,
+      daily: djToolsDaily,
+      lastUsedAt: djToolsLastUsedAt,
+      recentEvents: djToolsRecentEvents.map(({ toolId, action, label, timestamp }) => ({
+        toolId,
+        action,
+        ...(label ? { label } : {}),
+        timestamp,
+      })),
+    },
     updatedAt: new Date(now).toISOString(),
     storage: 'kv',
   };
@@ -885,6 +1013,64 @@ export async function recordLeave(sessionId, now = Date.now()) {
       }
     } else {
       state.pending.sessionRemovals[cleanSessionId] = now;
+      flushPendingToDiskOnly(state, now);
+    }
+
+    return buildLocalSnapshot(state, now);
+  });
+}
+
+export async function recordDjToolUsage(toolId, action, label = null, now = Date.now()) {
+  const valid = validateDjToolEvent(toolId, action);
+  if (!valid) {
+    throw new Error('Invalid DJ tool event');
+  }
+  const cleanLabel = label ? sanitizeId(label, 120) : null;
+  const usageKey = `${valid.toolId}:${valid.action}`;
+  const dayKey = formatDayKey(now);
+  const isoNow = new Date(now).toISOString();
+  const nonce = Math.random().toString(36).slice(2, 8);
+  const eventRecord = {
+    id: `${usageKey}:${now}:${nonce}`,
+    toolId: valid.toolId,
+    action: valid.action,
+    ...(cleanLabel ? { label: cleanLabel } : {}),
+    timestamp: isoNow,
+  };
+
+  const kv = getKvConfig();
+  if (kv) {
+    try {
+      await runKvPipeline(kv, [
+        ['HINCRBY', DJ_TOOLS_USAGE_KEY, usageKey, 1],
+        ['HINCRBY', DJ_TOOLS_DAILY_KEY, dayKey, 1],
+        ['HSET', DJ_TOOLS_LAST_USED_KEY, valid.toolId, isoNow],
+        ['LPUSH', DJ_TOOLS_RECENT_EVENTS_KEY, JSON.stringify(eventRecord)],
+        ['LTRIM', DJ_TOOLS_RECENT_EVENTS_KEY, 0, RECENT_EVENTS_LIMIT - 1],
+      ]);
+      return await getKvSnapshot(kv, now);
+    } catch {
+      // Fall back to S3/local store
+    }
+  }
+
+  const state = getGlobalState();
+  return withWriteLock(state, async () => {
+    state.pending.djToolsUsage[usageKey] = (state.pending.djToolsUsage[usageKey] || 0) + 1;
+    state.pending.djToolsDaily[dayKey] = (state.pending.djToolsDaily[dayKey] || 0) + 1;
+    state.pending.djToolsLastUsedAt[valid.toolId] = isoNow;
+    state.pending.djToolsRecentEvents = [eventRecord, ...state.pending.djToolsRecentEvents].slice(
+      0,
+      RECENT_EVENTS_LIMIT
+    );
+
+    if (isS3StatsEnabled()) {
+      const flushed = await flushPendingToS3(state, { force: true, now });
+      if (!flushed) {
+        const merged = mergeBaseAndPending(state.base, state.pending, now);
+        persistSnapshotToDisk(state, merged, now);
+      }
+    } else {
       flushPendingToDiskOnly(state, now);
     }
 

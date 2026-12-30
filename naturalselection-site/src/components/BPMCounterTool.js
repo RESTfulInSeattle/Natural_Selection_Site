@@ -14,6 +14,7 @@ import {
   getDelayTimings,
   classifyGenrePocket,
 } from '@/lib/bpmCounter';
+import { trackDjToolUsage } from '@/lib/djToolsStats';
 
 const BPM_LOG_STORAGE_KEY = 'ns-bpm-counter-log';
 
@@ -99,6 +100,18 @@ export default function BPMCounterTool() {
   const genrePocket = classifyGenrePocket(activeBpm);
   const multipliers = getTempoMultipliers(activeBpm);
   const delayTimings = getDelayTimings(activeBpm);
+  const hasTrackedTapSessionRef = useRef(false);
+
+  useEffect(() => {
+    if (tapTimestamps.length < 4) {
+      hasTrackedTapSessionRef.current = false;
+      return;
+    }
+    if (!hasTrackedTapSessionRef.current && tapMetrics.bpm) {
+      hasTrackedTapSessionRef.current = true;
+      trackDjToolUsage('bpm-counter', 'tap-session', `${tapMetrics.bpm.toFixed(1)} BPM`);
+    }
+  }, [tapTimestamps.length, tapMetrics.bpm]);
 
   const effectiveSourceBpm =
     customSourceInput.trim() !== '' ? Number(customSourceInput) : activeBpm;
@@ -256,6 +269,7 @@ export default function BPMCounterTool() {
       // Ignore clipboard permission errors
     }
     setCopiedState(true);
+    trackDjToolUsage('bpm-counter', 'copy-bpm', `${valueText} BPM`);
     if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
     copyTimeoutRef.current = setTimeout(() => setCopiedState(false), 1600);
   };
@@ -284,6 +298,7 @@ export default function BPMCounterTool() {
       }
       return next;
     });
+    trackDjToolUsage('bpm-counter', 'log-bpm', `${entry.bpm} BPM (${entry.label})`);
     setTrackNoteInput('');
   };
 

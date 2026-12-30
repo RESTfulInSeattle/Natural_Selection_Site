@@ -11,7 +11,7 @@ import { getTrackAnalyticsId } from '@/lib/audioStats';
 
 export const dynamic = 'force-dynamic';
 
-function buildLastNDaysSeries(dailyPlays = {}, days = 14, nowMs = Date.now()) {
+function buildLastNDaysSeries(dailyMap = {}, days = 14, nowMs = Date.now(), valueKey = 'plays') {
   const series = [];
   const baseDate = new Date(nowMs);
   for (let i = days - 1; i >= 0; i -= 1) {
@@ -19,10 +19,61 @@ function buildLastNDaysSeries(dailyPlays = {}, days = 14, nowMs = Date.now()) {
     const dayKey = d.toISOString().slice(0, 10);
     series.push({
       date: dayKey,
-      plays: Number(dailyPlays[dayKey]) || 0,
+      [valueKey]: Number(dailyMap[dayKey]) || 0,
     });
   }
   return series;
+}
+
+function buildDjToolsSummary(djTools = {}) {
+  const usage = djTools?.usage || {};
+  const lastUsedAt = djTools?.lastUsedAt || {};
+  const dailySeries = buildLastNDaysSeries(djTools?.daily || {}, 14, Date.now(), 'count');
+  const last7DaysInteractions = dailySeries.slice(-7).reduce((sum, d) => sum + d.count, 0);
+
+  const digThisSearches = Number(usage['dig-this:search']) || 0;
+  const digThisDigs = Number(usage['dig-this:dig']) || 0;
+  const bpmTapSessions = Number(usage['bpm-counter:tap-session']) || 0;
+  const bpmLogs = Number(usage['bpm-counter:log-bpm']) || 0;
+  const bpmCopies = Number(usage['bpm-counter:copy-bpm']) || 0;
+
+  const tools = [
+    {
+      id: 'dig-this',
+      name: 'Dig This',
+      description: 'Crate discovery, artist catalogs, labels & store links',
+      href: '/dj-tools/dig-this',
+      totalUses: digThisSearches + digThisDigs,
+      lastUsedAt: lastUsedAt['dig-this'] || null,
+      metrics: [
+        { key: 'search', label: 'Crate Searches', count: digThisSearches },
+        { key: 'dig', label: 'Deep Digs', count: digThisDigs },
+      ],
+    },
+    {
+      id: 'bpm-counter',
+      name: 'BPM Counter',
+      description: 'Tap tempo, pitch % calculator & crate scratchpad',
+      href: '/dj-tools/bpm-counter',
+      totalUses: bpmTapSessions + bpmLogs + bpmCopies,
+      lastUsedAt: lastUsedAt['bpm-counter'] || null,
+      metrics: [
+        { key: 'tap-session', label: 'Tap Sessions', count: bpmTapSessions },
+        { key: 'log-bpm', label: 'Crate Logs', count: bpmLogs },
+        { key: 'copy-bpm', label: 'BPM Copies', count: bpmCopies },
+      ],
+    },
+  ];
+
+  const totalInteractions = tools.reduce((sum, t) => sum + t.totalUses, 0);
+
+  return {
+    totalInteractions,
+    last7DaysInteractions,
+    dailySeries,
+    tools,
+    recentEvents: Array.isArray(djTools?.recentEvents) ? djTools.recentEvents : [],
+  };
 }
 
 export async function GET(request) {
@@ -158,6 +209,7 @@ export async function GET(request) {
           ...ev,
           trackTitle: trackMap.get(ev.trackId)?.mixTitle || ev.trackId,
         })),
+        djTools: buildDjToolsSummary(stats.djTools),
       },
       { headers: ADMIN_SECURITY_HEADERS }
     );
