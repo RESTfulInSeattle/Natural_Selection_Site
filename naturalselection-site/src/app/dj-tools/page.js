@@ -95,11 +95,11 @@ export default function DJToolsPage() {
                   </span>
                   <span className="text-xs font-mono theme-muted">Crate Discovery Engine</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-extrabold theme-heading">
+                <h2 className="text-xl sm:text-2xl font-extrabold theme-heading">
                   Dig This
                 </h2>
                 <p className="text-sm sm:text-base theme-body mt-1.5 max-w-2xl">
-                  Start with a song you love and branch outward through the artist’s catalog, the record label, Bandcamp pages, and DJ music stores.
+                  Start with a song you love and branch outward through the artist's catalog, the record label, Bandcamp pages, and DJ music stores.
                 </p>
               </div>
 

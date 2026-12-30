@@ -96,7 +96,7 @@ export default function Navigation() {
   }, []);
 
   const getLogo = () => {
-    if (pathname?.startsWith('/dj-services')) {
+    if (pathname?.startsWith('/dj-services') || pathname?.startsWith('/dj-tools')) {
       return {
         src: '/images/ns-deejaying_header_white.png',
         alt: 'Natural Selection Deejaying',

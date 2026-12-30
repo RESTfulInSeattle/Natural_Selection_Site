@@ -53,11 +53,14 @@ export default function DigThisPage() {
 
           {/* Header */}
           <div className="mb-7 text-center sm:text-left">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white drop-shadow-lg mb-2">
+            <h1 className="text-xl sm:text-2xl lg:text-4xl font-extrabold tracking-tight text-white drop-shadow-lg mb-2">
               Dig This
             </h1>
             <p className="text-sm sm:text-base text-slate-200 max-w-3xl drop-shadow-md">
-              Start with any track to trace its artist, record label, BPM mix range, remixers, and aliases—save finds to your Crate Bag, brainstorm sets with your own LLM API key, or connect an AI agent via MCP.
+              Start with any track to trace its artist, record label, BPM mix range, remixers, and aliases.
+            </p>
+            <p>
+              Save finds to your Crate Bag, brainstorm sets with your own LLM API key, or connect an AI agent via MCP.
             </p>
             <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-2">
               {CAPABILITY_PILLS.map((pill) => (
