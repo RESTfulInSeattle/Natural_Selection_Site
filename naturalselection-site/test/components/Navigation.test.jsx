@@ -59,6 +59,25 @@ describe('Navigation component', () => {
     expect(logo).toHaveAttribute('src', '/images/ns-deejaying_header_white.png');
   });
 
+  it('renders DJ services logo when on /dj-tools paths', () => {
+    ['/dj-tools', '/dj-tools/dig-this', '/dj-tools/bpm-counter'].forEach((route) => {
+      mockPathname.mockReturnValue(route);
+
+      const { unmount } = render(
+        <ThemeProvider>
+          <AudioProvider>
+            <Navigation />
+          </AudioProvider>
+        </ThemeProvider>
+      );
+
+      const logo = screen.getByAltText('Natural Selection Deejaying');
+      expect(logo).toBeInTheDocument();
+      expect(logo).toHaveAttribute('src', '/images/ns-deejaying_header_white.png');
+      unmount();
+    });
+  });
+
   it('renders mastering logo when on /mastering path', () => {
     mockPathname.mockReturnValue('/mastering');
 

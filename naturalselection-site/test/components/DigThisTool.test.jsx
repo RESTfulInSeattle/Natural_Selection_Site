@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import DJToolsPage from '@/app/dj-tools/page';
 import DigThisPage from '@/app/dj-tools/dig-this/page';
 import DigThisTool from '@/components/DigThisTool';
@@ -237,8 +237,11 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Dig This' })).toBeInTheDocument();
-    expect(screen.getByText(/Artist & Label Lineage/i)).toBeInTheDocument();
+    expect(screen.getByText(/Artist, Label & Credits Lineage/i)).toBeInTheDocument();
     expect(screen.getByText(/Bandcamp & DJ Record Stores/i)).toBeInTheDocument();
+    expect(screen.getByText(/BPM Mix Windows & Crate Bag/i)).toBeInTheDocument();
+    expect(screen.getByText(/AI Crate Partner \(Your Own Key\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: /Dig This workspace navigation/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /DJ Tools/i })).toHaveAttribute(
       'href',
       '/dj-tools'
@@ -311,12 +314,13 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     // Add active track to Crate Bag, open drawer, copy tracklist, and clear crate
     fireEvent.click(screen.getByRole('button', { name: /\+ Add to Crate/i }));
     expect(screen.getByRole('button', { name: /✓ In Crate Bag/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Crate Bag \(1\)/i })).toBeInTheDocument();
+    const crateBagButtons = screen.getAllByRole('button', { name: /Crate Bag \(1\)/i });
+    expect(crateBagButtons.length).toBeGreaterThanOrEqual(2);
 
-    fireEvent.click(screen.getByRole('button', { name: /Crate Bag \(1\)/i }));
+    fireEvent.click(crateBagButtons[crateBagButtons.length - 1]);
     expect(screen.getByRole('button', { name: /Remove Windowlicker from crate/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear Crate' }));
-    expect(screen.queryByRole('button', { name: /Crate Bag/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Remove Windowlicker from crate/i })).not.toBeInTheDocument();
   });
 
   it('displays API error message gracefully when search fails', async () => {
@@ -392,7 +396,7 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     );
 
     // Click sample crate chip
-    fireEvent.click(screen.getByRole('button', { name: /Inner City – Good Life/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inner City – Good Life' }));
 
     await waitFor(() => {
       expect(screen.getByText(/Uncover the Record Label Imprint/i)).toBeInTheDocument();
@@ -471,7 +475,7 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
 
     // Add AI recommendation to Crate Bag
     fireEvent.click(screen.getByRole('button', { name: /\+ Crate/i }));
-    expect(screen.getByRole('button', { name: /Crate Bag \(1\)/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Crate Bag \(1\)/i }).length).toBeGreaterThanOrEqual(2);
 
     // Clear saved key
     fireEvent.click(screen.getByRole('button', { name: /API Key Settings/i }));
@@ -497,5 +501,23 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Agent Skill \(SKILL\.md\)/i }));
     expect(screen.getByText(/dig-this-dj-crate-digger/i)).toBeInTheDocument();
+  });
+
+  it('uses Quick-Jump workspace navigation to open AI Crate Partner and MCP Server panels', () => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    const nav = screen.getByRole('navigation', { name: /Dig This workspace navigation/i });
+    fireEvent.click(within(nav).getByRole('button', { name: /AI Crate Partner \(BYOK\)/i }));
+    expect(screen.getByText(/Your LLM API Key/i)).toBeInTheDocument();
+
+    fireEvent.click(within(nav).getByRole('button', { name: /MCP Server & Skill/i }));
+    expect(screen.getByText(/Streamable HTTP MCP Endpoint/i)).toBeInTheDocument();
   });
 });

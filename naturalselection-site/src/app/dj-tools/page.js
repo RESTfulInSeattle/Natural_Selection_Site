@@ -11,24 +11,24 @@ export const metadata = {
 
 const DIG_THIS_HIGHLIGHTS = [
   {
-    title: 'More From the Artist',
+    title: 'Label, Credits & Aliases',
     description:
-      'Pull up the artist’s wider discography, EPs, singles, and 30-second audio previews—and chain-dig into any track in one click.',
+      'Uncover record labels, catalog numbers, producers, remixers, and artist aliases—plus BPM ±6%/±8% pitch mix windows and 30-second previews.',
   },
   {
-    title: 'Record Label Imprints',
+    title: 'Bandcamp & 12+ DJ Portals',
     description:
-      'Identify the record label and catalog number behind a release so you can explore sister pressings and labelmates.',
+      'Jump to verified Bandcamp pages alongside Discogs, Beatport, Traxsource, Juno, WhoSampled, NTS Radio, MixesDB, and 1001Tracklists.',
   },
   {
-    title: 'Bandcamp & Underground Stores',
+    title: 'Crate Bag & BYOK AI Partner',
     description:
-      'Surface verified official Bandcamp pages alongside instant crate searches on Bandcamp, Discogs, Beatport, Traxsource, and Juno.',
+      'Save digs to a persistent Crate Bag with CSV/M3U export, or plug in your own OpenAI, Claude, Gemini, or OpenRouter/Ollama key for AI set transitions & vibe search.',
   },
   {
-    title: 'Sonic Neighbors & DJ Tracklists',
+    title: 'MCP Server & Agent Skill',
     description:
-      'Discover related artists, Bandcamp genre tag feeds, and 1001Tracklists club sets to hear what DJs mix before and after the record.',
+      'Connect Antigravity, Cursor, Claude, or Codex directly to /api/mcp/dig-this or download SKILL.md to automate crate digging from any AI agent.',
   },
 ];
 
@@ -95,11 +95,11 @@ export default function DJToolsPage() {
                   </span>
                   <span className="text-xs font-mono theme-muted">Crate Discovery Engine</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-extrabold theme-heading">
+                <h2 className="text-xl sm:text-2xl font-extrabold theme-heading">
                   Dig This
                 </h2>
                 <p className="text-sm sm:text-base theme-body mt-1.5 max-w-2xl">
-                  Start with a song you love and branch outward through the artist’s catalog, the record label, Bandcamp pages, and DJ music stores.
+                  Start with a song you love and branch outward through the artist's catalog, the record label, Bandcamp pages, and DJ music stores.
                 </p>
               </div>
 
