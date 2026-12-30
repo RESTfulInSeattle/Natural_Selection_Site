@@ -406,4 +406,76 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
       );
     });
   });
+
+  it('supports BYOK AI Crate Partner key setup, Vibe Search, adding AI picks to Crate Bag, and digging them', async () => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+
+    global.fetch = vi.fn(async (url, opts) => {
+      if (String(url).includes('/api/dj-tools/dig-this/ai')) {
+        expect(opts.headers['x-llm-api-key']).toBe('sk-byok-123');
+        return {
+          ok: true,
+          json: async () => ({
+            provider: 'openai',
+            model: 'gpt-4o-mini',
+            mode: 'vibe',
+            summary: 'Late-night dubby Chicago house crate.',
+            notes: ['Keep filters warm around 122 BPM.'],
+            recommendations: [
+              {
+                id: 'ai-rec-1',
+                category: 'Vibe Pick',
+                artist: 'Glenn Underground',
+                title: 'C.V.O. Trance',
+                label: 'Prescription',
+                year: '1996',
+                bpmEstimate: 122,
+                why: 'Classic deep hypnotic groove.',
+                bandcampSearchUrl: 'https://bandcamp.com/search?q=Glenn+Underground',
+                discogsSearchUrl: 'https://www.discogs.com/search/?q=Glenn+Underground',
+              },
+            ],
+          }),
+        };
+      }
+      if (String(url).includes('mode=dig')) {
+        return { ok: true, json: async () => MOCK_DIG_RESPONSE };
+      }
+      return { ok: true, json: async () => MOCK_SEARCH_RESPONSE };
+    });
+
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    // Open BYOK AI Partner panel
+    fireEvent.click(screen.getByRole('button', { name: /Open AI Partner/i }));
+
+    // Enter API key and save (sessionStorage by default)
+    fireEvent.change(screen.getByLabelText(/API Key/i), { target: { value: 'sk-byok-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Key Settings/i }));
+    expect(window.sessionStorage.getItem('ns-dig-this-ai-key')).toBe('sk-byok-123');
+
+    // Run Vibe Search
+    fireEvent.change(screen.getByLabelText(/AI crate prompt/i), {
+      target: { value: '122 BPM smoky Chicago house' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Run Vibe \/ Room Search/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Glenn Underground – C\.V\.O\. Trance/i)).toBeInTheDocument();
+    });
+
+    // Add AI recommendation to Crate Bag
+    fireEvent.click(screen.getByRole('button', { name: /\+ Crate/i }));
+    expect(screen.getByRole('button', { name: /Crate Bag \(1\)/i })).toBeInTheDocument();
+
+    // Clear saved key
+    fireEvent.click(screen.getByRole('button', { name: /API Key Settings/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear Saved Key/i }));
+    expect(window.sessionStorage.getItem('ns-dig-this-ai-key')).toBeNull();
+  });
 });

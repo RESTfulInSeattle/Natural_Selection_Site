@@ -100,7 +100,7 @@ While the initial rollout serves media directly from `https://natural-selection-
   - **Session Crate Bag & Exports**: Client-side persistent Crate Bag (`localStorage`) with add/remove from any track or release card, copy tracklist, CSV export, and M3U export.
   - **Dig Trail Breadcrumbs**: Interactive rabbit-hole breadcrumb trail allowing DJs to jump back to earlier tracks in a chain-dig session.
   - **Expanded Underground Portals**: Add WhoSampled, NTS Radio, MixesDB, and RateYourMusic deep-search links alongside Bandcamp, Discogs, Beatport, Traxsource, Juno, and 1001Tracklists.
-- [ ] **Phase 2 — BYOK (Bring Your Own Key) AI Crate Partner**:
+- [x] **Phase 2 — BYOK (Bring Your Own Key) AI Crate Partner**:
   - Stateless `/api/dj-tools/dig-this/ai` proxy supporting OpenAI, Anthropic, Google Gemini, and custom OpenAI-compatible endpoints (OpenRouter, Ollama).
   - Client-only key storage (`sessionStorage` / `localStorage`, never stored or logged server-side).
   - AI digging modes grounded in live `digData`: "Before & After" transition planner, natural-language Vibe/Room search, Label & Scene liner notes, and Crate Bag gap analyzer.

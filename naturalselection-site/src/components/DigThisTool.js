@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAudio } from '@/context/AudioContext';
 import { formatCrateExport } from '@/lib/digThis';
+import DigThisAiPartner from '@/components/DigThisAiPartner';
 
 const HISTORY_STORAGE_KEY = 'ns-dig-this-history';
 const CRATE_STORAGE_KEY = 'ns-dig-this-crate';
@@ -734,6 +735,17 @@ export default function DigThisTool() {
           </nav>
         )}
       </div>
+
+      {/* BYOK AI Crate Partner */}
+      <DigThisAiPartner
+        activeTrack={activeTrack}
+        labels={labels}
+        credits={credits}
+        crateItems={crateItems}
+        isTrackInCrate={isTrackInCrate}
+        onToggleCrateItem={toggleCrateItem}
+        onDigTrack={(title, artist) => runSearch(title, artist, true)}
+      />
 
       {/* Candidate Song Matches Switcher */}
       {matches.length > 1 && (
