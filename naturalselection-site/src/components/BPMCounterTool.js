@@ -47,12 +47,12 @@ function readStoredBpmLog() {
 }
 
 function parseInitialBpm(paramValue) {
-  if (!paramValue) return '124';
+  if (!paramValue) return '120';
   const num = Number(paramValue);
   if (Number.isFinite(num) && num >= MIN_BPM && num <= MAX_BPM) {
     return String(Math.round(num * 100) / 100);
   }
-  return '124';
+  return '120';
 }
 
 export default function BPMCounterTool() {
@@ -88,6 +88,7 @@ export default function BPMCounterTool() {
   const audioCtxRef = useRef(null);
   const logSeqRef = useRef(0);
   const primaryConsoleRef = useRef(null);
+  const tapPadRef = useRef(null);
 
   const tapMetrics = calculateTapMetrics(tapTimestamps, windowSize);
   const parsedReferenceBpm = Number(referenceBpmInput);
@@ -144,12 +145,21 @@ export default function BPMCounterTool() {
     triggerPulse();
   }, [autoResetEnabled, triggerPulse]);
 
+  const focusTapPad = useCallback(() => {
+    tapPadRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    focusTapPad();
+  }, [focusTapPad]);
+
   const handleReset = useCallback(() => {
     setTapTimestamps([]);
     setIsPulseActive(false);
     setIsMetronomeOn(false);
     setMetronomeBeat(0);
-  }, []);
+    focusTapPad();
+  }, [focusTapPad]);
 
   // Global keyboard shortcuts: Space or T to tap, R or Escape to reset
   useEffect(() => {
@@ -166,8 +176,12 @@ export default function BPMCounterTool() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if ((e.code === 'Space' || e.key === ' ' || e.key === 't' || e.key === 'T') && !e.repeat) {
-        // Do not double-fire if user already has focus on a button and presses Space
-        if (tag === 'BUTTON' && (e.code === 'Space' || e.key === ' ')) {
+        // Do not double-fire if user has focus on another button and presses Space
+        if (
+          tag === 'BUTTON' &&
+          e.target !== tapPadRef.current &&
+          (e.code === 'Space' || e.key === ' ')
+        ) {
           return;
         }
         e.preventDefault();
@@ -438,7 +452,7 @@ export default function BPMCounterTool() {
                   )}
                 </div>
 
-                <div className="flex items-baseline justify-between gap-3 my-1">
+                <div className="flex items-center justify-between gap-3 my-1">
                   <div className="flex items-baseline gap-2.5">
                     <div
                       data-testid="active-bpm-display"
@@ -450,6 +464,14 @@ export default function BPMCounterTool() {
                       BPM
                     </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl theme-card-glass border border-slate-900/15 dark:border-white/15 text-xs sm:text-sm font-bold theme-heading hover:opacity-80 transition-opacity touch-manipulation cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Reset
+                  </button>
                 </div>
 
                 {tapMetrics.tapCount === 1 && (
@@ -507,10 +529,11 @@ export default function BPMCounterTool() {
           {/* Interactive Tap Pad & Transport Controls (Directly below BPM Readout on mobile) */}
           <div className="lg:col-span-5 lg:order-1 flex flex-col justify-between gap-2.5 sm:gap-3.5">
             <button
+              ref={tapPadRef}
               type="button"
               onClick={handleTap}
               aria-label="Tap tempo pad"
-              className={`group relative w-full min-h-[152px] sm:min-h-[210px] lg:min-h-[224px] rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center text-center select-none touch-manipulation cursor-pointer transition-all duration-150 border ${
+              className={`group relative w-full min-h-[152px] sm:min-h-[210px] lg:min-h-[224px] rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center text-center select-none touch-manipulation cursor-pointer transition-all duration-150 border focus:outline-none focus:ring-2 focus:ring-cyan-500/70 dark:focus:ring-cyan-400/70 ${
                 isPulseActive
                   ? 'scale-[0.985] bg-cyan-500/20 border-cyan-400/60 shadow-[0_0_36px_rgba(6,182,212,0.28)]'
                   : 'bg-slate-900/6 dark:bg-white/6 hover:bg-slate-900/10 dark:hover:bg-white/10 border-slate-900/15 dark:border-white/20 shadow-lg'
@@ -580,14 +603,7 @@ export default function BPMCounterTool() {
             </button>
 
             {/* Pad Action Controls (Single compact thumb-friendly row on mobile) */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={handleReset}
-                className="px-2.5 sm:px-3.5 py-2.5 min-h-[44px] rounded-xl theme-card-subtle text-xs sm:text-sm font-bold theme-heading hover:opacity-80 transition-opacity touch-manipulation cursor-pointer whitespace-nowrap"
-              >
-                Reset (R)
-              </button>
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setIsMetronomeOn((prev) => !prev)}
@@ -631,7 +647,7 @@ export default function BPMCounterTool() {
                 step="0.01"
                 value={tapMetrics.bpm !== null ? String(tapMetrics.bpm) : referenceBpmInput}
                 onChange={handleReferenceInputChange}
-                placeholder="e.g. 124"
+                placeholder="e.g. 120"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white/85 dark:bg-black/45 border border-slate-900/15 dark:border-white/15 text-sm font-mono tabular-nums theme-heading focus:outline-none focus:ring-2 focus:ring-slate-500 dark:focus:ring-white/40"
               />
             </div>
