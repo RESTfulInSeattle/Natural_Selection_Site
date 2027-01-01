@@ -81,11 +81,13 @@ export default function BPMCounterTool() {
   // Optional Web Audio metronome click state
   const [isMetronomeOn, setIsMetronomeOn] = useState(false);
   const [metronomeBeat, setMetronomeBeat] = useState(0);
+  const [isConsoleInView, setIsConsoleInView] = useState(true);
 
   const pulseTimeoutRef = useRef(null);
   const copyTimeoutRef = useRef(null);
   const audioCtxRef = useRef(null);
   const logSeqRef = useRef(0);
+  const primaryConsoleRef = useRef(null);
 
   const tapMetrics = calculateTapMetrics(tapTimestamps, windowSize);
   const parsedReferenceBpm = Number(referenceBpmInput);
@@ -237,6 +239,20 @@ export default function BPMCounterTool() {
   }, [isMetronomeOn, activeBpm, playMetronomeClick]);
 
   useEffect(() => {
+    const el = primaryConsoleRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsConsoleInView(entry.isIntersecting);
+      },
+      { threshold: 0.15, rootMargin: '-64px 0px 0px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (pulseTimeoutRef.current) clearTimeout(pulseTimeoutRef.current);
       if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
@@ -330,18 +346,171 @@ export default function BPMCounterTool() {
 
   const displayedBeat = isMetronomeOn ? metronomeBeat : tapMetrics.beatInBar;
 
+  const scrollToConsole = () => {
+    primaryConsoleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
+      {/* Sticky Mini BPM + Tap Bar (appears when scrolled past primary console so BPM & Tap stay in view) */}
+      {!isConsoleInView && (
+        <div
+          role="region"
+          aria-label="Pinned BPM readout and quick tap"
+          className="sticky top-[68px] z-30 -mx-1 px-1"
+        >
+          <div className="theme-card-glass rounded-2xl px-3.5 py-2.5 shadow-xl border border-slate-900/15 dark:border-white/20 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={scrollToConsole}
+              className="flex items-baseline gap-2 min-w-0 text-left cursor-pointer"
+              title="Jump back to top console"
+            >
+              <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums tracking-tight theme-heading">
+                {activeBpm ? activeBpm.toFixed(2) : '---.--'}
+              </span>
+              <span className="text-xs font-bold uppercase tracking-wider theme-muted">
+                BPM
+              </span>
+              {activeBpm && (
+                <span className="hidden xs:inline text-[11px] font-mono theme-muted truncate">
+                  ({Math.round(activeBpm)})
+                </span>
+              )}
+            </button>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleTap}
+                className={`px-4 py-2 min-h-[40px] rounded-xl text-xs sm:text-sm font-extrabold tracking-wide select-none touch-manipulation cursor-pointer transition-all ${
+                  isPulseActive
+                    ? 'scale-95 bg-cyan-500 text-slate-950 shadow-[0_0_18px_rgba(6,182,212,0.45)]'
+                    : 'brand-btn-glass'
+                }`}
+              >
+                TAP{displayedBeat > 0 ? ` · ${displayedBeat}/4` : ''}
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                aria-label="Reset tempo from pinned bar"
+                className="px-2.5 py-2 min-h-[40px] rounded-xl theme-card-subtle text-xs font-bold theme-heading hover:opacity-80 touch-manipulation cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Primary Tap Tempo Console & Live Telemetry */}
-      <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
-        <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-          {/* Left: Interactive Tap Pad */}
-          <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+      <div
+        ref={primaryConsoleRef}
+        className="theme-card-glass rounded-2xl p-4 sm:p-6 lg:p-8 scroll-mt-20"
+      >
+        {/* Unified Instrument Deck: BPM Readout directly above Tap Pad on mobile, side-by-side on desktop */}
+        <div className="grid lg:grid-cols-12 gap-3 sm:gap-5 lg:gap-6 items-stretch">
+          {/* Live BPM Readout & Telemetry (First on mobile so thumb tapping below never obscures the BPM value) */}
+          <div className="lg:col-span-7 lg:order-2 flex flex-col justify-between">
+            <div className="theme-card-subtle rounded-2xl p-4 sm:p-6 h-full flex flex-col justify-between">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2 sm:mb-3">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider brand-icon-glass">
+                      {tapMetrics.tapCount >= 2
+                        ? 'Live Tap Measurement'
+                        : tapMetrics.tapCount === 1
+                          ? 'First Beat Captured...'
+                          : 'Reference Tempo'}
+                    </span>
+                    {genrePocket && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
+                        {genrePocket}
+                      </span>
+                    )}
+                  </div>
+
+                  {activeBpm && (
+                    <span className="text-[11px] sm:text-xs font-mono font-bold theme-muted">
+                      Nearest Whole: {Math.round(activeBpm)} BPM
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-baseline justify-between gap-3 my-1">
+                  <div className="flex items-baseline gap-2.5">
+                    <div
+                      data-testid="active-bpm-display"
+                      className="text-5xl sm:text-6xl lg:text-7xl font-extrabold font-mono tabular-nums tracking-tight leading-none theme-heading"
+                    >
+                      {activeBpm ? activeBpm.toFixed(2) : '---.--'}
+                    </div>
+                    <div className="text-base sm:text-xl font-bold uppercase tracking-wider theme-muted">
+                      BPM
+                    </div>
+                  </div>
+                </div>
+
+                {tapMetrics.tapCount === 1 && (
+                  <p className="text-xs text-cyan-700 dark:text-cyan-300 font-medium mt-1.5">
+                    Tap at least one more beat to lock in the tempo...
+                  </p>
+                )}
+              </div>
+
+              {/* Compact 4-Column Telemetry Strip (single row even on iPhone 15 Pro) */}
+              <div className="mt-3 sm:mt-5 pt-3 sm:pt-4 border-t border-slate-900/10 dark:border-white/10 grid grid-cols-4 gap-2 sm:gap-3">
+                <div>
+                  <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider theme-muted truncate">
+                    Taps / Bars
+                  </div>
+                  <div className="text-xs sm:text-base font-bold font-mono tabular-nums theme-heading mt-0.5 truncate">
+                    {tapMetrics.tapCount} {tapMetrics.barCount > 0 ? `(${tapMetrics.barCount} bar)` : ''}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider theme-muted truncate">
+                    Beat Interval
+                  </div>
+                  <div className="text-xs sm:text-base font-bold font-mono tabular-nums theme-heading mt-0.5 truncate">
+                    {tapMetrics.avgIntervalMs
+                      ? `${tapMetrics.avgIntervalMs} ms`
+                      : activeBpm
+                        ? `${(60000 / activeBpm).toFixed(1)} ms`
+                        : '—'}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider theme-muted truncate">
+                    Tap Stability
+                  </div>
+                  <div className="text-xs sm:text-base font-bold font-mono tabular-nums theme-heading mt-0.5">
+                    {tapMetrics.stability !== null ? `${tapMetrics.stability}%` : '—'}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider theme-muted truncate">
+                    Elapsed
+                  </div>
+                  <div className="text-xs sm:text-base font-bold font-mono tabular-nums theme-heading mt-0.5">
+                    {tapMetrics.elapsedSeconds > 0 ? `${tapMetrics.elapsedSeconds}s` : '—'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Tap Pad & Transport Controls (Directly below BPM Readout on mobile) */}
+          <div className="lg:col-span-5 lg:order-1 flex flex-col justify-between gap-2.5 sm:gap-3.5">
             <button
               type="button"
               onClick={handleTap}
               aria-label="Tap tempo pad"
-              className={`group relative w-full min-h-[220px] sm:min-h-[250px] rounded-2xl p-6 flex flex-col items-center justify-center text-center select-none cursor-pointer transition-all duration-150 border ${
+              className={`group relative w-full min-h-[152px] sm:min-h-[210px] lg:min-h-[224px] rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center text-center select-none touch-manipulation cursor-pointer transition-all duration-150 border ${
                 isPulseActive
                   ? 'scale-[0.985] bg-cyan-500/20 border-cyan-400/60 shadow-[0_0_36px_rgba(6,182,212,0.28)]'
                   : 'bg-slate-900/6 dark:bg-white/6 hover:bg-slate-900/10 dark:hover:bg-white/10 border-slate-900/15 dark:border-white/20 shadow-lg'
@@ -349,14 +518,14 @@ export default function BPMCounterTool() {
             >
               {/* Concentric pulse ring */}
               <div
-                className={`w-20 h-20 rounded-full flex items-center justify-center mb-4 border transition-all duration-150 ${
+                className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mb-2 sm:mb-3 border transition-all duration-150 ${
                   isPulseActive
                     ? 'scale-110 bg-cyan-500/25 border-cyan-400 text-cyan-700 dark:text-cyan-200'
                     : 'brand-icon-glass group-hover:scale-105'
                 }`}
               >
                 <svg
-                  className="w-9 h-9"
+                  className="w-6 h-6 sm:w-8 sm:h-8"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -367,17 +536,27 @@ export default function BPMCounterTool() {
                 </svg>
               </div>
 
-              <span className="text-xl sm:text-2xl font-extrabold tracking-tight theme-heading">
+              <span className="text-lg sm:text-2xl font-extrabold tracking-tight theme-heading">
                 TAP BEAT
               </span>
-              <span className="text-xs sm:text-sm theme-muted mt-1.5">
-                Click, tap, or press <kbd className="px-1.5 py-0.5 rounded bg-slate-900/10 dark:bg-white/15 font-mono text-xs">Space</kbd> /{' '}
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-900/10 dark:bg-white/15 font-mono text-xs">T</kbd> on every beat
+              <span className="text-[11px] sm:text-xs theme-muted mt-1">
+                <span className="sm:hidden">Tap rhythmically on every beat</span>
+                <span className="hidden sm:inline">
+                  Click, tap, or press{' '}
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-900/10 dark:bg-white/15 font-mono text-xs">
+                    Space
+                  </kbd>{' '}
+                  /{' '}
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-900/10 dark:bg-white/15 font-mono text-xs">
+                    T
+                  </kbd>{' '}
+                  on every beat
+                </span>
               </span>
 
               {/* 4/4 Bar Beat LEDs */}
               <div
-                className="mt-5 flex items-center gap-2.5"
+                className="mt-3 sm:mt-4 flex items-center gap-2"
                 aria-label="4/4 beat indicator"
               >
                 {[1, 2, 3, 4].map((beatNum) => {
@@ -385,7 +564,7 @@ export default function BPMCounterTool() {
                   return (
                     <div
                       key={beatNum}
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-mono font-bold border transition-all ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-xs font-mono font-bold border transition-all ${
                         isCurrentBeat
                           ? beatNum === 1
                             ? 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-sm scale-105'
@@ -400,211 +579,121 @@ export default function BPMCounterTool() {
               </div>
             </button>
 
-            {/* Pad Action Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="px-4 py-2 rounded-xl theme-card-subtle text-xs sm:text-sm font-bold theme-heading hover:opacity-80 transition-opacity cursor-pointer"
-                >
-                  Reset (R)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsMetronomeOn((prev) => !prev)}
-                  disabled={!activeBpm}
-                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
-                    isMetronomeOn
-                      ? 'bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border border-cyan-500/40'
-                      : 'theme-card-subtle theme-heading hover:opacity-80'
-                  }`}
-                >
-                  {isMetronomeOn ? '■ Stop Click' : '▶ Audition Click'}
-                </button>
-              </div>
-
+            {/* Pad Action Controls (Single compact thumb-friendly row on mobile) */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-2.5 sm:px-3.5 py-2.5 min-h-[44px] rounded-xl theme-card-subtle text-xs sm:text-sm font-bold theme-heading hover:opacity-80 transition-opacity touch-manipulation cursor-pointer whitespace-nowrap"
+              >
+                Reset (R)
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMetronomeOn((prev) => !prev)}
+                disabled={!activeBpm}
+                className={`px-2.5 sm:px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold transition-all touch-manipulation cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                  isMetronomeOn
+                    ? 'bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border border-cyan-500/40'
+                    : 'theme-card-subtle theme-heading hover:opacity-80'
+                }`}
+              >
+                {isMetronomeOn ? '■ Stop Click' : '▶ Audition Click'}
+              </button>
               <button
                 type="button"
                 onClick={handleCopyBpm}
                 disabled={!activeBpm}
-                className="px-3.5 py-2 rounded-xl theme-card-subtle text-xs sm:text-sm font-semibold theme-body hover:opacity-80 transition-opacity cursor-pointer disabled:opacity-50"
+                className="px-2.5 sm:px-3.5 py-2.5 min-h-[44px] rounded-xl theme-card-subtle text-xs sm:text-sm font-semibold theme-body hover:opacity-80 transition-opacity touch-manipulation cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 {copiedState ? 'Copied BPM!' : 'Copy BPM'}
               </button>
             </div>
           </div>
+        </div>
 
-          {/* Right: Precision BPM Readout, Telemetry & Manual Reference */}
-          <div className="lg:col-span-7 flex flex-col justify-between space-y-5">
-            {/* Digital Readout Box */}
-            <div className="theme-card-subtle rounded-2xl p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider brand-icon-glass">
-                    {tapMetrics.tapCount >= 2
-                      ? 'Live Tap Measurement'
-                      : tapMetrics.tapCount === 1
-                        ? 'First Beat Captured...'
-                        : 'Reference Tempo'}
-                  </span>
-                  {genrePocket && (
-                    <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
-                      {genrePocket}
-                    </span>
-                  )}
-                </div>
-
-                {activeBpm && (
-                  <span className="text-xs font-mono font-bold theme-muted">
-                    Nearest Whole: {Math.round(activeBpm)} BPM
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-baseline gap-3 my-1">
-                <div
-                  data-testid="active-bpm-display"
-                  className="text-5xl sm:text-6xl font-extrabold font-mono tracking-tight theme-heading"
-                >
-                  {activeBpm ? activeBpm.toFixed(2) : '---.--'}
-                </div>
-                <div className="text-lg sm:text-xl font-bold uppercase tracking-wider theme-muted">
-                  BPM
-                </div>
-              </div>
-
-              {tapMetrics.tapCount === 1 && (
-                <p className="text-xs text-cyan-700 dark:text-cyan-300 font-medium mt-1">
-                  Tap at least one more beat to lock in the tempo...
-                </p>
-              )}
-
-              {/* 4-Column Telemetry Strip */}
-              <div className="mt-5 pt-4 border-t border-slate-900/10 dark:border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
-                    Taps / Bars
-                  </div>
-                  <div className="text-sm sm:text-base font-bold font-mono theme-heading mt-0.5">
-                    {tapMetrics.tapCount} {tapMetrics.barCount > 0 ? `(${tapMetrics.barCount} bar)` : ''}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
-                    Beat Interval
-                  </div>
-                  <div className="text-sm sm:text-base font-bold font-mono theme-heading mt-0.5">
-                    {tapMetrics.avgIntervalMs
-                      ? `${tapMetrics.avgIntervalMs} ms`
-                      : activeBpm
-                        ? `${(60000 / activeBpm).toFixed(1)} ms`
-                        : '—'}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
-                    Tap Stability
-                  </div>
-                  <div className="text-sm sm:text-base font-bold font-mono theme-heading mt-0.5">
-                    {tapMetrics.stability !== null ? `${tapMetrics.stability}%` : '—'}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider theme-muted">
-                    Elapsed
-                  </div>
-                  <div className="text-sm sm:text-base font-bold font-mono theme-heading mt-0.5">
-                    {tapMetrics.elapsedSeconds > 0 ? `${tapMetrics.elapsedSeconds}s` : '—'}
-                  </div>
-                </div>
-              </div>
+        {/* Lower Console Strip: Direct Reference, Sampling Window & Tempo Presets */}
+        <div className="mt-4 sm:mt-6 pt-4 sm:pt-5 border-t border-slate-900/10 dark:border-white/10 space-y-4">
+          <div className="grid sm:grid-cols-12 gap-3.5 sm:gap-4 items-end">
+            <div className="sm:col-span-4">
+              <label
+                htmlFor="reference-bpm-input"
+                className="block text-xs font-semibold uppercase tracking-wider theme-muted mb-1.5"
+              >
+                Direct Reference BPM
+              </label>
+              <input
+                id="reference-bpm-input"
+                type="number"
+                inputMode="decimal"
+                min={MIN_BPM}
+                max={MAX_BPM}
+                step="0.01"
+                value={tapMetrics.bpm !== null ? String(tapMetrics.bpm) : referenceBpmInput}
+                onChange={handleReferenceInputChange}
+                placeholder="e.g. 124"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/85 dark:bg-black/45 border border-slate-900/15 dark:border-white/15 text-sm font-mono tabular-nums theme-heading focus:outline-none focus:ring-2 focus:ring-slate-500 dark:focus:ring-white/40"
+              />
             </div>
 
-            {/* Sampling Window, Auto-Reset & Direct Reference BPM Input */}
-            <div className="grid sm:grid-cols-12 gap-4 items-end">
-              <div className="sm:col-span-5">
-                <label
-                  htmlFor="reference-bpm-input"
-                  className="block text-xs font-semibold uppercase tracking-wider theme-muted mb-1.5"
-                >
-                  Direct Reference BPM
+            <div className="sm:col-span-8 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider theme-muted">
+                  Averaging Window
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-xs theme-body cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoResetEnabled}
+                    onChange={(e) => setAutoResetEnabled(e.target.checked)}
+                    className="rounded accent-slate-800 dark:accent-cyan-400"
+                  />
+                  <span>Auto-reset after 3s pause</span>
                 </label>
-                <input
-                  id="reference-bpm-input"
-                  type="number"
-                  min={MIN_BPM}
-                  max={MAX_BPM}
-                  step="0.01"
-                  value={tapMetrics.bpm !== null ? String(tapMetrics.bpm) : referenceBpmInput}
-                  onChange={handleReferenceInputChange}
-                  placeholder="e.g. 124"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/85 dark:bg-black/45 border border-slate-900/15 dark:border-white/15 text-sm font-mono theme-heading focus:outline-none focus:ring-2 focus:ring-slate-500 dark:focus:ring-white/40"
-                />
               </div>
 
-              <div className="sm:col-span-7 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider theme-muted">
-                    Averaging Window
-                  </span>
-                  <label className="inline-flex items-center gap-1.5 text-xs theme-body cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={autoResetEnabled}
-                      onChange={(e) => setAutoResetEnabled(e.target.checked)}
-                      className="rounded accent-slate-800 dark:accent-cyan-400"
-                    />
-                    <span>Auto-reset after 3s pause</span>
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  {WINDOW_OPTIONS.map((opt) => {
-                    const isSelected = windowSize === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setWindowSize(opt.value)}
-                        className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                          isSelected
-                            ? 'brand-pill-active'
-                            : 'theme-card-subtle theme-body hover:opacity-80'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="grid grid-cols-3 gap-2">
+                {WINDOW_OPTIONS.map((opt) => {
+                  const isSelected = windowSize === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setWindowSize(opt.value)}
+                      className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all touch-manipulation cursor-pointer ${
+                        isSelected
+                          ? 'brand-pill-active'
+                          : 'theme-card-subtle theme-body hover:opacity-80'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
+          </div>
 
-            {/* Quick Genre Tempo Presets */}
-            <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 flex flex-wrap items-center gap-2 text-xs">
-              <span className="theme-muted font-semibold">Tempo presets:</span>
-              {PRESET_BPMS.map((preset) => (
-                <button
-                  key={preset.bpm}
-                  type="button"
-                  onClick={() => handlePresetSelect(preset.bpm)}
-                  className="px-3 py-1.5 rounded-full theme-card-subtle theme-body hover:opacity-80 transition-opacity cursor-pointer"
-                >
-                  <span className="font-mono font-bold">{preset.bpm}</span> · {preset.tag}
-                </button>
-              ))}
-            </div>
+          {/* Quick Genre Tempo Presets */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+            <span className="theme-muted font-semibold mr-1">Tempo presets:</span>
+            {PRESET_BPMS.map((preset) => (
+              <button
+                key={preset.bpm}
+                type="button"
+                onClick={() => handlePresetSelect(preset.bpm)}
+                className="px-2.5 sm:px-3 py-1.5 rounded-full theme-card-subtle theme-body hover:opacity-80 transition-opacity touch-manipulation cursor-pointer"
+              >
+                <span className="font-mono font-bold">{preset.bpm}</span> · {preset.tag}
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
       {/* Cross-Genre Tempo Multipliers (Half-Time / Poly / Double-Time) */}
       {multipliers.length > 0 && (
-        <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
+        <div className="theme-card-glass rounded-2xl p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div>
               <h2 className="text-xl font-bold theme-heading">
@@ -656,9 +745,9 @@ export default function BPMCounterTool() {
       )}
 
       {/* Two-Column DJ Pitch Calculator + Crate BPM Scratchpad */}
-      <div className="grid lg:grid-cols-12 gap-8">
+      <div className="grid lg:grid-cols-12 gap-5 sm:gap-8">
         {/* Turntable & CDJ Pitch Fader Calculator */}
-        <div className="lg:col-span-7 theme-card-glass rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="lg:col-span-7 theme-card-glass rounded-2xl p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
           <div>
             <h2 className="text-xl font-bold theme-heading mb-1">
               Turntable &amp; CDJ Pitch Calculator
@@ -845,7 +934,7 @@ export default function BPMCounterTool() {
         </div>
 
         {/* Crate BPM Scratchpad / Session Log */}
-        <div className="lg:col-span-5 theme-card-glass rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-5">
+        <div className="lg:col-span-5 theme-card-glass rounded-2xl p-4 sm:p-6 lg:p-8 flex flex-col justify-between space-y-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -947,7 +1036,7 @@ export default function BPMCounterTool() {
 
       {/* Beat FX, Delay & Loop Subdivision Timing Reference */}
       {delayTimings.length > 0 && (
-        <div className="theme-card-glass rounded-2xl p-6 sm:p-8">
+        <div className="theme-card-glass rounded-2xl p-4 sm:p-6 lg:p-8">
           <div className="mb-5">
             <h2 className="text-xl font-bold theme-heading mb-1">
               Beat FX, Delay &amp; Loop Timing Chart ({activeBpm} BPM)
