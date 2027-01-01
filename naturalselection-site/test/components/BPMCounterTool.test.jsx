@@ -241,4 +241,59 @@ describe('BPM Counter Pages & BPMCounterTool Component', () => {
     unmount();
     vi.useRealTimers();
   });
+
+  it('shows pinned sticky BPM + Tap bar when primary console scrolls out of view', () => {
+    const originalIO = window.IntersectionObserver;
+    let observerCallback;
+    window.IntersectionObserver = class MockIntersectionObserver {
+      constructor(cb) {
+        observerCallback = cb;
+      }
+      observe() {}
+      disconnect() {}
+    };
+
+    try {
+      render(<BPMCounterTool />);
+
+      // Not shown while primary console is in view
+      expect(
+        screen.queryByRole('region', { name: /Pinned BPM readout and quick tap/i })
+      ).not.toBeInTheDocument();
+
+      // Simulate scrolling past the primary console
+      act(() => {
+        observerCallback([{ isIntersecting: false }]);
+      });
+
+      const pinnedBar = screen.getByRole('region', {
+        name: /Pinned BPM readout and quick tap/i,
+      });
+      expect(pinnedBar).toBeInTheDocument();
+
+      // Tapping from the pinned bar measures 120.00 BPM
+      const pinnedTapBtn = screen.getByRole('button', { name: /^TAP/ });
+      fireEvent.click(pinnedTapBtn);
+      fakeNow += 500;
+      fireEvent.click(pinnedTapBtn);
+
+      expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('120.00');
+
+      // Resetting from the pinned bar works
+      fireEvent.click(
+        screen.getByRole('button', { name: /Reset tempo from pinned bar/i })
+      );
+      expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('124.00');
+
+      // Scrolling back up hides the pinned bar
+      act(() => {
+        observerCallback([{ isIntersecting: true }]);
+      });
+      expect(
+        screen.queryByRole('region', { name: /Pinned BPM readout and quick tap/i })
+      ).not.toBeInTheDocument();
+    } finally {
+      window.IntersectionObserver = originalIO;
+    }
+  });
 });

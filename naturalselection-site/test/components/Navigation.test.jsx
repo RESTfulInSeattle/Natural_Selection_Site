@@ -60,7 +60,7 @@ describe('Navigation component', () => {
   });
 
   it('renders DJ services logo when on /dj-tools paths', () => {
-    ['/dj-tools', '/dj-tools/dig-this', '/dj-tools/bpm-counter'].forEach((route) => {
+    ['/dj-tools', '/dj-tools/dig-this', '/dj-tools/bpm-counter', '/dj-tools/playlist-to-crate'].forEach((route) => {
       mockPathname.mockReturnValue(route);
 
       const { unmount } = render(
@@ -321,10 +321,15 @@ describe('Navigation component', () => {
       'href',
       '/dj-tools/bpm-counter'
     );
+    expect(screen.getByRole('link', { name: 'Playlist to Crate' })).toHaveAttribute(
+      'href',
+      '/dj-tools/playlist-to-crate'
+    );
 
     fireEvent.mouseLeave(dropdownContainer);
     expect(screen.queryByRole('link', { name: 'Dig This' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'BPM Counter' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Playlist to Crate' })).not.toBeInTheDocument();
 
     const toggleBtn = screen.getByText('Open main menu').closest('button');
     act(() => {
@@ -337,6 +342,10 @@ describe('Navigation component', () => {
     expect(screen.getByRole('link', { name: 'BPM Counter' })).toHaveAttribute(
       'href',
       '/dj-tools/bpm-counter'
+    );
+    expect(screen.getByRole('link', { name: 'Playlist to Crate' })).toHaveAttribute(
+      'href',
+      '/dj-tools/playlist-to-crate'
     );
   });
 });

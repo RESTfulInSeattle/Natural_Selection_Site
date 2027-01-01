@@ -1,8 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import DJServicesMixes from "@/components/DJServicesMixes";
 import { getDJEventPhotos } from "@/lib/djGallery";
-import TabbedEventGallery from "@/components/TabbedEventGallery";
+import DJServicesTabs from "@/components/DJServicesTabs";
+import YelpReviewsGallery from "@/components/YelpReviewsGallery";
+
+export const metadata = {
+  title: "DJ Services | Natural Selection",
+  description:
+    "Professional event DJ services in Seattle for weddings, corporate events, nightclubs, fundraisers, and festivals. Explore event photos, sample DJ mixes, scalable audio & lighting equipment, and an interactive event planner.",
+};
 
 export default function DJServices() {
   const eventCategories = getDJEventPhotos();
@@ -10,7 +16,7 @@ export default function DJServices() {
   return (
     <div className="min-h-screen theme-page relative overflow-x-hidden">
       {/* Flowing Hero Ballroom Background */}
-      <div className="absolute inset-x-0 top-0 h-[620px] sm:h-[720px] md:h-[860px] overflow-hidden pointer-events-none select-none">
+      <div className="absolute inset-x-0 top-0 h-[560px] sm:h-[640px] md:h-[720px] overflow-hidden pointer-events-none select-none">
         <Image
           src="/images/pages/dj-services/dj-ballroom-hero.jpg"
           alt="Natural Selection DJ looking out over ballroom and Puget Sound"
@@ -30,17 +36,17 @@ export default function DJServices() {
       {/* Foreground Content */}
       <div className="relative z-10">
         {/* Hero Header */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-12 pb-4 sm:pt-14 sm:pb-12">
-          <h1 className="mb-8 text-xl sm:text-xl md:text-1xl lg:text-2xl font-extrabold mb-3 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-12 pb-6 sm:pt-14 sm:pb-10">
+          <h1 className="text-xl sm:text-2xl md:text-43l font-extrabold mb-4 tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
             A great DJ plays the right song at the right time
           </h1>
-          <p className="text-base sm:text-lg md:text-lg lg:text-lg text-slate-200 max-w-3xl mx-auto mb-8 font-normal leading-relaxed drop-shadow-md">
-            With 28 years of experience across nightclubs, weddings, corporate events, fundraisers, 
+          <p className="text-base sm:text-lg text-slate-200 max-w-3xl mx-auto mb-7 font-normal leading-relaxed drop-shadow-md">
+            With 28 years of experience across nightclubs, weddings, corporate events, fundraisers,
             lounges, casinos, and outdoor races, Dave Clayton brings the expertise and passion to make your event a success.
           </p>
-          <div className="flex flex-col sm:flex-row gap-2 justify-center items-center">
-            <Link 
-              href="/contact" 
+          <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+            <Link
+              href="/contact"
               className="inline-block brand-btn-glass-hero px-8 py-3.5 rounded-xl font-semibold"
             >
               Get Quote
@@ -49,114 +55,31 @@ export default function DJServices() {
         </div>
 
         {/* Main Content */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-14">
+          {/* Primary Tabbed Showcase: Image Gallery, Sample DJ Mixes, Equipment */}
+          <DJServicesTabs eventCategories={eventCategories} />
 
-          {/* Event Experience Tabbed Gallery */}
-          <TabbedEventGallery categories={eventCategories} />
+          {/* Browsable Yelp Client Reviews Gallery */}
+          <YelpReviewsGallery />
 
-          {/* Sample DJ Mixes (S3 Audio) */}
-          <DJServicesMixes />
-          {/* Service Description */}
-          <div className="theme-card-glass rounded-2xl p-6 sm:p-8 mb-8 text-center">
-            <h2 className="text-xl font-bold mb-4 theme-heading">Professional DJ Services</h2>
-            <p className="text theme-body leading-relaxed">
-              No event and crowd are the same. You need a seasoned professional to both keep the event on schedule, 
-              and the crowd entertained with music that speaks to them.
+          {/* Call to Action */}
+          <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
+            <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">
+              Ready to Book Your Event?
+            </h2>
+            <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
+              Get a personalized quote for your event. Call, text, or use our contact form.
             </p>
-          </div>
-        {/* Equipment & Capabilities */}
-        <div className="theme-card-glass rounded-2xl p-5 sm:p-8 mb-14">
-          <h2 className="text-xl md:text-xl font-bold mb-4 text-center theme-heading">Equipment & Capabilities</h2>
-          <p className="text-center theme-body leading-relaxed mb-4">
-            Sound and lighting can be scaled up and down to your needs and venue size.
-          </p>
-          <div className="grid md:grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
-
-            {/* Audio Equipment */}
-            <div className="theme-card-subtle rounded-xl p-4 sm:p-6">
-              <h3 className="text font-bold mb-4 theme-heading flex items-center">
-
-                Audio Systems
-              </h3>
-              <ul className="space-y-3 theme-body">
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  2 Simultaneous wireless microphones (handheld, lapel, or combination)
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  3 Separate audio zones for ceremony, cocktail, and reception
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Subwoofer reinforced venue sound system
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Digital audio processing adapted to venue acoustics
-                </li>
-              </ul>
-            </div>
-
-            {/* Lighting */}
-            <div className="theme-card-subtle rounded-xl p-4 sm:p-6">
-              <h3 className="text font-bold mb-4 theme-heading flex items-center">
-                Lighting Systems
-              </h3>
-              <ul className="space-y-3 theme-body">
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Dance lighting that moves to the beat of the music
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Static or color-changing up-lighting
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Atmosphere enhancement for any venue
-                </li>
-                <li className="flex items-start">
-                  <span className="theme-heading mr-3 font-bold">✓</span>
-                  Scalable to venue size and requirements
-                </li>
-              </ul>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link
+                href="/contact"
+                className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
+              >
+                Get Quote
+              </Link>
             </div>
           </div>
         </div>
-        {/* Yelp Testimonial Link */}
-        <div className="mb-14">
-          <div className="theme-card-glass rounded-2xl p-6 text-center">
-            <a 
-              href="http://yelp.com/biz/natural-selection-seattle" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="inline-flex items-center theme-heading hover:opacity-75 font-medium transition-opacity"
-            >
-              Check out Natural Selection on Yelp
-              <svg className="w-4 h-4 ml-1.5" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd"/>
-              </svg>
-            </a>
-          </div>
-        </div>
-
-        {/* Call to Action */}
-        <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4 tracking-tight theme-heading">Ready to Book Your Event?</h2>
-          <p className="text-base md:text-lg theme-muted mb-8 max-w-2xl mx-auto">
-            Get a personalized quote for your event. Call, text, or use our contact form.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link 
-              href="/contact" 
-              className="inline-block brand-btn-glass px-8 py-3.5 rounded-xl font-bold"
-            >
-              Get Quote
-            </Link>
-          </div>
-        </div>
-      </div>
       </div>
     </div>
   );

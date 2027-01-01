@@ -1,0 +1,1837 @@
+const USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 100;
+const playlistCache = new Map();
+const itunesCache = new Map();
+const storeLookupCache = new Map();
+
+export const MAX_PLAYLIST_TRACKS = 100;
+
+export const STORE_CATALOG = [
+  {
+    id: 'beatport',
+    name: 'Beatport',
+    formats: 'MP3 / AIFF / WAV',
+    supportsApiCart: true,
+    cartModeLabel: 'API Batch Cart',
+    cartNote:
+      'Supports direct batch add-to-cart via Beatport API v4 using your Beatport OAuth Bearer token, or batch tab launch.',
+    accent: 'emerald',
+  },
+  {
+    id: 'bandcamp',
+    name: 'Bandcamp',
+    formats: 'MP3 / FLAC / WAV / AIFF',
+    supportsApiCart: false,
+    cartModeLabel: 'Batch Tab Queue',
+    cartNote:
+      'Bandcamp does not offer a public consumer cart API. Use Batch Open Tabs to queue selected tracks for purchase.',
+    accent: 'cyan',
+  },
+  {
+    id: 'traxsource',
+    name: 'Traxsource',
+    formats: 'MP3 / WAV / AIFF',
+    supportsApiCart: false,
+    cartModeLabel: 'Batch Tab Queue',
+    cartNote:
+      'Traxsource does not expose a public cart API. Use Batch Open Tabs to add tracks into your Traxsource cart.',
+    accent: 'blue',
+  },
+  {
+    id: 'itunes',
+    name: 'iTunes / Apple',
+    formats: 'AAC 256kbps',
+    supportsApiCart: false,
+    cartModeLabel: 'Verified Direct Buy',
+    cartNote:
+      'Direct store links and live track pricing are resolved via the Apple iTunes Search API. Open selected tracks in batches.',
+    accent: 'pink',
+  },
+  {
+    id: 'qobuz',
+    name: 'Qobuz',
+    formats: 'MP3 / FLAC / Hi-Res',
+    supportsApiCart: false,
+    cartModeLabel: 'Batch Tab Queue',
+    cartNote:
+      'Qobuz has no public consumer cart API. Use Batch Open Tabs to purchase lossless or MP3 downloads.',
+    accent: 'indigo',
+  },
+  {
+    id: '7digital',
+    name: '7digital',
+    formats: 'MP3 / FLAC',
+    supportsApiCart: false,
+    cartModeLabel: 'Batch Tab Queue',
+    cartNote:
+      '7digital consumer cart API requires partner licensing. Use Batch Open Tabs to buy MP3/FLAC tracks.',
+    accent: 'violet',
+  },
+  {
+    id: 'amazon',
+    name: 'Amazon Music',
+    formats: 'MP3 256kbps',
+    supportsApiCart: false,
+    cartModeLabel: 'Batch Tab Queue',
+    cartNote:
+      'Amazon Digital Music does not expose a public MP3 cart API. Use Batch Open Tabs to purchase MP3 downloads.',
+    accent: 'amber',
+  },
+  {
+    id: 'bleep',
+    name: 'Bleep',
+    formats: 'MP3 / WAV / FLAC',
+    supportsApiCart: false,
+    cartModeLabel: 'Batch Tab Queue',
+    cartNote:
+      'Bleep has no public cart API. Use Batch Open Tabs for independent electronic MP3/WAV/FLAC downloads.',
+    accent: 'slate',
+  },
+  {
+    id: 'discogs',
+    name: 'Discogs',
+    formats: 'Vinyl / CD / Digital',
+    supportsApiCart: false,
+    cartModeLabel: 'Marketplace Queue',
+    cartNote:
+      'Discogs Marketplace does not allow third-party batch cart insertion. Use Batch Open Tabs to hunt releases.',
+    accent: 'zinc',
+  },
+];
+
+export const STORE_MAP = Object.fromEntries(
+  STORE_CATALOG.map((store) => [store.id, store])
+);
+
+export function clearPlaylistToCrateCache() {
+  playlistCache.clear();
+  itunesCache.clear();
+  storeLookupCache.clear();
+}
+
+function normalizeForMatch(value = '') {
+  return decodeHtmlEntities(String(value || ''))
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(
+      /\s*[\(\[]\s*(?:original\s*mix|extended\s*mix|radio\s*edit|club\s*mix|remaster(?:ed)?(?:\s*\d{4})?|feat\.?[^\)\]]*|ft\.?[^\)\]]*)\s*[\)\]]/gi,
+      ''
+    )
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenOverlapScore(a = '', b = '') {
+  const tokensA = new Set(a.split(' ').filter((t) => t.length >= 2));
+  const tokensB = new Set(b.split(' ').filter((t) => t.length >= 2));
+  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+  let shared = 0;
+  for (const t of tokensA) {
+    if (tokensB.has(t)) shared += 1;
+  }
+  return shared / Math.min(tokensA.size, tokensB.size);
+}
+
+/**
+ * Strictly verifies whether a candidate store listing matches the target track's
+ * title and artist so we never attach unrelated search results as "verified".
+ */
+export function isTrackMatch(
+  targetTitle = '',
+  targetArtist = '',
+  candidateTitle = '',
+  candidateArtist = ''
+) {
+  const normTargetTitle = normalizeForMatch(targetTitle);
+  const normCandTitle = normalizeForMatch(candidateTitle);
+  if (!normTargetTitle || !normCandTitle) return false;
+
+  const titleMatches =
+    normCandTitle === normTargetTitle ||
+    (normTargetTitle.length >= 4 && normCandTitle.includes(normTargetTitle)) ||
+    (normCandTitle.length >= 4 && normTargetTitle.includes(normCandTitle)) ||
+    tokenOverlapScore(normTargetTitle, normCandTitle) >= 0.75;
+
+  if (!titleMatches) return false;
+
+  const normTargetArtist = normalizeForMatch(targetArtist);
+  if (!normTargetArtist || normTargetArtist === 'unknown artist') {
+    return true;
+  }
+
+  const normCandArtist = normalizeForMatch(candidateArtist);
+  if (!normCandArtist) return false;
+
+  return (
+    normCandArtist === normTargetArtist ||
+    (normTargetArtist.length >= 3 && normCandArtist.includes(normTargetArtist)) ||
+    (normCandArtist.length >= 3 && normTargetArtist.includes(normCandArtist)) ||
+    tokenOverlapScore(normTargetArtist, normCandArtist) >= 0.6
+  );
+}
+
+function getCached(cache, key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    cache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCached(cache, key, value) {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey) cache.delete(oldestKey);
+  }
+  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+}
+
+function decodeHtmlEntities(str = '') {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#x27;/gi, "'")
+    .replace(/&#x2F;/gi, '/')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
+}
+
+/**
+ * Validates and classifies a Spotify, Apple Music, or SoundCloud playlist/album URL.
+ * Enforces strict hostname allowlisting to prevent SSRF.
+ */
+export function parsePlaylistUrl(rawInput = '') {
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed) {
+    return { valid: false, error: 'Please paste a Spotify, Apple Music, or SoundCloud playlist URL.' };
+  }
+
+  // Handle spotify:playlist:<id> or spotify:album:<id> URIs
+  const spotifyUriMatch = trimmed.match(/^spotify:(playlist|album):([A-Za-z0-9]{10,40})$/i);
+  if (spotifyUriMatch) {
+    const kind = spotifyUriMatch[1].toLowerCase();
+    const id = spotifyUriMatch[2];
+    return {
+      valid: true,
+      platform: 'spotify',
+      kind,
+      id,
+      normalizedUrl: `https://open.spotify.com/${kind}/${id}`,
+    };
+  }
+
+  let parsed;
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    parsed = new URL(withProtocol);
+  } catch {
+    return {
+      valid: false,
+      error: 'That does not look like a valid URL. Paste a full Spotify, Apple Music, or SoundCloud link.',
+    };
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { valid: false, error: 'Only HTTP/HTTPS playlist links are supported.' };
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const pathSegments = parsed.pathname.split('/').filter(Boolean);
+
+  // Spotify
+  if (host === 'open.spotify.com' || host === 'play.spotify.com') {
+    // Handles /playlist/:id, /embed/playlist/:id, /intl-en/playlist/:id, /album/:id
+    const idx = pathSegments.findIndex((seg) => seg === 'playlist' || seg === 'album');
+    const id = idx >= 0 ? pathSegments[idx + 1] : null;
+    if (id && /^[A-Za-z0-9]{10,40}$/.test(id)) {
+      const kind = pathSegments[idx];
+      return {
+        valid: true,
+        platform: 'spotify',
+        kind,
+        id,
+        normalizedUrl: `https://open.spotify.com/${kind}/${id}`,
+      };
+    }
+    return {
+      valid: false,
+      error: 'Please paste a Spotify playlist or album link (e.g. open.spotify.com/playlist/...).',
+    };
+  }
+
+  // Apple Music
+  if (host === 'music.apple.com' || host === 'embed.music.apple.com') {
+    const hasPlaylist = pathSegments.includes('playlist');
+    const hasAlbum = pathSegments.includes('album');
+    if (hasPlaylist || hasAlbum) {
+      const kind = hasPlaylist ? 'playlist' : 'album';
+      const id = pathSegments[pathSegments.length - 1] || '';
+      return {
+        valid: true,
+        platform: 'apple-music',
+        kind,
+        id,
+        normalizedUrl: `https://music.apple.com${parsed.pathname}`,
+      };
+    }
+    return {
+      valid: false,
+      error: 'Please paste an Apple Music playlist or album link (e.g. music.apple.com/us/playlist/...).',
+    };
+  }
+
+  // SoundCloud
+  if (
+    host === 'soundcloud.com' ||
+    host === 'm.soundcloud.com' ||
+    host === 'on.soundcloud.com'
+  ) {
+    if (pathSegments.length === 0) {
+      return {
+        valid: false,
+        error: 'Please paste a specific SoundCloud playlist/set or track link.',
+      };
+    }
+    const kind = pathSegments.includes('sets')
+      ? 'playlist'
+      : host === 'on.soundcloud.com'
+        ? 'shortlink'
+        : 'track';
+    return {
+      valid: true,
+      platform: 'soundcloud',
+      kind,
+      id: pathSegments.join('/'),
+      normalizedUrl: `https://${host}${parsed.pathname}${parsed.search}`,
+    };
+  }
+
+  return {
+    valid: false,
+    error: 'Unsupported link. Paste a Spotify, Apple Music, or SoundCloud playlist URL (or switch to Paste Tracklist).',
+  };
+}
+
+/**
+ * Cleans up a track title & artist for accurate DJ store search matching.
+ * Strips noise like "[FREE DL]", "(Official Audio)", "Premiere:", etc.
+ */
+export function cleanTrackForStoreSearch(rawTitle = '', rawArtist = '') {
+  let title = decodeHtmlEntities(String(rawTitle || '')).trim();
+  let artist = decodeHtmlEntities(String(rawArtist || '')).trim();
+
+  // Remove common SoundCloud/YouTube prefixes like "PREMIERE: " or "[Premiere] "
+  title = title
+    .replace(/^(?:\[[^\]]*premiere[^\]]*\]|\([^)]*premiere[^)]*\)|premiere\s*[:|-])\s*/i, '')
+    .replace(/\[(?:free\s*d\/?l|free\s*download|out\s*now|official\s*(?:audio|video|lyric\s*video)|hd|hq|full\s*track)[^\]]*\]/gi, '')
+    .replace(/\((?:free\s*d\/?l|free\s*download|out\s*now|official\s*(?:audio|video|lyric\s*video))\)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  // If no artist was provided, or SoundCloud title contains "Artist - Track", split it
+  const dashMatch = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (dashMatch && (!artist || title.length > 6)) {
+    const left = dashMatch[1].trim();
+    const right = dashMatch[2].trim();
+    if (!artist) {
+      artist = left;
+      title = right;
+    } else if (
+      left.toLowerCase() !== artist.toLowerCase() &&
+      left.length >= 2 &&
+      right.length >= 2 &&
+      !left.toLowerCase().includes('mix') &&
+      !left.toLowerCase().includes('edit')
+    ) {
+      // Often SoundCloud uploaders are labels/channels while title is "Real Artist - Track"
+      artist = left;
+      title = right;
+    }
+  }
+
+  // Strip "(feat. ...)" / "ft. ..." for cleaner search query while keeping mix info if short
+  const searchTitle = title
+    .replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring)\s+[^\)\]]+[\)\]]/gi, '')
+    .replace(/\s+(?:feat\.?|ft\.?|featuring)\s+.+$/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  const searchArtist = artist
+    .split(/\s*[,&]\s*|\s+(?:feat\.?|ft\.?|featuring|x)\s+/i)[0]
+    .trim() || artist;
+
+  const searchQuery = [searchArtist, searchTitle].filter(Boolean).join(' ').trim();
+
+  return {
+    title: title || rawTitle.trim(),
+    artist: artist || rawArtist.trim(),
+    searchTitle: searchTitle || title,
+    searchArtist: searchArtist || artist,
+    searchQuery: searchQuery || title,
+  };
+}
+
+/**
+ * Parses a pasted plain-text tracklist (one track per line: "Artist - Title" or "1. Artist - Title").
+ */
+export function parseManualTracklist(rawText = '') {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const tracks = [];
+  for (const line of lines) {
+    // Strip leading track numbers like "01. ", "1) ", "1 - "
+    const stripped = line.replace(/^\d{1,3}\s*[.)]\s+/, '').trim();
+    if (!stripped || stripped.length < 2) continue;
+
+    const cleaned = cleanTrackForStoreSearch(stripped, '');
+    tracks.push({
+      index: tracks.length + 1,
+      id: `manual-${tracks.length + 1}`,
+      title: cleaned.title,
+      artist: cleaned.artist || 'Unknown Artist',
+      searchTitle: cleaned.searchTitle,
+      searchArtist: cleaned.searchArtist,
+      searchQuery: cleaned.searchQuery,
+      album: null,
+      durationMs: null,
+      artworkUrl: null,
+      sourceUrl: null,
+      directPurchaseUrl: null,
+    });
+
+    if (tracks.length >= MAX_PLAYLIST_TRACKS) break;
+  }
+
+  return tracks;
+}
+
+/**
+ * Formats milliseconds into M:SS.
+ */
+export function formatDurationMs(ms) {
+  const num = Number(ms);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const totalSec = Math.round(num / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+/**
+ * Builds purchase links across major DJ MP3/lossless stores for a track,
+ * incorporating any verified direct URLs & pricing discovered via iTunes, SoundCloud, or Beatport API.
+ */
+export function buildStoreOptionsForTrack(track, enrichment = {}) {
+  const query = track.searchQuery || `${track.artist || ''} ${track.title || ''}`.trim();
+  const encoded = encodeURIComponent(query);
+
+  const itunes = enrichment.itunes || null;
+  const beatport = enrichment.beatport || null;
+  const bandcamp = enrichment.bandcamp || null;
+  const traxsource = enrichment.traxsource || null;
+  const qobuz = enrichment.qobuz || null;
+  const directUrl = track.directPurchaseUrl || null;
+
+  let directStoreId = null;
+  if (directUrl) {
+    try {
+      const host = new URL(directUrl).hostname.toLowerCase();
+      if (host.includes('bandcamp.com')) directStoreId = 'bandcamp';
+      else if (host.includes('beatport.com')) directStoreId = 'beatport';
+      else if (host.includes('traxsource.com')) directStoreId = 'traxsource';
+      else if (host.includes('apple.com')) directStoreId = 'itunes';
+      else if (host.includes('qobuz.com')) directStoreId = 'qobuz';
+      else if (host.includes('7digital.com')) directStoreId = '7digital';
+      else if (host.includes('amazon.')) directStoreId = 'amazon';
+      else if (host.includes('bleep.com')) directStoreId = 'bleep';
+      else if (host.includes('discogs.com')) directStoreId = 'discogs';
+    } catch {
+      directStoreId = null;
+    }
+  }
+
+  return [
+    {
+      storeId: 'beatport',
+      name: 'Beatport',
+      formats: 'MP3 / AIFF / WAV',
+      url:
+        beatport?.url ||
+        (directStoreId === 'beatport' ? directUrl : null) ||
+        `https://www.beatport.com/search?q=${encoded}`,
+      verified: Boolean(beatport?.url || directStoreId === 'beatport'),
+      price: beatport?.price ?? null,
+      currency: beatport?.currency || null,
+      beatportTrackId: beatport?.trackId || null,
+      supportsApiCart: true,
+    },
+    {
+      storeId: 'bandcamp',
+      name: 'Bandcamp',
+      formats: 'MP3 / FLAC / WAV',
+      url:
+        bandcamp?.url ||
+        (directStoreId === 'bandcamp' ? directUrl : null) ||
+        `https://bandcamp.com/search?q=${encoded}&item_type=t`,
+      verified: Boolean(bandcamp?.url || directStoreId === 'bandcamp'),
+      price: bandcamp?.price ?? null,
+      currency: bandcamp?.currency || null,
+      supportsApiCart: false,
+    },
+    {
+      storeId: 'traxsource',
+      name: 'Traxsource',
+      formats: 'MP3 / WAV / AIFF',
+      url:
+        traxsource?.url ||
+        (directStoreId === 'traxsource' ? directUrl : null) ||
+        `https://www.traxsource.com/search?term=${encoded}`,
+      verified: Boolean(traxsource?.url || directStoreId === 'traxsource'),
+      price: traxsource?.price ?? null,
+      currency: traxsource?.currency || null,
+      supportsApiCart: false,
+    },
+    {
+      storeId: 'itunes',
+      name: 'iTunes / Apple',
+      formats: 'AAC 256kbps',
+      url:
+        itunes?.trackViewUrl ||
+        (directStoreId === 'itunes' ? directUrl : null) ||
+        `https://music.apple.com/us/search?term=${encoded}`,
+      verified: Boolean(itunes?.trackViewUrl || directStoreId === 'itunes'),
+      price: itunes?.trackPrice ?? null,
+      currency: itunes?.currency || null,
+      supportsApiCart: false,
+    },
+    {
+      storeId: 'qobuz',
+      name: 'Qobuz',
+      formats: 'MP3 / FLAC / Hi-Res',
+      url:
+        qobuz?.url ||
+        (directStoreId === 'qobuz' ? directUrl : null) ||
+        `https://www.qobuz.com/us-en/search?q=${encoded}`,
+      verified: Boolean(qobuz?.url || directStoreId === 'qobuz'),
+      price: qobuz?.price ?? null,
+      currency: qobuz?.currency || null,
+      supportsApiCart: false,
+    },
+    {
+      storeId: '7digital',
+      name: '7digital',
+      formats: 'MP3 / FLAC',
+      url:
+        (directStoreId === '7digital' ? directUrl : null) ||
+        `https://us.7digital.com/search?q=${encoded}`,
+      verified: directStoreId === '7digital',
+      price: null,
+      currency: null,
+      supportsApiCart: false,
+    },
+    {
+      storeId: 'amazon',
+      name: 'Amazon Music',
+      formats: 'MP3 256kbps',
+      url:
+        (directStoreId === 'amazon' ? directUrl : null) ||
+        `https://www.amazon.com/s?k=${encoded}&i=digital-music`,
+      verified: directStoreId === 'amazon',
+      price: null,
+      currency: null,
+      supportsApiCart: false,
+    },
+    {
+      storeId: 'bleep',
+      name: 'Bleep',
+      formats: 'MP3 / WAV / FLAC',
+      url:
+        (directStoreId === 'bleep' ? directUrl : null) ||
+        `https://bleep.com/search/query?q=${encoded}`,
+      verified: directStoreId === 'bleep',
+      price: null,
+      currency: null,
+      supportsApiCart: false,
+    },
+    {
+      storeId: 'discogs',
+      name: 'Discogs',
+      formats: 'Vinyl / CD / Digital',
+      url:
+        (directStoreId === 'discogs' ? directUrl : null) ||
+        `https://www.discogs.com/search/?q=${encoded}&type=release`,
+      verified: directStoreId === 'discogs',
+      price: null,
+      currency: null,
+      supportsApiCart: false,
+    },
+  ];
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        'User-Agent': USER_AGENT,
+        ...(options.headers || {}),
+      },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Extracts a Spotify playlist or album via Spotify Web API (when credentials are configured)
+ * or via Spotify's public embed page __NEXT_DATA__ payload (zero-config default).
+ */
+export async function extractSpotifyPlaylist(parsed) {
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+
+  // Path 1: Official Spotify Web API if credentials are configured
+  if (clientId && clientSecret) {
+    try {
+      const authHeader = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+      const tokenRes = await fetchWithTimeout('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'grant_type=client_credentials',
+      });
+      if (tokenRes.ok) {
+        const tokenData = await tokenRes.json();
+        const apiUrl =
+          parsed.kind === 'album'
+            ? `https://api.spotify.com/v1/albums/${parsed.id}`
+            : `https://api.spotify.com/v1/playlists/${parsed.id}?fields=name,description,owner(display_name),images,external_urls,tracks.items(track(id,name,duration_ms,external_urls,preview_url,album(name,images),artists(name)))`;
+        const apiRes = await fetchWithTimeout(apiUrl, {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        });
+        if (apiRes.ok) {
+          const data = await apiRes.json();
+          const rawItems =
+            parsed.kind === 'album'
+              ? (data.tracks?.items || []).map((t) => ({ track: { ...t, album: { name: data.name, images: data.images } } }))
+              : data.tracks?.items || [];
+
+          const tracks = rawItems
+            .map((item) => item?.track)
+            .filter((t) => t && t.name)
+            .slice(0, MAX_PLAYLIST_TRACKS)
+            .map((t, i) => {
+              const artistStr = Array.isArray(t.artists)
+                ? t.artists.map((a) => a.name).filter(Boolean).join(', ')
+                : '';
+              const cleaned = cleanTrackForStoreSearch(t.name, artistStr);
+              return {
+                index: i + 1,
+                id: t.id || `sp-${i + 1}`,
+                title: cleaned.title,
+                artist: cleaned.artist || 'Unknown Artist',
+                searchTitle: cleaned.searchTitle,
+                searchArtist: cleaned.searchArtist,
+                searchQuery: cleaned.searchQuery,
+                album: t.album?.name || null,
+                durationMs: t.duration_ms || null,
+                artworkUrl: t.album?.images?.[1]?.url || t.album?.images?.[0]?.url || null,
+                previewUrl: t.preview_url || null,
+                sourceUrl: t.external_urls?.spotify || null,
+                directPurchaseUrl: null,
+              };
+            });
+
+          return {
+            platform: 'spotify',
+            platformLabel: 'Spotify',
+            title: data.name || 'Spotify Playlist',
+            creator: data.owner?.display_name || data.artists?.[0]?.name || null,
+            artworkUrl: data.images?.[0]?.url || null,
+            sourceUrl: data.external_urls?.spotify || parsed.normalizedUrl,
+            extractionMethod: 'spotify-api',
+            tracks,
+          };
+        }
+      }
+    } catch {
+      // Fall through to public embed parser
+    }
+  }
+
+  // Path 2: Public Spotify Embed HTML (__NEXT_DATA__)
+  const embedUrl = `https://open.spotify.com/embed/${parsed.kind}/${parsed.id}`;
+  const res = await fetchWithTimeout(embedUrl, {
+    headers: { Accept: 'text/html,application/xhtml+xml' },
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `Could not load Spotify ${parsed.kind} (HTTP ${res.status}). Make sure the playlist is set to Public.`
+    );
+  }
+
+  const html = await res.text();
+  const nextDataMatch = html.match(
+    /<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i
+  );
+
+  if (!nextDataMatch) {
+    throw new Error(
+      'Unable to read tracklist from this Spotify page. Make sure the playlist is public, or paste the tracklist manually.'
+    );
+  }
+
+  let entity = null;
+  try {
+    const json = JSON.parse(nextDataMatch[1]);
+    entity =
+      json?.props?.pageProps?.state?.data?.entity ||
+      json?.props?.pageProps?.entity ||
+      null;
+  } catch {
+    throw new Error('Failed to parse Spotify playlist metadata.');
+  }
+
+  if (!entity || !Array.isArray(entity.trackList) || entity.trackList.length === 0) {
+    throw new Error(
+      'No tracks were found in this Spotify playlist. Private or empty playlists cannot be read without authentication.'
+    );
+  }
+
+  const coverUrl =
+    entity.coverArt?.sources?.[0]?.url ||
+    entity.visualIdentity?.image?.[0]?.url ||
+    null;
+
+  const tracks = entity.trackList.slice(0, MAX_PLAYLIST_TRACKS).map((item, i) => {
+    const rawTitle = item.title || item.name || '';
+    const rawArtist = item.subtitle || item.artist || '';
+    const cleaned = cleanTrackForStoreSearch(rawTitle, rawArtist);
+    const trackUriId =
+      typeof item.uri === 'string' && item.uri.startsWith('spotify:track:')
+        ? item.uri.split(':')[2]
+        : null;
+
+    return {
+      index: i + 1,
+      id: trackUriId || `sp-${i + 1}`,
+      title: cleaned.title,
+      artist: cleaned.artist || 'Unknown Artist',
+      searchTitle: cleaned.searchTitle,
+      searchArtist: cleaned.searchArtist,
+      searchQuery: cleaned.searchQuery,
+      album: parsed.kind === 'album' ? entity.name || null : null,
+      durationMs: item.duration || null,
+      artworkUrl: coverUrl,
+      previewUrl: item.audioPreview?.url || null,
+      sourceUrl: trackUriId ? `https://open.spotify.com/track/${trackUriId}` : null,
+      directPurchaseUrl: null,
+    };
+  });
+
+  return {
+    platform: 'spotify',
+    platformLabel: 'Spotify',
+    title: entity.name || entity.title || 'Spotify Playlist',
+    creator: entity.subtitle || null,
+    artworkUrl: coverUrl,
+    sourceUrl: parsed.normalizedUrl,
+    extractionMethod: 'spotify-embed',
+    tracks,
+  };
+}
+
+function parseIsoDurationToMs(iso = '') {
+  const match = String(iso || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/i);
+  if (!match) return null;
+  const hours = Number(match[1] || 0);
+  const mins = Number(match[2] || 0);
+  const secs = Number(match[3] || 0);
+  const totalMs = Math.round((hours * 3600 + mins * 60 + secs) * 1000);
+  return totalMs > 0 ? totalMs : null;
+}
+
+/**
+ * Extracts an Apple Music playlist or album from public page JSON-LD or serialized server data.
+ */
+export async function extractAppleMusicPlaylist(parsed) {
+  const res = await fetchWithTimeout(parsed.normalizedUrl, {
+    headers: {
+      Accept: 'text/html,application/xhtml+xml',
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `Could not load Apple Music ${parsed.kind} (HTTP ${res.status}). Make sure the playlist is public.`
+    );
+  }
+
+  const html = await res.text();
+  let playlistTitle = 'Apple Music Playlist';
+  let creator = null;
+  let artworkUrl = null;
+  const tracks = [];
+
+  // 1. Parse JSON-LD blocks (schema.org MusicPlaylist / MusicAlbum)
+  const ldJsonMatches = [
+    ...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi),
+  ];
+
+  for (const match of ldJsonMatches) {
+    try {
+      const data = JSON.parse(match[1]);
+      const candidates = Array.isArray(data) ? data : [data];
+      for (const obj of candidates) {
+        if (!obj || typeof obj !== 'object') continue;
+        if (obj.name && (obj['@type'] === 'MusicPlaylist' || obj['@type'] === 'MusicAlbum')) {
+          playlistTitle = decodeHtmlEntities(obj.name);
+        }
+        if (obj.author?.name) {
+          creator = decodeHtmlEntities(obj.author.name);
+        } else if (obj.byArtist?.name) {
+          creator = decodeHtmlEntities(obj.byArtist.name);
+        }
+        if (typeof obj.image === 'string') {
+          artworkUrl = obj.image;
+        }
+
+        const rawTracks = Array.isArray(obj.track)
+          ? obj.track
+          : Array.isArray(obj.tracks)
+            ? obj.tracks
+            : [];
+
+        for (const item of rawTracks) {
+          if (!item?.name) continue;
+          const artistName = Array.isArray(item.byArtist)
+            ? item.byArtist.map((a) => a?.name).filter(Boolean).join(', ')
+            : item.byArtist?.name || creator || '';
+          const cleaned = cleanTrackForStoreSearch(item.name, artistName);
+          tracks.push({
+            index: tracks.length + 1,
+            id: `am-${tracks.length + 1}`,
+            title: cleaned.title,
+            artist: cleaned.artist || 'Unknown Artist',
+            searchTitle: cleaned.searchTitle,
+            searchArtist: cleaned.searchArtist,
+            searchQuery: cleaned.searchQuery,
+            album: item.inAlbum?.name || (parsed.kind === 'album' ? playlistTitle : null),
+            durationMs: parseIsoDurationToMs(item.duration),
+            artworkUrl: artworkUrl,
+            previewUrl: null,
+            sourceUrl: item.url || null,
+            directPurchaseUrl: item.url || null,
+          });
+          if (tracks.length >= MAX_PLAYLIST_TRACKS) break;
+        }
+      }
+    } catch {
+      // Ignore malformed JSON-LD block
+    }
+    if (tracks.length > 0) break;
+  }
+
+  // 2. Fallback: Apple Music serialized-server-data JSON
+  if (tracks.length === 0) {
+    const serverDataMatch = html.match(
+      /<script[^>]*id="serialized-server-data"[^>]*>([\s\S]*?)<\/script>/i
+    );
+    if (serverDataMatch) {
+      try {
+        const serialized = JSON.parse(serverDataMatch[1]);
+        const stack = [serialized];
+        const seenKeys = new Set();
+
+        while (stack.length > 0 && tracks.length < MAX_PLAYLIST_TRACKS) {
+          const node = stack.pop();
+          if (!node || typeof node !== 'object') continue;
+
+          if (Array.isArray(node)) {
+            for (let i = node.length - 1; i >= 0; i--) {
+              stack.push(node[i]);
+            }
+            continue;
+          }
+
+          if (
+            typeof node.title === 'string' &&
+            typeof node.artistName === 'string' &&
+            (node.duration !== undefined || node.contentDescriptor?.kind === 'song' || node.playAction)
+          ) {
+            const key = `${node.artistName.toLowerCase()}::${node.title.toLowerCase()}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              const cleaned = cleanTrackForStoreSearch(node.title, node.artistName);
+              const rawArt = node.artwork?.dictionary?.url || node.artwork?.url || null;
+              const formattedArt = rawArt
+                ? rawArt.replace('{w}', '200').replace('{h}', '200').replace('{f}', 'jpg')
+                : artworkUrl;
+              tracks.push({
+                index: tracks.length + 1,
+                id: node.id || `am-${tracks.length + 1}`,
+                title: cleaned.title,
+                artist: cleaned.artist || 'Unknown Artist',
+                searchTitle: cleaned.searchTitle,
+                searchArtist: cleaned.searchArtist,
+                searchQuery: cleaned.searchQuery,
+                album: node.tertiaryLinks?.[0]?.title || null,
+                durationMs: typeof node.duration === 'number' ? node.duration : null,
+                artworkUrl: formattedArt,
+                previewUrl: null,
+                sourceUrl: node.contentDescriptor?.url || null,
+                directPurchaseUrl: node.contentDescriptor?.url || null,
+              });
+            }
+          }
+
+          for (const val of Object.values(node)) {
+            if (val && typeof val === 'object') {
+              stack.push(val);
+            }
+          }
+        }
+      } catch {
+        // Ignore parse error
+      }
+    }
+  }
+
+  // Extract og:title / og:image if still default
+  if (playlistTitle === 'Apple Music Playlist') {
+    const ogTitle = html.match(/<meta[^>]*property="og:title"[^>]*content="([^"]+)"/i);
+    if (ogTitle?.[1]) {
+      playlistTitle = decodeHtmlEntities(ogTitle[1]).replace(/\s*on Apple Music$/i, '').trim();
+    }
+  }
+  if (!artworkUrl) {
+    const ogImage = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i);
+    if (ogImage?.[1]) {
+      artworkUrl = decodeHtmlEntities(ogImage[1]);
+    }
+  }
+
+  if (tracks.length === 0) {
+    throw new Error(
+      'No tracks could be extracted from this Apple Music link. Make sure the playlist is public, or use Paste Tracklist.'
+    );
+  }
+
+  return {
+    platform: 'apple-music',
+    platformLabel: 'Apple Music',
+    title: playlistTitle,
+    creator,
+    artworkUrl,
+    sourceUrl: parsed.normalizedUrl,
+    extractionMethod: 'apple-music-web',
+    tracks,
+  };
+}
+
+/**
+ * Extracts a SoundCloud playlist/set or single track from window.__sc_hydration JSON.
+ */
+export async function extractSoundCloudPlaylist(parsed) {
+  const res = await fetchWithTimeout(parsed.normalizedUrl, {
+    redirect: 'follow',
+    headers: { Accept: 'text/html,application/xhtml+xml' },
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `Could not load SoundCloud link (HTTP ${res.status}). Make sure the playlist is public.`
+    );
+  }
+
+  const finalUrl = res.url || parsed.normalizedUrl;
+  // Re-verify final hostname after redirect (SSRF defense)
+  try {
+    const finalHost = new URL(finalUrl).hostname.toLowerCase().replace(/^www\./, '');
+    if (
+      finalHost !== 'soundcloud.com' &&
+      finalHost !== 'm.soundcloud.com' &&
+      finalHost !== 'on.soundcloud.com'
+    ) {
+      throw new Error('SoundCloud link redirected to an unexpected host.');
+    }
+  } catch (err) {
+    if (err.message.includes('unexpected host')) throw err;
+  }
+
+  const html = await res.text();
+  let playlistTitle = 'SoundCloud Playlist';
+  let creator = null;
+  let artworkUrl = null;
+  const tracks = [];
+
+  // 1. Extract window.__sc_hydration JSON
+  const hydrationMatch = html.match(
+    /window\.__sc_hydration\s*=\s*(\[[\s\S]*?\]);\s*<\/script>/i
+  );
+
+  if (hydrationMatch) {
+    try {
+      const hydration = JSON.parse(hydrationMatch[1]);
+      const playlistObj = hydration.find((h) => h?.hydratable === 'playlist')?.data;
+      const soundObj = hydration.find((h) => h?.hydratable === 'sound')?.data;
+
+      if (playlistObj) {
+        playlistTitle = playlistObj.title || playlistTitle;
+        creator = playlistObj.user?.username || null;
+        artworkUrl = playlistObj.artwork_url || playlistObj.user?.avatar_url || null;
+
+        const rawTracks = Array.isArray(playlistObj.tracks) ? playlistObj.tracks : [];
+        for (const t of rawTracks) {
+          if (!t || !t.title) continue;
+          const uploader = t.user?.username || creator || '';
+          const cleaned = cleanTrackForStoreSearch(t.title, uploader);
+          tracks.push({
+            index: tracks.length + 1,
+            id: String(t.id || `sc-${tracks.length + 1}`),
+            title: cleaned.title,
+            artist: cleaned.artist || 'Unknown Artist',
+            searchTitle: cleaned.searchTitle,
+            searchArtist: cleaned.searchArtist,
+            searchQuery: cleaned.searchQuery,
+            album: null,
+            durationMs: t.duration || null,
+            artworkUrl: t.artwork_url || artworkUrl,
+            previewUrl: null,
+            sourceUrl: t.permalink_url || null,
+            directPurchaseUrl: t.purchase_url || null,
+          });
+          if (tracks.length >= MAX_PLAYLIST_TRACKS) break;
+        }
+      } else if (soundObj && soundObj.title) {
+        playlistTitle = soundObj.title;
+        creator = soundObj.user?.username || null;
+        artworkUrl = soundObj.artwork_url || soundObj.user?.avatar_url || null;
+        const cleaned = cleanTrackForStoreSearch(soundObj.title, creator || '');
+        tracks.push({
+          index: 1,
+          id: String(soundObj.id || 'sc-1'),
+          title: cleaned.title,
+          artist: cleaned.artist || 'Unknown Artist',
+          searchTitle: cleaned.searchTitle,
+          searchArtist: cleaned.searchArtist,
+          searchQuery: cleaned.searchQuery,
+          album: null,
+          durationMs: soundObj.duration || null,
+          artworkUrl,
+          previewUrl: null,
+          sourceUrl: soundObj.permalink_url || finalUrl,
+          directPurchaseUrl: soundObj.purchase_url || null,
+        });
+      }
+    } catch {
+      // Fall through to HTML fallback
+    }
+  }
+
+  // 2. Fallback: parse <article itemprop="track"> in noscript HTML
+  if (tracks.length === 0) {
+    const trackMatches = [
+      ...html.matchAll(
+        /<article[^>]*itemprop="track"[^>]*>[\s\S]*?<a[^>]*itemprop="url"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>[\s\S]*?<\/article>/gi
+      ),
+    ];
+    for (const m of trackMatches.slice(0, MAX_PLAYLIST_TRACKS)) {
+      const href = m[1];
+      const rawTitle = decodeHtmlEntities(m[2]);
+      const cleaned = cleanTrackForStoreSearch(rawTitle, '');
+      tracks.push({
+        index: tracks.length + 1,
+        id: `sc-${tracks.length + 1}`,
+        title: cleaned.title,
+        artist: cleaned.artist || 'Unknown Artist',
+        searchTitle: cleaned.searchTitle,
+        searchArtist: cleaned.searchArtist,
+        searchQuery: cleaned.searchQuery,
+        album: null,
+        durationMs: null,
+        artworkUrl,
+        previewUrl: null,
+        sourceUrl: href.startsWith('http') ? href : `https://soundcloud.com${href}`,
+        directPurchaseUrl: null,
+      });
+    }
+  }
+
+  if (tracks.length === 0) {
+    throw new Error(
+      'No tracks could be extracted from this SoundCloud playlist. Make sure it is public, or paste the tracklist manually.'
+    );
+  }
+
+  return {
+    platform: 'soundcloud',
+    platformLabel: 'SoundCloud',
+    title: playlistTitle,
+    creator,
+    artworkUrl,
+    sourceUrl: finalUrl,
+    extractionMethod: 'soundcloud-hydration',
+    tracks,
+  };
+}
+
+/**
+ * Looks up a single track on the free Apple iTunes Search API for verified purchase URL,
+ * live price, artwork, release year, and 30-second audio preview.
+ */
+export async function lookupTrackOnItunes(track) {
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  const cacheKey = query.toLowerCase();
+  const cached = getCached(itunesCache, cacheKey);
+  if (cached !== null) return cached;
+
+  try {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=8`;
+    const res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 4500);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const results = Array.isArray(data.results) ? data.results : [];
+    if (results.length === 0) {
+      setCached(itunesCache, cacheKey, false);
+      return null;
+    }
+
+    const best = results.find((r) =>
+      isTrackMatch(
+        track.searchTitle || track.title,
+        track.searchArtist || track.artist,
+        r.trackName || '',
+        r.artistName || ''
+      )
+    );
+
+    if (!best) {
+      setCached(itunesCache, cacheKey, false);
+      return null;
+    }
+
+    const match = {
+      trackId: best.trackId || null,
+      trackName: best.trackName || null,
+      artistName: best.artistName || null,
+      collectionName: best.collectionName || null,
+      trackViewUrl: best.trackViewUrl || null,
+      previewUrl: best.previewUrl || null,
+      artworkUrl: best.artworkUrl100 || null,
+      trackPrice: typeof best.trackPrice === 'number' && best.trackPrice > 0 ? best.trackPrice : null,
+      currency: best.currency || 'USD',
+      releaseYear: best.releaseDate ? String(best.releaseDate).slice(0, 4) : null,
+      genre: best.primaryGenreName || null,
+    };
+
+    setCached(itunesCache, cacheKey, match);
+    return match;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies whether a track is for sale on Bandcamp by parsing Bandcamp's public track search
+ * and strictly verifying both title and artist match.
+ */
+export async function lookupTrackOnBandcamp(track) {
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  const cacheKey = `bandcamp:${query.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const url = `https://bandcamp.com/search?q=${encodeURIComponent(query)}&item_type=t`;
+    const res = await fetchWithTimeout(
+      url,
+      { headers: { Accept: 'text/html,application/xhtml+xml' } },
+      4500
+    );
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const blocks = html.split(/<li[^>]*class="[^"]*searchresult[^"]*"[^>]*>/i).slice(1, 10);
+    for (const block of blocks) {
+      const headingMatch = block.match(
+        /<div[^>]*class="heading"[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i
+      );
+      if (!headingMatch) continue;
+
+      const rawHref = decodeHtmlEntities(headingMatch[1]).split('?')[0].trim();
+      const candTitle = decodeHtmlEntities(headingMatch[2].replace(/<[^>]+>/g, '')).trim();
+      if (!rawHref.includes('bandcamp.com')) continue;
+
+      const subheadMatch = block.match(/<div[^>]*class="subhead"[^>]*>([\s\S]*?)<\/div>/i);
+      const subheadText = subheadMatch
+        ? decodeHtmlEntities(subheadMatch[1].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim()
+        : '';
+      // Bandcamp track subhead is typically "from Album by Artist" or "by Artist"
+      const byMatch = subheadText.match(/\bby\s+(.+)$/i);
+      const candArtist = byMatch ? byMatch[1].trim() : subheadText;
+
+      if (
+        isTrackMatch(
+          track.searchTitle || track.title,
+          track.searchArtist || track.artist,
+          candTitle,
+          candArtist
+        )
+      ) {
+        const match = { url: rawHref, title: candTitle, artist: candArtist };
+        setCached(storeLookupCache, cacheKey, match);
+        return match;
+      }
+    }
+
+    setCached(storeLookupCache, cacheKey, false);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies whether a track is for sale on Traxsource by parsing Traxsource's public track search
+ * and strictly verifying both title and artist match.
+ */
+export async function lookupTrackOnTraxsource(track) {
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  const cacheKey = `traxsource:${query.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const url = `https://www.traxsource.com/search/tracks?term=${encodeURIComponent(query)}`;
+    const res = await fetchWithTimeout(
+      url,
+      { headers: { Accept: 'text/html,application/xhtml+xml' } },
+      4500
+    );
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const rows = html.split(/<div[^>]*class="[^"]*\btrk-row\b[^"]*"[^>]*>/i).slice(1, 12);
+    for (const row of rows) {
+      const trackLinkMatch = row.match(
+        /<a[^>]*href="(\/track\/\d+\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i
+      );
+      if (!trackLinkMatch) continue;
+
+      const trackPath = trackLinkMatch[1];
+      const candTitle = decodeHtmlEntities(trackLinkMatch[2].replace(/<[^>]+>/g, '')).trim();
+      const artistMatches = [
+        ...row.matchAll(/<a[^>]*href="\/artist\/[^"]+"[^>]*>([\s\S]*?)<\/a>/gi),
+      ];
+      const candArtist = artistMatches
+        .map((m) => decodeHtmlEntities(m[1].replace(/<[^>]+>/g, '')).trim())
+        .filter(Boolean)
+        .join(', ');
+
+      if (
+        isTrackMatch(
+          track.searchTitle || track.title,
+          track.searchArtist || track.artist,
+          candTitle,
+          candArtist
+        )
+      ) {
+        const priceMatch = row.match(/\$([0-9]+\.[0-9]{2})/);
+        const match = {
+          url: `https://www.traxsource.com${trackPath}`,
+          title: candTitle,
+          artist: candArtist,
+          price: priceMatch ? Number(priceMatch[1]) : null,
+          currency: priceMatch ? 'USD' : null,
+        };
+        setCached(storeLookupCache, cacheKey, match);
+        return match;
+      }
+    }
+
+    setCached(storeLookupCache, cacheKey, false);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies whether a track is for sale on Qobuz by checking public Qobuz track search HTML.
+ */
+export async function lookupTrackOnQobuz(track) {
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  const cacheKey = `qobuz:${query.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const url = `https://www.qobuz.com/us-en/search/tracks/${encodeURIComponent(query)}`;
+    const res = await fetchWithTimeout(
+      url,
+      { headers: { Accept: 'text/html,application/xhtml+xml' } },
+      4500
+    );
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const blocks = html.split(/<li[^>]*class="[^"]*ReleaseCard|TrackRow|product[^"]*"[^>]*>/i).slice(1, 10);
+    for (const block of blocks) {
+      const linkMatch = block.match(
+        /<a[^>]*href="(\/us-en\/album\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i
+      );
+      if (!linkMatch) continue;
+      const href = `https://www.qobuz.com${linkMatch[1]}`;
+      const text = decodeHtmlEntities(block.replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+      const candTitle = decodeHtmlEntities(linkMatch[2].replace(/<[^>]+>/g, '')).trim();
+      if (
+        isTrackMatch(
+          track.searchTitle || track.title,
+          track.searchArtist || track.artist,
+          candTitle || text,
+          text
+        )
+      ) {
+        const match = { url: href, title: candTitle };
+        setCached(storeLookupCache, cacheKey, match);
+        return match;
+      }
+    }
+
+    setCached(storeLookupCache, cacheKey, false);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves a single track on Beatport:
+ * - Uses Beatport API v4 when a Bearer token is supplied.
+ * - Falls back to checking Beatport's public search page __NEXT_DATA__ when unauthenticated.
+ * Always enforces strict artist + title verification.
+ */
+export async function lookupTrackOnBeatport(track, beatportToken) {
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  // Path 1: Authenticated Beatport API v4
+  if (beatportToken) {
+    try {
+      const url = `https://api.beatport.com/v4/catalog/search?q=${encodeURIComponent(query)}&type=tracks&per_page=8`;
+      const res = await fetchWithTimeout(
+        url,
+        {
+          headers: {
+            Authorization: `Bearer ${beatportToken}`,
+            Accept: 'application/json',
+          },
+        },
+        6000
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      const list = Array.isArray(data?.tracks)
+        ? data.tracks
+        : Array.isArray(data?.results)
+          ? data.results
+          : [];
+      if (list.length === 0) return null;
+
+      const best = list.find((item) => {
+        const candArtists = Array.isArray(item.artists)
+          ? item.artists.map((a) => a?.name).filter(Boolean).join(', ')
+          : '';
+        return isTrackMatch(
+          track.searchTitle || track.title,
+          track.searchArtist || track.artist,
+          item.name || '',
+          candArtists || track.searchArtist || track.artist
+        );
+      });
+      if (!best) return null;
+
+      const slug = best.slug || 'track';
+      const trackId = best.id || null;
+      const priceValue =
+        typeof best.price?.value === 'number'
+          ? best.price.value
+          : typeof best.price?.display === 'string'
+            ? Number(best.price.display.replace(/[^0-9.]/g, '')) || null
+            : null;
+
+      return {
+        trackId,
+        name: best.name || null,
+        mixName: best.mix_name || null,
+        bpm: best.bpm || null,
+        key: best.key?.name || null,
+        label: best.release?.label?.name || null,
+        price: priceValue,
+        currency: best.price?.code || 'USD',
+        url: trackId ? `https://www.beatport.com/track/${slug}/${trackId}` : null,
+        previewUrl: best.sample_url || null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // Path 2: Unauthenticated Beatport search SSR __NEXT_DATA__ verification
+  const cacheKey = `beatport-web:${query.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const url = `https://www.beatport.com/search/tracks?q=${encodeURIComponent(query)}`;
+    const res = await fetchWithTimeout(
+      url,
+      { headers: { Accept: 'text/html,application/xhtml+xml' } },
+      4500
+    );
+    if (!res.ok) return null;
+    const html = await res.text();
+    const nextDataMatch = html.match(
+      /<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i
+    );
+    if (!nextDataMatch) {
+      setCached(storeLookupCache, cacheKey, false);
+      return null;
+    }
+
+    const parsedJson = JSON.parse(nextDataMatch[1]);
+    const queries = parsedJson?.props?.pageProps?.dehydratedState?.queries || [];
+    const candidateTracks = [];
+    for (const q of queries) {
+      const data = q?.state?.data;
+      if (Array.isArray(data?.tracks?.data)) {
+        candidateTracks.push(...data.tracks.data);
+      } else if (Array.isArray(data?.data)) {
+        candidateTracks.push(...data.data);
+      }
+    }
+
+    const best = candidateTracks.find((item) => {
+      const candTitle = item?.track_name || item?.name || '';
+      const candArtists = Array.isArray(item?.artists)
+        ? item.artists.map((a) => a?.artist_name || a?.name).filter(Boolean).join(', ')
+        : '';
+      return isTrackMatch(
+        track.searchTitle || track.title,
+        track.searchArtist || track.artist,
+        candTitle,
+        candArtists
+      );
+    });
+
+    if (!best) {
+      setCached(storeLookupCache, cacheKey, false);
+      return null;
+    }
+
+    const trackId = best.track_id || best.id || null;
+    const slug =
+      best.slug ||
+      normalizeForMatch(best.track_name || best.name || 'track').replace(/\s+/g, '-');
+    const priceRaw = best.price?.value ?? best.track_price?.value ?? null;
+
+    const match = {
+      trackId,
+      name: best.track_name || best.name || null,
+      mixName: best.mix_name || null,
+      bpm: best.bpm || null,
+      key: best.key_name || best.key?.name || null,
+      label: best.label?.label_name || best.release?.label?.name || null,
+      price: typeof priceRaw === 'number' ? priceRaw : null,
+      currency: best.price?.code || 'USD',
+      url: trackId ? `https://www.beatport.com/track/${slug}/${trackId}` : null,
+      previewUrl: best.sample_url || null,
+    };
+    setCached(storeLookupCache, cacheKey, match);
+    return match;
+  } catch {
+    return null;
+  }
+}
+
+async function runWithConcurrency(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let cursor = 0;
+
+  async function next() {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await worker(items[idx], idx);
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(concurrency, items.length) },
+    () => next()
+  );
+  await Promise.all(workers);
+  return results;
+}
+
+/**
+ * Enriches extracted tracks by verifying availability across iTunes, Bandcamp, Traxsource,
+ * Beatport, and Qobuz in parallel, returning both verified direct links and fallback search URLs.
+ */
+export async function enrichPlaylistTracks(tracks = [], options = {}) {
+  const { enrich = true, beatportToken = null, maxEnrich = 30 } = options;
+
+  return runWithConcurrency(tracks, 4, async (track, idx) => {
+    const shouldLookup = enrich && idx < maxEnrich;
+    const [itunes, beatport, bandcamp, traxsource, qobuz] = shouldLookup
+      ? await Promise.all([
+          lookupTrackOnItunes(track),
+          lookupTrackOnBeatport(track, beatportToken),
+          lookupTrackOnBandcamp(track),
+          lookupTrackOnTraxsource(track),
+          lookupTrackOnQobuz(track),
+        ])
+      : [null, null, null, null, null];
+
+    const stores = buildStoreOptionsForTrack(track, {
+      itunes,
+      beatport,
+      bandcamp,
+      traxsource,
+      qobuz,
+    });
+    const verifiedStoreCount = stores.filter((s) => s.verified).length;
+
+    return {
+      ...track,
+      album: track.album || itunes?.collectionName || null,
+      artworkUrl: track.artworkUrl || itunes?.artworkUrl || null,
+      previewUrl: track.previewUrl || itunes?.previewUrl || beatport?.previewUrl || null,
+      bpm: beatport?.bpm || null,
+      musicalKey: beatport?.key || null,
+      label: beatport?.label || null,
+      releaseYear: itunes?.releaseYear || null,
+      genre: itunes?.genre || null,
+      beatportTrackId: beatport?.trackId || null,
+      verifiedStoreCount,
+      stores,
+    };
+  });
+}
+
+/**
+ * High-level entry point: resolves a playlist URL (or manual tracklist) into a crate with store buy options.
+ */
+export async function resolvePlaylistToCrate({
+  url = '',
+  tracklistText = '',
+  enrich = true,
+  beatportToken = null,
+} = {}) {
+  if (tracklistText && !url) {
+    const parsedTracks = parseManualTracklist(tracklistText);
+    if (parsedTracks.length === 0) {
+      throw new Error('Paste at least one track line (e.g. "Artist - Track Title").');
+    }
+    const enrichedTracks = await enrichPlaylistTracks(parsedTracks, {
+      enrich,
+      beatportToken,
+    });
+    return {
+      platform: 'manual',
+      platformLabel: 'Pasted Tracklist',
+      title: `Custom Crate (${enrichedTracks.length} tracks)`,
+      creator: null,
+      artworkUrl: null,
+      sourceUrl: null,
+      extractionMethod: 'manual-text',
+      trackCount: enrichedTracks.length,
+      tracks: enrichedTracks,
+      storesCatalog: STORE_CATALOG,
+    };
+  }
+
+  const parsed = parsePlaylistUrl(url);
+  if (!parsed.valid) {
+    throw new Error(parsed.error);
+  }
+
+  const cacheKey = `${parsed.platform}:${parsed.normalizedUrl}:enrich=${enrich}:bp=${Boolean(beatportToken)}`;
+  const cached = getCached(playlistCache, cacheKey);
+  if (cached) return cached;
+
+  let extracted;
+  if (parsed.platform === 'spotify') {
+    extracted = await extractSpotifyPlaylist(parsed);
+  } else if (parsed.platform === 'apple-music') {
+    extracted = await extractAppleMusicPlaylist(parsed);
+  } else if (parsed.platform === 'soundcloud') {
+    extracted = await extractSoundCloudPlaylist(parsed);
+  } else {
+    throw new Error('Unsupported playlist platform.');
+  }
+
+  const enrichedTracks = await enrichPlaylistTracks(extracted.tracks, {
+    enrich,
+    beatportToken,
+  });
+
+  const payload = {
+    ...extracted,
+    trackCount: enrichedTracks.length,
+    tracks: enrichedTracks,
+    storesCatalog: STORE_CATALOG,
+  };
+
+  if (!beatportToken) {
+    setCached(playlistCache, cacheKey, payload);
+  }
+  return payload;
+}
+
+/**
+ * Fetches the authenticated user's Beatport carts via Beatport API v4.
+ */
+export async function fetchBeatportCarts(beatportToken) {
+  if (!beatportToken || typeof beatportToken !== 'string') {
+    throw new Error('A Beatport API Bearer token is required.');
+  }
+
+  const res = await fetchWithTimeout(
+    'https://api.beatport.com/v4/my/carts/',
+    {
+      headers: {
+        Authorization: `Bearer ${beatportToken.trim()}`,
+        Accept: 'application/json',
+      },
+    },
+    8000
+  );
+
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('Beatport rejected the token (401/403). Check that your OAuth Bearer token is valid and not expired.');
+  }
+
+  if (!res.ok) {
+    throw new Error(`Beatport API returned HTTP ${res.status} while listing carts.`);
+  }
+
+  const data = await res.json();
+  const list = Array.isArray(data?.results) ? data.results : Array.isArray(data) ? data : [];
+  return list.map((cart) => ({
+    id: String(cart.id),
+    name: cart.name || (cart.is_default ? 'Main Cart' : `Cart ${cart.id}`),
+    isDefault: Boolean(cart.is_default),
+    itemCount: cart.item_count ?? cart.items?.length ?? 0,
+  }));
+}
+
+/**
+ * Batch-adds selected tracks to a Beatport cart via Beatport API v4.
+ * Resolves Beatport track IDs automatically when not already present.
+ */
+export async function batchAddTracksToBeatportCart({
+  beatportToken,
+  cartId = 'default',
+  tracks = [],
+} = {}) {
+  if (!beatportToken || typeof beatportToken !== 'string') {
+    throw new Error('A Beatport API Bearer token is required.');
+  }
+  if (!Array.isArray(tracks) || tracks.length === 0) {
+    throw new Error('Select at least one track to add to your Beatport cart.');
+  }
+
+  const token = beatportToken.trim();
+  const safeCartId = String(cartId || 'default').replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+
+  const results = await runWithConcurrency(tracks.slice(0, 50), 3, async (track) => {
+    let bpTrackId = track.beatportTrackId || null;
+    let matchedName = track.title;
+    let matchedUrl = null;
+
+    if (!bpTrackId) {
+      const match = await lookupTrackOnBeatport(track, token);
+      if (match?.trackId) {
+        bpTrackId = match.trackId;
+        matchedName = match.mixName ? `${match.name} (${match.mixName})` : match.name || track.title;
+        matchedUrl = match.url;
+      }
+    }
+
+    if (!bpTrackId) {
+      return {
+        trackId: track.id,
+        title: track.title,
+        artist: track.artist,
+        status: 'not_found',
+        message: 'No exact match found on Beatport catalog.',
+      };
+    }
+
+    try {
+      const addRes = await fetchWithTimeout(
+        `https://api.beatport.com/v4/my/carts/${safeCartId}/items/`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            item_id: Number(bpTrackId),
+            item_type: 'track',
+          }),
+        },
+        8000
+      );
+
+      if (addRes.ok || addRes.status === 201) {
+        return {
+          trackId: track.id,
+          beatportTrackId: bpTrackId,
+          title: matchedName,
+          artist: track.artist,
+          url: matchedUrl || `https://www.beatport.com/track/track/${bpTrackId}`,
+          status: 'added',
+          message: 'Added to Beatport cart',
+        };
+      }
+
+      if (addRes.status === 401 || addRes.status === 403) {
+        return {
+          trackId: track.id,
+          beatportTrackId: bpTrackId,
+          title: matchedName,
+          artist: track.artist,
+          status: 'auth_error',
+          message: 'Beatport token unauthorized or missing cart write scope.',
+        };
+      }
+
+      return {
+        trackId: track.id,
+        beatportTrackId: bpTrackId,
+        title: matchedName,
+        artist: track.artist,
+        status: 'error',
+        message: `Beatport returned HTTP ${addRes.status}`,
+      };
+    } catch {
+      return {
+        trackId: track.id,
+        beatportTrackId: bpTrackId,
+        title: matchedName,
+        artist: track.artist,
+        status: 'error',
+        message: 'Network error contacting Beatport API.',
+      };
+    }
+  });
+
+  const summary = {
+    total: results.length,
+    added: results.filter((r) => r.status === 'added').length,
+    notFound: results.filter((r) => r.status === 'not_found').length,
+    errors: results.filter((r) => r.status === 'error' || r.status === 'auth_error').length,
+  };
+
+  return { cartId: safeCartId, summary, results };
+}
+
+function escapeCsvCell(value = '') {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Exports the crate shopping list in CSV, M3U, or plain-text format.
+ */
+export function formatPlaylistCrateExport(tracks = [], format = 'csv', preferredStoreId = 'beatport') {
+  const list = Array.isArray(tracks) ? tracks : [];
+
+  if (format === 'csv') {
+    const header =
+      'Index,Artist,Title,Album,Duration,Beatport URL,Bandcamp URL,Traxsource URL,iTunes URL,Qobuz URL,7digital URL,Amazon URL';
+    const rows = list.map((track, idx) => {
+      const byId = Object.fromEntries(
+        (track.stores || []).map((s) => [s.storeId, s.url])
+      );
+      return [
+        idx + 1,
+        track.artist || '',
+        track.title || '',
+        track.album || '',
+        formatDurationMs(track.durationMs) || '',
+        byId.beatport || '',
+        byId.bandcamp || '',
+        byId.traxsource || '',
+        byId.itunes || '',
+        byId.qobuz || '',
+        byId['7digital'] || '',
+        byId.amazon || '',
+      ]
+        .map(escapeCsvCell)
+        .join(',');
+    });
+    return [header, ...rows].join('\n');
+  }
+
+  if (format === 'm3u') {
+    const lines = ['#EXTM3U'];
+    for (const track of list) {
+      const secs = track.durationMs ? Math.round(track.durationMs / 1000) : -1;
+      lines.push(`#EXTINF:${secs},${track.artist || 'Unknown'} - ${track.title || 'Untitled'}`);
+      const chosen =
+        (track.stores || []).find((s) => s.storeId === preferredStoreId) ||
+        track.stores?.[0];
+      lines.push(chosen?.url || track.sourceUrl || '');
+    }
+    return lines.join('\n');
+  }
+
+  // Plain text shopping list
+  return list
+    .map((track, idx) => {
+      const chosen =
+        (track.stores || []).find((s) => s.storeId === preferredStoreId) ||
+        track.stores?.[0];
+      const storeLabel = chosen ? ` [${chosen.name}: ${chosen.url}]` : '';
+      return `${idx + 1}. ${track.artist || 'Unknown'} - ${track.title || 'Untitled'}${storeLabel}`;
+    })
+    .join('\n');
+}
