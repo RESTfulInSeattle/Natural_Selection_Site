@@ -131,4 +131,48 @@ describe('MCP Server (/api/mcp/dig-this) & Agent Skill (/dj-tools/dig-this/skill
     );
     expect(dlRes.headers.get('Content-Disposition')).toContain('SKILL.md');
   });
+
+  it('handles ping, invalid JSON-RPC, unknown methods, missing tool args, unknown tools, and tool errors', async () => {
+    const badJsonRes = await POST(
+      new Request('https://naturalselectionmusic.com/api/mcp/dig-this', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{invalid',
+      })
+    );
+    expect(badJsonRes.status).toBe(400);
+
+    digTrack.mockRejectedValueOnce(new Error('Upstream failed'));
+
+    const batchRes = await POST(
+      new Request('https://naturalselectionmusic.com/api/mcp/dig-this', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([
+          { jsonrpc: '1.0', id: 1, method: 'ping' },
+          { jsonrpc: '2.0', id: 2 },
+          { jsonrpc: '2.0', id: 3, method: 'ping' },
+          { jsonrpc: '2.0', id: 4, method: 'unknown/method' },
+          { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'search_tracks', arguments: {} } },
+          { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'dig_track', arguments: {} } },
+          { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'build_crate_links', arguments: {} } },
+          { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'dig_label_catalog', arguments: {} } },
+          { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'nope_tool', arguments: {} } },
+          { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'dig_track', arguments: { title: 'Fail' } } },
+        ]),
+      })
+    );
+    expect(batchRes.status).toBe(200);
+    const data = await batchRes.json();
+    expect(data[0].error.code).toBe(-32600);
+    expect(data[1].error.code).toBe(-32600);
+    expect(data[2].result).toEqual({});
+    expect(data[3].error.code).toBe(-32601);
+    expect(data[4].result.isError).toBe(true);
+    expect(data[5].result.isError).toBe(true);
+    expect(data[6].result.isError).toBe(true);
+    expect(data[7].result.isError).toBe(true);
+    expect(data[8].error.code).toBe(-32601);
+    expect(data[9].result.isError).toBe(true);
+  });
 });

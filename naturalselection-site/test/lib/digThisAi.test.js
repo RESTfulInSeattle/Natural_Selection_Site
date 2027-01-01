@@ -202,5 +202,62 @@ describe('digThisAi library', () => {
         })
       ).rejects.toThrow('Invalid API key');
     });
+
+    it('covers liner-notes, crate-gaps, transition modes, validation errors, and Anthropic/Gemini error paths', async () => {
+      const sampleDig = {
+        track: { title: 'Good Life', artist: 'Inner City', bpm: 124, year: '1988', genre: 'House' },
+        labels: [{ name: 'KMS', catalogNumber: 'KMS022', country: 'US' }],
+        artist: { name: 'Inner City', country: 'US', type: 'Group', aliases: ['Kevin Saunderson'] },
+        credits: [{ role: 'Producer', name: 'Kevin Saunderson' }],
+        tags: ['detroit techno', 'house'],
+      };
+
+      const okFetch = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: '```json\n{"summary":"Great arc","notes":["Tip 1"],"recommendations":[{"artist":"Derrick May","title":"Strings of Life","why":"Classic"}]}\n```' } }],
+        }),
+      }));
+
+      const linerRes = await runDigThisAi({
+        provider: 'openai',
+        apiKey: 'sk-test',
+        mode: 'liner-notes',
+        digData: sampleDig,
+        fetchImpl: okFetch,
+      });
+      expect(linerRes.summary).toBe('Great arc');
+
+      const gapsRes = await runDigThisAi({
+        provider: 'openai',
+        apiKey: 'sk-test',
+        mode: 'crate-gaps',
+        crateItems: [{ artist: 'Inner City', title: 'Good Life', bpm: 124, label: 'KMS' }],
+        fetchImpl: okFetch,
+      });
+      expect(gapsRes.recommendations[0].artist).toBe('Derrick May');
+
+      const transRes = await runDigThisAi({
+        provider: 'openai',
+        apiKey: 'sk-test',
+        mode: 'transitions',
+        digData: sampleDig,
+        fetchImpl: okFetch,
+      });
+      expect(transRes.mode).toBe('transitions');
+
+      // Validation & provider error paths
+      await expect(runDigThisAi({ provider: 'openai', apiKey: '', mode: 'vibe', prompt: 'x' })).rejects.toThrow(/API key/i);
+      await expect(runDigThisAi({ provider: 'unknown', apiKey: 'sk', mode: 'vibe', prompt: 'x' })).rejects.toThrow(/Unsupported/i);
+      await expect(runDigThisAi({ provider: 'openai-compatible', apiKey: 'sk', baseUrl: 'http://evil.example.com', mode: 'vibe', prompt: 'x' })).rejects.toThrow(/HTTPS/i);
+
+      const errFetch = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ error: { message: 'Boom' } }) }));
+      await expect(
+        runDigThisAi({ provider: 'anthropic', apiKey: 'sk', mode: 'vibe', prompt: 'House', fetchImpl: errFetch })
+      ).rejects.toThrow('Boom');
+      await expect(
+        runDigThisAi({ provider: 'gemini', apiKey: 'sk', mode: 'vibe', prompt: 'House', fetchImpl: errFetch })
+      ).rejects.toThrow('Boom');
+    });
   });
 });

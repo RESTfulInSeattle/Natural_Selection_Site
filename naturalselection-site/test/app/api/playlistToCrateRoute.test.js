@@ -3,6 +3,12 @@ import { POST as playlistPost } from '@/app/api/dj-tools/find-on-bandcamp/route'
 import { POST as legacyPlaylistPost } from '@/app/api/dj-tools/playlist-to-crate/route';
 import { POST as beatportCartPost } from '@/app/api/dj-tools/find-on-bandcamp/beatport-cart/route';
 import { clearPlaylistToCrateCache } from '@/lib/playlistToCrate';
+import PlaylistToCrateRedirectPage from '@/app/dj-tools/playlist-to-crate/page';
+import { redirect } from 'next/navigation';
+
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn(),
+}));
 
 describe('/api/dj-tools/playlist-to-crate routes', () => {
   const originalFetch = global.fetch;
@@ -146,5 +152,17 @@ describe('/api/dj-tools/playlist-to-crate routes', () => {
     expect(batchRes.status).toBe(200);
     const batchData = await batchRes.json();
     expect(batchData.summary.added).toBe(1);
+  });
+
+  it('redirects legacy /dj-tools/playlist-to-crate page to /dj-tools/find-on-bandcamp preserving url param', async () => {
+    await PlaylistToCrateRedirectPage({ searchParams: Promise.resolve({}) });
+    expect(redirect).toHaveBeenCalledWith('/dj-tools/find-on-bandcamp');
+
+    await PlaylistToCrateRedirectPage({
+      searchParams: Promise.resolve({ url: 'https://open.spotify.com/track/1234567890' }),
+    });
+    expect(redirect).toHaveBeenCalledWith(
+      '/dj-tools/find-on-bandcamp?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F1234567890'
+    );
   });
 });

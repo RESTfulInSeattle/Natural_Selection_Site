@@ -230,9 +230,332 @@ describe('PlaylistToCrateTool & Page', () => {
   it('supports switching to Enter Songs / Tracklist mode and shows validation errors', async () => {
     render(<PlaylistToCrateTool />);
 
+    // Empty URL validation
+    fireEvent.click(screen.getByRole('button', { name: 'Find on Bandcamp' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Paste a Spotify/i);
+
+    // Apple Music & SoundCloud badge detection
+    const urlInput = screen.getByLabelText(/Spotify, Apple Music, or SoundCloud Playlist, Album, or Song URL/i);
+    fireEvent.change(urlInput, { target: { value: 'https://music.apple.com/us/album/test/123' } });
+    expect(screen.getByText('Apple Music')).toBeInTheDocument();
+    fireEvent.change(urlInput, { target: { value: 'https://soundcloud.com/artist/track' } });
+    expect(screen.getByText('SoundCloud')).toBeInTheDocument();
+
     fireEvent.click(screen.getAllByRole('button', { name: 'Enter Songs / Tracklist' })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Find on Bandcamp' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Enter at least one/i);
+  });
+
+  it('exercises QuickLaunch, filters, previews, exports, Beatport cart list, and Bandcamp release/restricted states', async () => {
+    const richCrate = {
+      ...MOCK_CRATE,
+      bandcampSearchRestricted: true,
+      bandcampRelease: {
+        url: 'https://bicep.bandcamp.com/album/bicep',
+        title: 'Bicep',
+        artist: 'Bicep',
+      },
+      tracks: [
+        ...MOCK_CRATE.tracks,
+        {
+          index: 3,
+          id: 't3',
+          title: 'Unknown Cut',
+          artist: 'Mystery Artist',
+          searchTitle: 'Unknown Cut',
+          searchArtist: 'Mystery Artist',
+          searchQuery: 'Mystery Artist Unknown Cut',
+          album: null,
+          durationMs: null,
+          artworkUrl: null,
+          previewUrl: null,
+          stores: [
+            {
+              storeId: 'bandcamp',
+              name: 'Bandcamp',
+              formats: 'MP3 / FLAC / WAV',
+              url: 'https://bandcamp.com/search?q=Mystery%20Artist%20Unknown%20Cut',
+              verified: false,
+            },
+            {
+              storeId: 'beatport',
+              name: 'Beatport',
+              formats: 'MP3 / AIFF / WAV',
+              url: 'https://www.beatport.com/search?q=Mystery%20Artist%20Unknown%20Cut',
+              verified: false,
+            },
+          ],
+        },
+      ],
+      trackCount: 3,
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, opts) => {
+      if (String(url).includes('/beatport-cart')) {
+        const body = JSON.parse(opts.body);
+        if (body.action === 'list-carts') {
+          return {
+            ok: true,
+            json: async () => ({
+              carts: [{ id: 'c1', name: 'Friday Gig', isDefault: true, itemCount: 4 }],
+            }),
+          };
+        }
+        return { ok: false, json: async () => ({ error: 'Token rejected' }) };
+      }
+      return { ok: true, json: async () => richCrate };
+    });
+
+    const playMock = vi.fn().mockResolvedValue(undefined);
+    const pauseMock = vi.fn();
+    global.Audio = vi.fn().mockImplementation(function MockAudio() {
+      this.play = playMock;
+      this.pause = pauseMock;
+    });
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:test');
+    URL.revokeObjectURL = vi.fn();
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+
+    // Test QuickLaunch form submission (empty and populated)
+    const { unmount } = render(<PlaylistToCrateQuickLaunch />);
+    const qlInput = screen.getByLabelText(/Spotify, Apple Music, or SoundCloud playlist, album, or song URL/i);
+    fireEvent.submit(qlInput.closest('form'));
+    fireEvent.change(qlInput, { target: { value: 'https://open.spotify.com/track/abc1234567' } });
+    fireEvent.submit(qlInput.closest('form'));
+    unmount();
+
+    render(<PlaylistToCrateTool />);
+
+    // Load sample list
+    fireEvent.click(screen.getByRole('button', { name: /Try Sample 6-Track List/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Full Release Found on Bandcamp')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Bandcamp restricts automated server-side search/i)).toBeInTheDocument();
+    expect(screen.getByText(/Check Bandcamp · Found on Beatport/i)).toBeInTheDocument();
+
+    // Audio preview play & stop
+    const playBtn = screen.getByRole('button', { name: /Play 30-second preview for Good Life/i });
+    fireEvent.click(playBtn);
+    expect(playMock).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Stop preview for Good Life/i }));
+    expect(pauseMock).toHaveBeenCalled();
+
+    // Exports & clipboard
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export M3U' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Buy List' }));
+    await waitFor(() => {
+      expect(screen.getByText('Copied!')).toBeInTheDocument();
+    });
+
+    // Availability filters & text filter
+    fireEvent.click(screen.getByRole('button', { name: /Other Stores Only/i }));
+    expect(screen.getByText('Good Life')).toBeInTheDocument();
+    expect(screen.queryByText('Glue')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Not Found/i }));
+    expect(screen.getByText('Unknown Cut')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /All \(3\)/i }));
+    const filterInput = screen.getByLabelText(/Filter tracks in crate/i);
+    fireEvent.change(filterInput, { target: { value: 'nomatchxyz' } });
+    expect(screen.getByText(/No tracks match your current filter/i)).toBeInTheDocument();
+    fireEvent.change(filterInput, { target: { value: '' } });
+
+    // Selection buttons & hide bought
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Selection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unpurchased Only' }));
+    fireEvent.click(screen.getByLabelText(/Hide bought/i));
+
+    // Per-track manual search toggle
+    const manualButtons = screen.getAllByRole('button', { name: /Search \d+ other store/i });
+    fireEvent.click(manualButtons[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Hide manual search links/i }));
+
+    // Fast-Buy Queue skip
+    fireEvent.click(screen.getByRole('button', { name: /Start Fast-Buy Queue/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText(/Reached the end of the Bandcamp queue/i)).toBeInTheDocument();
+
+    // Beatport Load My Carts & error path
+    fireEvent.click(screen.getByRole('button', { name: /Beatport/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Advanced: Partner API/i }));
+    fireEvent.change(screen.getByLabelText(/Beatport API v4 Bearer Token/i), {
+      target: { value: 'tok-123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load My Carts' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Loaded 1 Beatport cart/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /API Batch Add/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Token rejected');
+    });
+  });
+
+  it('handles popup-blocked batch open, multi-batch pagination, Artist/Release Bandcamp labels, EUR/GBP prices, and API/network errors', async () => {
+    window.localStorage.setItem(
+      'ns_playlist_to_crate_purchased_v1',
+      JSON.stringify(['artist 1::track 1'])
+    );
+
+    const sixTracks = Array.from({ length: 6 }, (_, i) => ({
+      index: i + 1,
+      id: `tr-${i + 1}`,
+      title: `Track ${i + 1}`,
+      artist: `Artist ${i + 1}`,
+      searchTitle: `Track ${i + 1}`,
+      searchArtist: `Artist ${i + 1}`,
+      searchQuery: `Artist ${i + 1} Track ${i + 1}`,
+      album: null,
+      durationMs: 200000,
+      artworkUrl: i === 0 ? 'https://img/t1.jpg' : null,
+      previewUrl: null,
+      stores: [
+        {
+          storeId: 'bandcamp',
+          name: 'Bandcamp',
+          formats: 'MP3 / FLAC',
+          url: `https://a${i}.bandcamp.com/track/t${i}`,
+          verified: true,
+          matchType: i === 0 ? 'album' : i === 1 ? 'artist' : 'track',
+          releaseTitle: i === 0 ? 'Debut EP' : null,
+          price: i === 0 ? 2 : i === 1 ? 1.5 : null,
+          currency: i === 0 ? 'EUR' : i === 1 ? 'GBP' : 'USD',
+        },
+        {
+          storeId: 'beatport',
+          name: 'Beatport',
+          formats: 'MP3',
+          url: `https://www.beatport.com/search?q=t${i}`,
+          verified: false,
+        },
+      ],
+    }));
+
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        platform: 'manual',
+        platformLabel: 'Entered Tracklist',
+        title: '6 Track List',
+        artworkUrl: 'https://img/cover.jpg',
+        trackCount: 6,
+        tracks: sixTracks,
+      }),
+    });
+
+    // Simulate popup blocker returning null
+    window.open = vi.fn().mockReturnValue(null);
+
+    render(<PlaylistToCrateTool />);
+    fireEvent.click(screen.getByRole('button', { name: /Try Sample 6-Track List/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('6 Track List')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/Release on Bandcamp \(€2\.00\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Artist on Bandcamp \(£1\.50\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bandcamp release: Debut EP/i)).toBeInTheDocument();
+
+    // Batch open 5 of 6 with popup blocked
+    fireEvent.click(screen.getByRole('button', { name: /Batch Open 5 of 6 in Bandcamp/i }));
+    expect(screen.getByText(/popup/i)).toBeInTheDocument();
+
+    // Second batch opens remaining 1 of 6 cleanly
+    window.open = vi.fn().mockReturnValue({});
+    fireEvent.click(screen.getByRole('button', { name: /Open Next 1 in Bandcamp/i }));
+    expect(screen.getByText(/Opened the final 1 Bandcamp tabs/i)).toBeInTheDocument();
+
+    // Switch to Beatport (0 verified) and verify empty queue notices
+    fireEvent.click(screen.getByRole('button', { name: /Beatport/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Start Fast-Buy Queue \(0\)/i }));
+    expect(screen.getByText(/No verified direct listings found on Beatport/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Batch Open 5 of 6 in Beatport/i }));
+    expect(screen.getByText(/None of the selected tracks have a verified direct listing/i)).toBeInTheDocument();
+
+    // Network failure on import
+    global.fetch = vi.fn().mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByRole('button', { name: /Try Sample 6-Track List/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Network error/i);
+    });
+
+    // API error response on import
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'Playlist is private' }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Try Sample 6-Track List/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Playlist is private');
+    });
+  });
+
+  it('covers track checkbox toggling, Fast-Buy completion, clipboard failure, and Beatport token validation', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...MOCK_CRATE,
+        tracks: [MOCK_CRATE.tracks[1]],
+        trackCount: 1,
+      }),
+    });
+    window.open = vi.fn().mockReturnValue({});
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
+
+    render(<PlaylistToCrateTool />);
+    fireEvent.click(screen.getByRole('button', { name: /Try Sample 6-Track List/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Glue')).toBeInTheDocument();
+    });
+
+    // Toggle track selection checkbox off and back on
+    const checkbox = screen.getByLabelText(/Select Bicep - Glue/i);
+    fireEvent.click(checkbox);
+    expect(screen.getByText(/0 of 1 tracks selected/i)).toBeInTheDocument();
+    fireEvent.click(checkbox);
+    expect(screen.getByText(/1 of 1 tracks selected/i)).toBeInTheDocument();
+
+    // Fast-Buy Queue completes cleanly on the last track
+    fireEvent.click(screen.getByRole('button', { name: /Start Fast-Buy Queue \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open on Bandcamp & Next/i }));
+    expect(screen.getByText(/Finished stepping through all 1 track/i)).toBeInTheDocument();
+
+    // Clipboard failure feedback
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Buy List' }));
+    await waitFor(() => {
+      expect(screen.getByText('Copy failed')).toBeInTheDocument();
+    });
+
+    // Beatport Load My Carts empty carts & network error + cart select change
+    fireEvent.click(screen.getByRole('button', { name: /Beatport/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Advanced: Partner API/i }));
+    fireEvent.change(screen.getByLabelText(/Beatport API v4 Bearer Token/i), {
+      target: { value: 'tok-empty' },
+    });
+    global.fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ carts: [] }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Load My Carts' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Using default cart/i)).toBeInTheDocument();
+    });
+    global.fetch = vi.fn().mockRejectedValueOnce(new Error('net'));
+    fireEvent.click(screen.getByRole('button', { name: 'Load My Carts' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Network error contacting Beatport/i);
+    });
+    global.fetch = vi.fn().mockRejectedValueOnce(new Error('net'));
+    fireEvent.click(screen.getByRole('button', { name: /API Batch Add/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Network error during Beatport/i);
+    });
   });
 });

@@ -18,7 +18,7 @@ describe('PublishingCatalog', () => {
     );
 
     expect(screen.getByText('Licensing Catalog')).toBeInTheDocument();
-    expect(screen.getByText('10 Tracks')).toBeInTheDocument();
+    expect(screen.getByText(/Showing 10 of 10 publishing tracks/i)).toBeInTheDocument();
 
     for (const track of publishingTracks) {
       expect(screen.getByText(track.title)).toBeInTheDocument();
@@ -95,5 +95,11 @@ describe('PublishingCatalog', () => {
     expect(
       screen.getByTitle('Natural Selection Publishing Versions on SoundCloud')
     ).toBeInTheDocument();
+
+    // Play All, Queue All, and seek slider keyboard/click interaction
+    fireEvent.click(screen.getByRole('button', { name: /Play All/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\+ Queue All/i }));
+    const slider = screen.getByRole('slider', { name: 'Seek No Reason Why ft Moqita' });
+    fireEvent.click(slider);
   });
 });

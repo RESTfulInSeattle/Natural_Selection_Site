@@ -78,14 +78,12 @@ describe('BPM Counter Pages & BPMCounterTool Component', () => {
     expect(screen.getByText('---.- BPM')).toBeInTheDocument();
   });
 
-  it('renders dedicated BPM Counter page wrapper with breadcrumb and workspace', () => {
+  it('renders dedicated BPM Counter page wrapper and workspace', () => {
     render(<BPMCounterPage />);
 
-    expect(screen.getByRole('heading', { name: 'BPM Counter' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /DJ Tools/i })).toHaveAttribute(
-      'href',
-      '/dj-tools'
-    );
+    expect(
+      screen.getByAltText(/Seattle skyline and Puget Sound backdrop for Natural Selection BPM Counter/i)
+    ).toBeInTheDocument();
     expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('124.00');
   });
 
