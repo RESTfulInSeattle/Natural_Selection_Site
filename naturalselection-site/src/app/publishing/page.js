@@ -33,20 +33,20 @@ const FEATURED_PLACEMENTS = [
 export default function Publishing() {
   return (
     <div className="min-h-screen theme-page relative overflow-x-hidden">
-      {/* Flowing Hero Sunset Background */}
+      {/* Flowing Hero Mount Rainier Background */}
       <div className="absolute inset-x-0 top-0 h-[620px] sm:h-[720px] md:h-[860px] overflow-hidden pointer-events-none select-none">
         <Image
-          src="/images/pages/publishing/publishing-sunset-hero.jpg"
-          alt="Sunset over Puget Sound and the Olympic Mountains"
+          src="/images/pages/publishing/publishing-rainier-hero.jpg"
+          alt="Mount Rainier framed by cherry blossoms over the water in the Pacific Northwest"
           fill
           priority
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-[center_45%]"
           quality={90}
         />
 
         {/* Ambient Scrim & Smooth Vertical Fade into Page Background */}
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/35 to-white/20 dark:from-black/80 dark:via-black/50 dark:to-black/40 backdrop-blur-[0.5px]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/35 to-transparent dark:from-black/80 dark:via-black/45 dark:to-black/30" />
         <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 bg-gradient-to-t from-white via-white/75 to-transparent dark:from-[#07090d] dark:via-[#07090d]/75 dark:to-transparent" />
       </div>
 

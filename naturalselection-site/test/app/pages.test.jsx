@@ -202,7 +202,7 @@ describe('App Router Pages and Layout', () => {
       expect(screen.getAllByRole('link', { name: /Generate a licensing request email/i })).toHaveLength(10);
       expect(screen.getAllByRole('button', { name: /^Listen to /i })).toHaveLength(10);
       expect(screen.getAllByRole('link', { name: /^Download /i })).toHaveLength(10);
-      expect(screen.getByAltText(/Sunset over Puget Sound and the Olympic Mountains/i)).toBeInTheDocument();
+      expect(screen.getByAltText(/Mount Rainier framed by cherry blossoms over the water/i)).toBeInTheDocument();
     });
   });
 });
