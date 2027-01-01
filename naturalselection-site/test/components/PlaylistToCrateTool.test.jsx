@@ -558,4 +558,219 @@ describe('PlaylistToCrateTool & Page', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/Network error during Beatport/i);
     });
   });
+
+  it('renders Phase 1 Direct Artist Support impact, Multi-Track Releases, Share Buy List, By Artist & Label view, and MusicBrainz links', async () => {
+    const phase1Crate = {
+      ...MOCK_CRATE,
+      trackCount: 3,
+      tracks: [
+        {
+          ...MOCK_CRATE.tracks[0],
+          bandcampLabelUrl: 'https://kmsrecords.bandcamp.com',
+        },
+        {
+          ...MOCK_CRATE.tracks[1],
+          label: 'Ninja Tune',
+          bandcampArtistUrl: 'https://bicep.bandcamp.com',
+          bandcampLabelUrl: 'https://ninjatune.bandcamp.com',
+        },
+        {
+          index: 3,
+          id: 't3',
+          title: 'Aura',
+          artist: 'Bicep',
+          searchTitle: 'Aura',
+          searchArtist: 'Bicep',
+          searchQuery: 'Bicep Aura',
+          album: 'Bicep',
+          label: 'Ninja Tune',
+          durationMs: 316000,
+          artworkUrl: null,
+          previewUrl: null,
+          bandcampArtistUrl: 'https://bicep.bandcamp.com',
+          bandcampLabelUrl: 'https://ninjatune.bandcamp.com',
+          stores: [
+            {
+              storeId: 'bandcamp',
+              name: 'Bandcamp',
+              formats: 'MP3 / FLAC / WAV',
+              url: 'https://bicep.bandcamp.com/album/bicep',
+              verified: true,
+              matchType: 'album',
+              releaseTitle: 'Bicep',
+              releaseUrl: 'https://bicep.bandcamp.com/album/bicep',
+              price: null,
+              currency: null,
+              supportsApiCart: false,
+            },
+          ],
+        },
+      ],
+    };
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => phase1Crate,
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    render(<PlaylistToCrateTool />);
+    fireEvent.click(screen.getByRole('button', { name: /Try Sample 6-Track List/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/directly to artists & labels/i)).toBeInTheDocument();
+    });
+
+    // Multi-track release callout detected for the 2 tracks from "Bicep"
+    expect(screen.getByText(/Buy Full Releases & Save/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 tracks/i)).toBeInTheDocument();
+
+    // Share Buy List button copies direct Find on Bandcamp URL
+    fireEvent.click(screen.getByRole('button', { name: 'Share Buy List' }));
+    await waitFor(() => {
+      expect(screen.getByText('Link Copied!')).toBeInTheDocument();
+    });
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining('/dj-tools/find-on-bandcamp?url=')
+    );
+
+    // Fallback track has Support Label on Bandcamp pill & Add link on MusicBrainz
+    expect(screen.getByRole('link', { name: /Support Label on Bandcamp/i })).toHaveAttribute(
+      'href',
+      'https://kmsrecords.bandcamp.com'
+    );
+    expect(screen.getByRole('link', { name: /Add link on MusicBrainz/i })).toBeInTheDocument();
+
+    // Switch to By Artist & Label view
+    fireEvent.click(screen.getByRole('button', { name: /By Artist & Label/i }));
+    expect(screen.getByText(/Record Labels \(2\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Ninja Tune')).toBeInTheDocument();
+    expect(screen.getByText('KMS Records')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Artist Bandcamp ✓/i })).toHaveAttribute(
+      'href',
+      'https://bicep.bandcamp.com'
+    );
+
+    // Switch back to Tracklist view
+    fireEvent.click(screen.getByRole('button', { name: 'Tracklist' }));
+    expect(screen.getByText('Good Life')).toBeInTheDocument();
+  });
+
+  it('supports Phase 2 YouTube/Discogs badges, M3U file import, Saved Crates, Match/Lossless badges, and progressive deep enrichment', async () => {
+    const thirteenTracks = Array.from({ length: 13 }, (_, i) => ({
+      index: i + 1,
+      id: `t-${i + 1}`,
+      title: `Track ${i + 1}`,
+      artist: `Artist ${i + 1}`,
+      searchTitle: `Track ${i + 1}`,
+      searchArtist: `Artist ${i + 1}`,
+      searchQuery: `Artist ${i + 1} Track ${i + 1}`,
+      album: null,
+      durationMs: 240000,
+      artworkUrl: null,
+      previewUrl: null,
+      stores: [
+        {
+          storeId: 'bandcamp',
+          name: 'Bandcamp',
+          formats: 'MP3 / FLAC / WAV',
+          url: i === 0 ? 'https://artist1.bandcamp.com/track/track-1' : `https://bandcamp.com/search?q=Track%20${i + 1}`,
+          verified: i === 0,
+          matchType: i === 0 ? 'track' : null,
+          supportsApiCart: false,
+        },
+      ],
+    }));
+
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('/api/dj-tools/find-on-bandcamp/enrich')) {
+        return {
+          ok: true,
+          json: async () => ({
+            tracks: [
+              {
+                ...thirteenTracks[12],
+                stores: [
+                  {
+                    storeId: 'bandcamp',
+                    name: 'Bandcamp',
+                    formats: 'MP3 / FLAC / WAV',
+                    url: 'https://artist13.bandcamp.com/track/track-13',
+                    verified: true,
+                    matchType: 'track',
+                    supportsApiCart: false,
+                  },
+                ],
+              },
+            ],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          platform: 'youtube',
+          platformLabel: 'YouTube',
+          title: 'Long Dig Playlist',
+          creator: 'Crate Digger',
+          artworkUrl: null,
+          sourceUrl: 'https://www.youtube.com/playlist?list=PL1234567890',
+          deepEnrichedCount: 12,
+          trackCount: 13,
+          tracks: thirteenTracks,
+        }),
+      };
+    });
+
+    render(<PlaylistToCrateTool />);
+
+    // YouTube & Discogs platform badge detection
+    const urlInput = screen.getByLabelText(/Spotify, Apple Music, or SoundCloud/i);
+    fireEvent.change(urlInput, { target: { value: 'https://www.discogs.com/release/10801234' } });
+    expect(screen.getByText('Discogs')).toBeInTheDocument();
+    fireEvent.change(urlInput, { target: { value: 'https://www.youtube.com/playlist?list=PL1234567890' } });
+    expect(screen.getByText('YouTube')).toBeInTheDocument();
+
+    // Submit playlist -> triggers progressive enrichment for track 13
+    fireEvent.click(screen.getByRole('button', { name: 'Find on Bandcamp' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('2/13 on Bandcamp')).toBeInTheDocument();
+    });
+
+    // Match Precision & Lossless format badges visible on Bandcamp-verified tracks
+    expect(screen.getAllByText('Exact Track').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('FLAC / WAV / AIFF included').length).toBeGreaterThanOrEqual(2);
+
+    // Save Crate & verify Saved Crates drawer load + delete
+    const saveBtn = screen.getByRole('button', { name: /Save/i });
+    fireEvent.click(saveBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Saved Crates \(1\)/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Saved Crates \(1\)/i }));
+    expect(screen.getByText(/Saved Crates & Wishlists/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    expect(screen.getByText('Long Dig Playlist')).toBeInTheDocument();
+
+    // Delete saved crate
+    fireEvent.click(screen.getByRole('button', { name: /Saved Crates \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Delete saved crate/i }));
+    expect(screen.queryByRole('button', { name: /Saved Crates/i })).not.toBeInTheDocument();
+
+    // File import (.m3u)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enter Songs / Tracklist' })[0]);
+    const fileInput = screen.getByLabelText('Import tracklist file');
+    const mockFile = new File(
+      ['#EXTM3U\n#EXTINF:245,Inner City - Good Life\n/good-life.mp3'],
+      'friday.m3u',
+      { type: 'audio/x-mpegurl' }
+    );
+    mockFile.text = async () => '#EXTM3U\n#EXTINF:245,Inner City - Good Life\n/good-life.mp3';
+    fireEvent.change(fileInput, { target: { files: [mockFile] } });
+    await waitFor(() => {
+      expect(screen.getByText(/Imported 1 track from friday\.m3u/i)).toBeInTheDocument();
+    });
+  });
 });
