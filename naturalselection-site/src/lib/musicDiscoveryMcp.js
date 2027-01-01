@@ -237,6 +237,9 @@ export function buildWellKnownMcpManifest(origin = 'https://naturalselectionmusi
     ],
     llmsTxt: `${cleanOrigin}/llms.txt`,
     llmsFullTxt: `${cleanOrigin}/llms-full.txt`,
+    openData: {
+      bandcampDirectory: `${cleanOrigin}/api/open-data/bandcamp-directory.json`,
+    },
   };
 }
 
@@ -262,6 +265,7 @@ export function buildLlmsTxt(origin = 'https://naturalselectionmusic.com') {
 - [Dig This MCP Server](${cleanOrigin}/api/mcp/dig-this): Dedicated MCP endpoint for deep crate digging and label catalog exploration.
 - [Dig This Skill](${cleanOrigin}/dj-tools/dig-this/skill.md): Agent skill for DJ crate discovery.
 - [Verified Artist & Label Bandcamp Directory API](${cleanOrigin}/api/dj-tools/find-on-bandcamp/directory): Query or submit verified independent artist and record label Bandcamp storefronts (including custom domains).
+- [Open Independent Bandcamp Directory Dataset (CC0 JSON)](${cleanOrigin}/api/open-data/bandcamp-directory.json): Public, CORS-enabled JSON feed of verified independent artists, record labels, genre tags, and custom Bandcamp domains for AI agents and music apps.
 
 ## Full Documentation
 - [llms-full.txt](${cleanOrigin}/llms-full.txt): Complete MCP tool schemas, JSON-RPC examples, and music discovery guidance for agents.

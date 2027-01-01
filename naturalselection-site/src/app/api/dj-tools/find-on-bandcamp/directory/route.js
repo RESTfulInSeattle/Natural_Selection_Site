@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
+import { searchBandcampDirectory } from '@/data/bandcampDirectory';
 import {
-  registerBandcampDirectoryEntry,
-  searchBandcampDirectory,
-} from '@/data/bandcampDirectory';
+  loadPersistedBandcampEntries,
+  persistBandcampSubmission,
+} from '@/lib/bandcampDirectoryStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,7 @@ const NO_STORE_HEADERS = {
 };
 
 export async function GET(request) {
+  await loadPersistedBandcampEntries();
   const url = new URL(request.url);
   const q = url.searchParams.get('q') || '';
   const entries = searchBandcampDirectory(q);
@@ -35,11 +37,12 @@ export async function POST(request) {
     );
   }
 
-  const result = registerBandcampDirectoryEntry({
+  const result = await persistBandcampSubmission({
     kind: body?.kind,
     name: body?.name,
     bandcampUrl: body?.bandcampUrl,
     trackTitle: body?.trackTitle,
+    genres: body?.genres,
   });
 
   if (!result.valid) {
@@ -53,6 +56,7 @@ export async function POST(request) {
     {
       ok: true,
       entry: result.entry,
+      persistedTo: result.persistedTo,
       message: `Added ${result.entry.name} (${result.entry.bandcampUrl}) to the Find on Bandcamp directory.`,
     },
     { status: 201, headers: NO_STORE_HEADERS }

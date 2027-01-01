@@ -89,6 +89,15 @@ export default function AgentMusicHub() {
   const [playgroundError, setPlaygroundError] = useState('');
   const [playgroundResult, setPlaygroundResult] = useState('');
 
+  // Artist & Label AI Indexing submission state
+  const [indexKind, setIndexKind] = useState('artist');
+  const [indexName, setIndexName] = useState('');
+  const [indexUrl, setIndexUrl] = useState('');
+  const [indexGenres, setIndexGenres] = useState('');
+  const [indexBusy, setIndexBusy] = useState(false);
+  const [indexMessage, setIndexMessage] = useState('');
+  const [indexError, setIndexError] = useState('');
+
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
@@ -199,6 +208,38 @@ export default function AgentMusicHub() {
     }
   };
 
+  const handleArtistOnboardingSubmit = async (e) => {
+    e.preventDefault();
+    setIndexBusy(true);
+    setIndexError('');
+    setIndexMessage('');
+    try {
+      const res = await fetch('/api/dj-tools/find-on-bandcamp/directory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: indexKind,
+          name: indexName.trim(),
+          bandcampUrl: indexUrl.trim(),
+          genres: indexGenres,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setIndexError(data?.error || 'Could not add Bandcamp storefront.');
+        return;
+      }
+      setIndexMessage(data.message || 'Indexed in the open Bandcamp directory!');
+      setIndexName('');
+      setIndexUrl('');
+      setIndexGenres('');
+    } catch {
+      setIndexError('Network error while submitting to the Bandcamp directory.');
+    } finally {
+      setIndexBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* Auto-Discovery Links Strip */}
@@ -244,6 +285,14 @@ export default function AgentMusicHub() {
               className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85"
             >
               /api/mcp/music-discovery ↗
+            </a>
+            <a
+              href="/api/open-data/bandcamp-directory.json"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85"
+            >
+              /api/open-data/bandcamp-directory.json ↗
             </a>
           </div>
         </div>
@@ -448,6 +497,119 @@ export default function AgentMusicHub() {
             Open Dig This →
           </Link>
         </div>
+      </div>
+
+      {/* Section 5: Artists & Labels: Get Indexed for AI Music Discovery */}
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-7 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold theme-heading">
+              5. Artists &amp; Labels: Get Indexed for AI Music Discovery
+            </h2>
+            <p className="text-xs sm:text-sm theme-muted mt-0.5 max-w-3xl">
+              Register your Bandcamp storefront or custom Bandcamp domain in our open CC0 dataset so AI agents and Find on Bandcamp route listeners directly to your Bandcamp page (~82-85% direct payout, ~93% on Bandcamp Fridays) instead of streaming-only links.
+            </p>
+          </div>
+          <a
+            href="/api/open-data/bandcamp-directory.json"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold theme-card-subtle theme-heading hover:opacity-85 shrink-0 self-start md:self-center"
+          >
+            Inspect Open JSON Dataset ↗
+          </a>
+        </div>
+
+        <form onSubmit={handleArtistOnboardingSubmit} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="hub-index-kind" className="block text-[11px] font-bold uppercase tracking-wider theme-muted mb-1">
+                Profile Type
+              </label>
+              <select
+                id="hub-index-kind"
+                value={indexKind}
+                onChange={(e) => setIndexKind(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+              >
+                <option value="artist">Artist Storefront</option>
+                <option value="label">Record Label Storefront</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="hub-index-name" className="block text-[11px] font-bold uppercase tracking-wider theme-muted mb-1">
+                {indexKind === 'label' ? 'Record Label Name' : 'Artist Name'}
+              </label>
+              <input
+                id="hub-index-name"
+                type="text"
+                value={indexName}
+                onChange={(e) => setIndexName(e.target.value)}
+                placeholder={indexKind === 'label' ? 'e.g. Tru Thoughts' : 'e.g. Clayton The Chemist'}
+                className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+              />
+            </div>
+            <div>
+              <label htmlFor="hub-index-url" className="block text-[11px] font-bold uppercase tracking-wider theme-muted mb-1">
+                Bandcamp URL (or custom domain)
+              </label>
+              <input
+                id="hub-index-url"
+                type="text"
+                value={indexUrl}
+                onChange={(e) => setIndexUrl(e.target.value)}
+                placeholder="https://artist.bandcamp.com"
+                className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+              />
+            </div>
+            <div>
+              <label htmlFor="hub-index-genres" className="block text-[11px] font-bold uppercase tracking-wider theme-muted mb-1">
+                Genres (comma-separated, optional)
+              </label>
+              <input
+                id="hub-index-genres"
+                type="text"
+                value={indexGenres}
+                onChange={(e) => setIndexGenres(e.target.value)}
+                placeholder="house, drum & bass, nu funk"
+                className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] theme-muted">
+              Tip: Also add your Bandcamp URL to{' '}
+              <a
+                href="https://musicbrainz.org"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold hover:theme-heading"
+              >
+                MusicBrainz
+              </a>{' '}
+              for global open-database indexing across all music tools.
+            </p>
+            <button
+              type="submit"
+              disabled={indexBusy}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer disabled:opacity-50"
+            >
+              {indexBusy ? 'Indexing...' : 'Index My Bandcamp Storefront'}
+            </button>
+          </div>
+
+          {indexMessage && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+              {indexMessage}
+            </div>
+          )}
+          {indexError && (
+            <div role="alert" className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 font-medium">
+              {indexError}
+            </div>
+          )}
+        </form>
       </div>
     </div>
   );

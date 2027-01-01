@@ -7,42 +7,42 @@
  */
 
 export const CURATED_BANDCAMP_DIRECTORY = [
-  { kind: 'artist', name: 'Clayton The Chemist', bandcampUrl: 'https://claytonthechemist.bandcamp.com' },
-  { kind: 'label', name: 'Natural Selection', bandcampUrl: 'https://claytonthechemist.bandcamp.com' },
-  { kind: 'label', name: 'Ninja Tune', bandcampUrl: 'https://ninjatune.bandcamp.com' },
-  { kind: 'label', name: 'Warp Records', bandcampUrl: 'https://warprecords.bandcamp.com' },
-  { kind: 'label', name: 'Hospital Records', bandcampUrl: 'https://hospitalrecords.bandcamp.com' },
-  { kind: 'label', name: 'Hyperdub', bandcampUrl: 'https://hyperdub.bandcamp.com' },
-  { kind: 'label', name: 'Stones Throw', bandcampUrl: 'https://stonesthrow.bandcamp.com' },
-  { kind: 'label', name: 'Stones Throw Records', bandcampUrl: 'https://stonesthrow.bandcamp.com' },
-  { kind: 'label', name: 'Hessle Audio', bandcampUrl: 'https://hessleaudio.bandcamp.com' },
-  { kind: 'label', name: 'Planet Mu', bandcampUrl: 'https://planetmu.bandcamp.com' },
-  { kind: 'label', name: 'Brainfeeder', bandcampUrl: 'https://brainfeeder.bandcamp.com' },
-  { kind: 'label', name: 'Rush Hour', bandcampUrl: 'https://rushhour.bandcamp.com' },
-  { kind: 'label', name: 'Dekmantel', bandcampUrl: 'https://dekmantel.bandcamp.com' },
-  { kind: 'label', name: 'Sub Pop', bandcampUrl: 'https://subpop.bandcamp.com' },
-  { kind: 'label', name: 'Ghostly International', bandcampUrl: 'https://ghostly.bandcamp.com' },
-  { kind: 'label', name: 'Tru Thoughts', bandcampUrl: 'https://truthoughts.bandcamp.com' },
-  { kind: 'label', name: 'Defected', bandcampUrl: 'https://defectedrecords.bandcamp.com' },
-  { kind: 'label', name: 'Metalheadz', bandcampUrl: 'https://metalheadz.bandcamp.com' },
-  { kind: 'label', name: 'Critical Music', bandcampUrl: 'https://criticalmusic.bandcamp.com' },
-  { kind: 'label', name: 'Shogun Audio', bandcampUrl: 'https://shogunaudio.bandcamp.com' },
-  { kind: 'label', name: 'Toy Tonics', bandcampUrl: 'https://toytonics.bandcamp.com' },
-  { kind: 'label', name: 'Local Talk', bandcampUrl: 'https://localtalk.bandcamp.com' },
-  { kind: 'label', name: 'Running Back', bandcampUrl: 'https://runningback.bandcamp.com' },
-  { kind: 'label', name: 'Soundway Records', bandcampUrl: 'https://soundwayrecords.bandcamp.com' },
-  { kind: 'artist', name: 'Bicep', bandcampUrl: 'https://bicep.bandcamp.com' },
-  { kind: 'artist', name: 'Kerri Chandler', bandcampUrl: 'https://kerrichandler.bandcamp.com' },
-  { kind: 'artist', name: 'Four Tet', bandcampUrl: 'https://fourtet.bandcamp.com' },
-  { kind: 'artist', name: 'Floating Points', bandcampUrl: 'https://floatingpoints.bandcamp.com' },
-  { kind: 'artist', name: 'Bonobo', bandcampUrl: 'https://bonobo.bandcamp.com' },
-  { kind: 'artist', name: 'Caribou', bandcampUrl: 'https://caribouband.bandcamp.com' },
-  { kind: 'artist', name: 'Khruangbin', bandcampUrl: 'https://khruangbin.bandcamp.com' },
-  { kind: 'artist', name: 'Kaytranada', bandcampUrl: 'https://kaytranada.bandcamp.com' },
-  { kind: 'artist', name: 'Overmono', bandcampUrl: 'https://overmono.bandcamp.com' },
-  { kind: 'artist', name: 'Machinedrum', bandcampUrl: 'https://machinedrum.bandcamp.com' },
-  { kind: 'artist', name: 'LTJ Bukem', bandcampUrl: 'https://goodlookingrecords.bandcamp.com' },
-  { kind: 'artist', name: 'Calibre', bandcampUrl: 'https://calibre.bandcamp.com' },
+  { kind: 'artist', name: 'Clayton The Chemist', bandcampUrl: 'https://claytonthechemist.bandcamp.com', genres: ['house', 'drum & bass', 'nu funk', 'nu jazz'] },
+  { kind: 'label', name: 'Natural Selection', bandcampUrl: 'https://claytonthechemist.bandcamp.com', genres: ['house', 'bass', 'nu funk'] },
+  { kind: 'label', name: 'Ninja Tune', bandcampUrl: 'https://ninjatune.bandcamp.com', genres: ['electronic', 'hip-hop', 'downtempo'] },
+  { kind: 'label', name: 'Warp Records', bandcampUrl: 'https://warprecords.bandcamp.com', genres: ['electronic', 'idm', 'experimental'] },
+  { kind: 'label', name: 'Hospital Records', bandcampUrl: 'https://hospitalrecords.bandcamp.com', genres: ['drum & bass', 'liquid dnb'] },
+  { kind: 'label', name: 'Hyperdub', bandcampUrl: 'https://hyperdub.bandcamp.com', genres: ['dubstep', 'footwork', 'bass'] },
+  { kind: 'label', name: 'Stones Throw', bandcampUrl: 'https://stonesthrow.bandcamp.com', genres: ['hip-hop', 'funk', 'soul'] },
+  { kind: 'label', name: 'Stones Throw Records', bandcampUrl: 'https://stonesthrow.bandcamp.com', genres: ['hip-hop', 'funk', 'soul'] },
+  { kind: 'label', name: 'Hessle Audio', bandcampUrl: 'https://hessleaudio.bandcamp.com', genres: ['uk bass', 'techno', 'house'] },
+  { kind: 'label', name: 'Planet Mu', bandcampUrl: 'https://planetmu.bandcamp.com', genres: ['footwork', 'jungle', 'electronic'] },
+  { kind: 'label', name: 'Brainfeeder', bandcampUrl: 'https://brainfeeder.bandcamp.com', genres: ['beats', 'jazz', 'electronic'] },
+  { kind: 'label', name: 'Rush Hour', bandcampUrl: 'https://rushhour.bandcamp.com', genres: ['house', 'disco', 'boogie'] },
+  { kind: 'label', name: 'Dekmantel', bandcampUrl: 'https://dekmantel.bandcamp.com', genres: ['house', 'techno', 'electro'] },
+  { kind: 'label', name: 'Sub Pop', bandcampUrl: 'https://subpop.bandcamp.com', genres: ['indie', 'alternative', 'rock'] },
+  { kind: 'label', name: 'Ghostly International', bandcampUrl: 'https://ghostly.bandcamp.com', genres: ['electronic', 'ambient', 'synthpop'] },
+  { kind: 'label', name: 'Tru Thoughts', bandcampUrl: 'https://truthoughts.bandcamp.com', genres: ['nu jazz', 'soul', 'funk', 'broken beat'] },
+  { kind: 'label', name: 'Defected', bandcampUrl: 'https://defectedrecords.bandcamp.com', genres: ['house', 'disco'] },
+  { kind: 'label', name: 'Metalheadz', bandcampUrl: 'https://metalheadz.bandcamp.com', genres: ['drum & bass', 'jungle'] },
+  { kind: 'label', name: 'Critical Music', bandcampUrl: 'https://criticalmusic.bandcamp.com', genres: ['drum & bass'] },
+  { kind: 'label', name: 'Shogun Audio', bandcampUrl: 'https://shogunaudio.bandcamp.com', genres: ['drum & bass'] },
+  { kind: 'label', name: 'Toy Tonics', bandcampUrl: 'https://toytonics.bandcamp.com', genres: ['house', 'nu disco', 'funk'] },
+  { kind: 'label', name: 'Local Talk', bandcampUrl: 'https://localtalk.bandcamp.com', genres: ['deep house', 'house'] },
+  { kind: 'label', name: 'Running Back', bandcampUrl: 'https://runningback.bandcamp.com', genres: ['house', 'disco'] },
+  { kind: 'label', name: 'Soundway Records', bandcampUrl: 'https://soundwayrecords.bandcamp.com', genres: ['afrobeat', 'funk', 'global grooves'] },
+  { kind: 'artist', name: 'Bicep', bandcampUrl: 'https://bicep.bandcamp.com', genres: ['house', 'breakbeat', 'electronic'] },
+  { kind: 'artist', name: 'Kerri Chandler', bandcampUrl: 'https://kerrichandler.bandcamp.com', genres: ['deep house', 'house'] },
+  { kind: 'artist', name: 'Four Tet', bandcampUrl: 'https://fourtet.bandcamp.com', genres: ['electronic', 'house', 'ambient'] },
+  { kind: 'artist', name: 'Floating Points', bandcampUrl: 'https://floatingpoints.bandcamp.com', genres: ['electronic', 'jazz', 'house'] },
+  { kind: 'artist', name: 'Bonobo', bandcampUrl: 'https://bonobo.bandcamp.com', genres: ['downtempo', 'electronic'] },
+  { kind: 'artist', name: 'Caribou', bandcampUrl: 'https://caribouband.bandcamp.com', genres: ['electronic', 'house'] },
+  { kind: 'artist', name: 'Khruangbin', bandcampUrl: 'https://khruangbin.bandcamp.com', genres: ['psychedelic', 'funk', 'soul'] },
+  { kind: 'artist', name: 'Kaytranada', bandcampUrl: 'https://kaytranada.bandcamp.com', genres: ['house', 'hip-hop', 'r&b'] },
+  { kind: 'artist', name: 'Overmono', bandcampUrl: 'https://overmono.bandcamp.com', genres: ['breakbeat', 'uk garage', 'techno'] },
+  { kind: 'artist', name: 'Machinedrum', bandcampUrl: 'https://machinedrum.bandcamp.com', genres: ['footwork', 'drum & bass', 'electronic'] },
+  { kind: 'artist', name: 'LTJ Bukem', bandcampUrl: 'https://goodlookingrecords.bandcamp.com', genres: ['drum & bass', 'jungle', 'atmospheric dnb'] },
+  { kind: 'artist', name: 'Calibre', bandcampUrl: 'https://calibre.bandcamp.com', genres: ['drum & bass', 'liquid dnb'] },
 ];
 
 const runtimeSubmissions = new Map();
@@ -72,11 +72,16 @@ export function validateBandcampSubmission({
   name = '',
   bandcampUrl = '',
   trackTitle = '',
+  genres = [],
 } = {}) {
   const cleanKind = ['artist', 'label', 'release'].includes(kind) ? kind : 'artist';
   const cleanName = String(name || '').trim();
   const cleanTitle = String(trackTitle || '').trim();
   const rawUrl = String(bandcampUrl || '').trim();
+  const cleanGenres = (Array.isArray(genres) ? genres : String(genres || '').split(','))
+    .map((g) => String(g || '').trim().toLowerCase())
+    .filter((g) => g.length >= 2 && g.length <= 40)
+    .slice(0, 6);
 
   if (!cleanName || cleanName.length < 2) {
     return { valid: false, error: 'Enter an artist or record label name (at least 2 characters).' };
@@ -115,10 +120,15 @@ export function validateBandcampSubmission({
       name: cleanName.slice(0, 120),
       trackTitle: cleanTitle ? cleanTitle.slice(0, 160) : null,
       bandcampUrl: normalizedUrl,
+      genres: cleanGenres,
       isCustomDomain: !isBandcampHost,
       submittedAt: new Date().toISOString(),
     },
   };
+}
+
+export function getRuntimeBandcampEntries() {
+  return Array.from(runtimeSubmissions.values());
 }
 
 /**
