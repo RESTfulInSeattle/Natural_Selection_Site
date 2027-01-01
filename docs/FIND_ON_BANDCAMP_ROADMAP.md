@@ -66,7 +66,7 @@ Focuses on supporting every way listeners and DJs collect tracklists, plus remov
 
 ---
 
-## Phase 3: Artist & Label Self-Service Directory, Embeds & Agent API
+## Phase 3: Artist & Label Self-Service Directory, Embeds & Agent API *(Implemented)*
 
 Focuses on empowering independent artists, labels, and curators to actively connect their catalogs to buyers.
 

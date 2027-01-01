@@ -773,4 +773,72 @@ describe('PlaylistToCrateTool & Page', () => {
       expect(screen.getByText(/Imported 1 track from friday\.m3u/i)).toBeInTheDocument();
     });
   });
+
+  it('supports Phase 3 Embed Badge generator, Bandcamp Directory submission, and MCP/Skill drawer', async () => {
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('/api/dj-tools/find-on-bandcamp/directory')) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            ok: true,
+            entry: {
+              kind: 'artist',
+              name: 'Inner City',
+              bandcampUrl: 'https://innercity.bandcamp.com',
+            },
+            message: 'Added Inner City (https://innercity.bandcamp.com) to the Find on Bandcamp directory.',
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => MOCK_CRATE,
+      };
+    });
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    render(<PlaylistToCrateTool />);
+
+    // Load crate first
+    fireEvent.click(screen.getByRole('button', { name: /Try Sample 6-Track List/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Seattle House Crate')).toBeInTheDocument();
+    });
+
+    // Open Embed Badge panel and copy HTML + Markdown snippets
+    fireEvent.click(screen.getByRole('button', { name: 'Embed Badge' }));
+    expect(screen.getByText(/Embeddable Bandcamp Buy-List Badge/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy HTML Badge' }));
+    await waitFor(() => {
+      expect(screen.getByText('Copied HTML!')).toBeInTheDocument();
+    });
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Find on Bandcamp: Seattle House Crate'));
+
+    // Open Submit Artist / Label Bandcamp form and submit Inner City -> updates crate to 2/2 on Bandcamp
+    fireEvent.click(screen.getByRole('button', { name: /Submit Artist \/ Label Bandcamp/i }));
+    fireEvent.change(screen.getByLabelText(/Artist Name/i), { target: { value: 'Inner City' } });
+    fireEvent.change(screen.getByLabelText(/Bandcamp URL/i), {
+      target: { value: 'https://innercity.bandcamp.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Bandcamp Link' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Added Inner City/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('2/2 on Bandcamp')).toBeInTheDocument();
+
+    // Open MCP API & Agent Skill drawer
+    fireEvent.click(screen.getByRole('button', { name: /MCP API & Agent Skill/i }));
+    expect(screen.getByRole('link', { name: /Download SKILL\.md/i })).toHaveAttribute(
+      'href',
+      '/dj-tools/find-on-bandcamp/skill.md?download=1'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Copy MCP Endpoint' }));
+    await waitFor(() => {
+      expect(screen.getByText('Copied MCP URL!')).toBeInTheDocument();
+    });
+  });
 });
