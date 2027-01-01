@@ -66,5 +66,34 @@ describe('Agentic Music Discovery Hub (/dj-tools/agents)', () => {
       expect(screen.getByText(/JSON-RPC 2\.0 Structured Response/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/ninjatune\.bandcamp\.com/i)).toBeInTheDocument();
+
+    // Artist & Label AI Indexing onboarding form
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        ok: true,
+        message: 'Added Seattle Bass Lab (https://seattlebasslab.bandcamp.com) to the Find on Bandcamp directory.',
+      }),
+    });
+
+    expect(
+      screen.getByRole('link', { name: /Inspect Open JSON Dataset/i })
+    ).toHaveAttribute('href', '/api/open-data/bandcamp-directory.json');
+
+    fireEvent.change(screen.getByLabelText(/Artist Name/i), {
+      target: { value: 'Seattle Bass Lab' },
+    });
+    fireEvent.change(screen.getByLabelText(/Bandcamp URL/i), {
+      target: { value: 'https://seattlebasslab.bandcamp.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Genres/i), {
+      target: { value: 'drum & bass, house' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Index My Bandcamp Storefront' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Added Seattle Bass Lab/i)).toBeInTheDocument();
+    });
   });
 });

@@ -8,6 +8,12 @@ import {
   OPTIONS as unifiedMcpOptions,
 } from '@/app/api/mcp/music-discovery/route';
 import { GET as unifiedSkillGet } from '@/app/dj-tools/agents/skill.md/route';
+import {
+  GET as openDataDirectoryGet,
+  OPTIONS as openDataDirectoryOptions,
+} from '@/app/api/open-data/bandcamp-directory.json/route';
+import { clearRuntimeBandcampDirectory } from '@/data/bandcampDirectory';
+import { resetBandcampDirectoryStoreCache } from '@/lib/bandcampDirectoryStore';
 
 describe('Agentic Music Discovery Phase 1: llms.txt, .well-known/mcp.json, Unified MCP & SKILL.md', () => {
   const originalFetch = global.fetch;
@@ -137,5 +143,34 @@ describe('Agentic Music Discovery Phase 1: llms.txt, .well-known/mcp.json, Unifi
     expect(md).toContain('name: natural-selection-music-discovery');
     expect(md).toContain('https://naturalselectionmusic.com/api/mcp/music-discovery');
     expect(md).not.toContain('—');
+  });
+
+  it('serves CORS-enabled CC0 /api/open-data/bandcamp-directory.json with kind & query filtering', async () => {
+    clearRuntimeBandcampDirectory();
+    resetBandcampDirectoryStoreCache();
+
+    const optRes = await openDataDirectoryOptions();
+    expect(optRes.status).toBe(204);
+    expect(optRes.headers.get('Access-Control-Allow-Origin')).toBe('*');
+
+    const allRes = await openDataDirectoryGet(
+      new Request('https://naturalselectionmusic.com/api/open-data/bandcamp-directory.json')
+    );
+    expect(allRes.status).toBe(200);
+    const allData = await allRes.json();
+    expect(allData.license).toBe('CC0-1.0');
+    expect(allData.count).toBeGreaterThan(20);
+    expect(allData.entries[0].genres.length).toBeGreaterThan(0);
+
+    const labelRes = await openDataDirectoryGet(
+      new Request('https://naturalselectionmusic.com/api/open-data/bandcamp-directory.json?kind=label&q=Ninja')
+    );
+    const labelData = await labelRes.json();
+    expect(labelData.count).toBe(1);
+    expect(labelData.entries[0]).toMatchObject({
+      kind: 'label',
+      name: 'Ninja Tune',
+      source: 'curated',
+    });
   });
 });
