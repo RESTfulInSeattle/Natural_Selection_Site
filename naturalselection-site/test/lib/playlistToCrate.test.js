@@ -11,6 +11,7 @@ import {
   extractSoundCloudPlaylist,
   lookupTrackOnItunes,
   lookupTrackOnBandcamp,
+  lookupReleaseOnBandcamp,
   lookupTrackOnTraxsource,
   lookupTrackOnBleep,
   lookupTrackOn7digital,
@@ -65,9 +66,27 @@ describe('playlistToCrate library', () => {
         platform: 'spotify',
         kind: 'album',
       });
+
+      expect(
+        parsePlaylistUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=xyz')
+      ).toEqual({
+        valid: true,
+        platform: 'spotify',
+        kind: 'track',
+        id: '4cOdK2wGLETKBW3PvgPWqT',
+        normalizedUrl: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+      });
+
+      expect(parsePlaylistUrl('spotify:track:4cOdK2wGLETKBW3PvgPWqT')).toEqual({
+        valid: true,
+        platform: 'spotify',
+        kind: 'track',
+        id: '4cOdK2wGLETKBW3PvgPWqT',
+        normalizedUrl: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+      });
     });
 
-    it('parses Apple Music playlist and album URLs', () => {
+    it('parses Apple Music playlist, album, and song URLs', () => {
       expect(
         parsePlaylistUrl('https://music.apple.com/us/playlist/deep-house/pl.u-12345')
       ).toEqual({
@@ -75,6 +94,7 @@ describe('playlistToCrate library', () => {
         platform: 'apple-music',
         kind: 'playlist',
         id: 'pl.u-12345',
+        songId: null,
         normalizedUrl: 'https://music.apple.com/us/playlist/deep-house/pl.u-12345',
       });
 
@@ -84,6 +104,25 @@ describe('playlistToCrate library', () => {
         valid: true,
         platform: 'apple-music',
         kind: 'album',
+        songId: null,
+      });
+
+      expect(
+        parsePlaylistUrl('https://music.apple.com/us/song/glue/1440933849')
+      ).toMatchObject({
+        valid: true,
+        platform: 'apple-music',
+        kind: 'song',
+        songId: '1440933849',
+      });
+
+      expect(
+        parsePlaylistUrl('https://music.apple.com/us/album/bicep/123456?i=987654')
+      ).toMatchObject({
+        valid: true,
+        platform: 'apple-music',
+        kind: 'song',
+        songId: '987654',
       });
     });
 
@@ -114,16 +153,32 @@ describe('playlistToCrate library', () => {
   });
 
   describe('cleanTrackForStoreSearch & parseManualTracklist', () => {
-    it('strips SoundCloud/YouTube tags and splits Artist - Track', () => {
-      const cleaned = cleanTrackForStoreSearch(
+    it('strips SoundCloud/YouTube tags and splits Artist - Track only when allowed, preserving Spotify dash titles', () => {
+      const cleanedSc = cleanTrackForStoreSearch(
         'PREMIERE: Kerri Chandler - Rain [FREE DL] (feat. Vocalist)',
-        'SomeLabelChannel'
+        'SomeLabelChannel',
+        { allowDashArtistOverride: true }
       );
-      expect(cleaned.artist).toBe('Kerri Chandler');
-      expect(cleaned.title).toBe('Rain (feat. Vocalist)');
-      expect(cleaned.searchTitle).toBe('Rain');
-      expect(cleaned.searchArtist).toBe('Kerri Chandler');
-      expect(cleaned.searchQuery).toBe('Kerri Chandler Rain');
+      expect(cleanedSc.artist).toBe('Kerri Chandler');
+      expect(cleanedSc.title).toBe('Rain (feat. Vocalist)');
+      expect(cleanedSc.searchTitle).toBe('Rain');
+      expect(cleanedSc.searchArtist).toBe('Kerri Chandler');
+      expect(cleanedSc.searchQuery).toBe('Kerri Chandler Rain');
+
+      const cleanedSpotifyRemix = cleanTrackForStoreSearch(
+        'Cassa de X - Martin Brodin Dish Deep Re-Rub',
+        'Martin Brodin'
+      );
+      expect(cleanedSpotifyRemix.artist).toBe('Martin Brodin');
+      expect(cleanedSpotifyRemix.title).toBe('Cassa de X - Martin Brodin Dish Deep Re-Rub');
+
+      const cleanedOriginalMix = cleanTrackForStoreSearch(
+        'Needed You - Original Mix',
+        'Some Artist'
+      );
+      expect(cleanedOriginalMix.artist).toBe('Some Artist');
+      expect(cleanedOriginalMix.title).toBe('Needed You - Original Mix');
+      expect(cleanedOriginalMix.searchTitle).toBe('Needed You');
     });
 
     it('parses numbered manual tracklists', () => {
@@ -179,6 +234,8 @@ describe('playlistToCrate library', () => {
         url: 'https://bicep.bandcamp.com/track/glue',
         title: 'Glue',
         artist: 'Bicep',
+        itemType: 'track',
+        releaseTitle: 'Bicep',
       });
     });
 
@@ -631,7 +688,7 @@ describe('playlistToCrate library', () => {
       expect(crate.tracks[0].stores).toHaveLength(9);
 
       const csv = formatPlaylistCrateExport(crate.tracks, 'csv');
-      expect(csv).toContain('Beatport URL,Bandcamp URL');
+      expect(csv).toContain('Bandcamp URL,Beatport URL');
       expect(csv).toContain('Inner City,Good Life');
 
       const m3u = formatPlaylistCrateExport(crate.tracks, 'm3u', 'beatport');
@@ -640,6 +697,63 @@ describe('playlistToCrate library', () => {
 
       const txt = formatPlaylistCrateExport(crate.tracks, 'text', 'bandcamp');
       expect(txt).toContain('1. Inner City - Good Life [Bandcamp:');
+    });
+
+    it('finds Bandcamp releases/albums via lookupReleaseOnBandcamp and extracts single Spotify tracks', async () => {
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        if (String(url).includes('bandcamp.com/search') && String(url).includes('item_type=a')) {
+          return {
+            ok: true,
+            text: async () => `
+              <ul>
+                <li class="searchresult data-search">
+                  <div class="heading"><a href="https://bicep.bandcamp.com/album/bicep?from=search">Bicep</a></div>
+                  <div class="subhead">by Bicep</div>
+                </li>
+              </ul>
+            `,
+          };
+        }
+        if (String(url).includes('open.spotify.com/embed/track/')) {
+          const nextData = {
+            props: {
+              pageProps: {
+                state: {
+                  data: {
+                    entity: {
+                      name: 'Glue',
+                      artists: [{ name: 'Bicep' }],
+                      duration: 269000,
+                      coverArt: { sources: [{ url: 'https://i.scdn.co/image/test' }] },
+                    },
+                  },
+                },
+              },
+            },
+          };
+          return {
+            ok: true,
+            text: async () =>
+              `<html><script id="__NEXT_DATA__">${JSON.stringify(nextData)}</script></html>`,
+          };
+        }
+        return { ok: false, status: 404, text: async () => '' };
+      });
+
+      const release = await lookupReleaseOnBandcamp({ title: 'Bicep', artist: 'Bicep' });
+      expect(release).toEqual({
+        url: 'https://bicep.bandcamp.com/album/bicep',
+        title: 'Bicep',
+        artist: 'Bicep',
+        itemType: 'album',
+      });
+
+      const parsedTrack = parsePlaylistUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
+      const extracted = await extractSpotifyPlaylist(parsedTrack);
+      expect(extracted.kind).toBe('track');
+      expect(extracted.tracks).toHaveLength(1);
+      expect(extracted.tracks[0].title).toBe('Glue');
+      expect(extracted.tracks[0].artist).toBe('Bicep');
     });
   });
 });

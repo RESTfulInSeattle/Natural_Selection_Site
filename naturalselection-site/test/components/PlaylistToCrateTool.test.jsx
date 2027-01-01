@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import PlaylistToCrateTool from '@/components/PlaylistToCrateTool';
 import PlaylistToCrateQuickLaunch from '@/components/PlaylistToCrateQuickLaunch';
-import PlaylistToCratePage from '@/app/dj-tools/playlist-to-crate/page';
+import FindOnBandcampPage from '@/app/dj-tools/find-on-bandcamp/page';
 
 const MOCK_CRATE = {
   platform: 'spotify',
@@ -118,17 +118,21 @@ describe('PlaylistToCrateTool & Page', () => {
   });
 
   it('renders the full page and quick launch component', () => {
-    render(<PlaylistToCratePage />);
-    expect(screen.getByRole('heading', { name: 'Playlist to Crate' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Spotify, Apple Music, or SoundCloud Playlist URL/i)).toBeInTheDocument();
+    render(<FindOnBandcampPage />);
+    expect(screen.getByRole('heading', { name: 'Find on Bandcamp' })).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Spotify, Apple Music, or SoundCloud Playlist, Album, or Song URL/i)
+    ).toBeInTheDocument();
 
     render(<PlaylistToCrateQuickLaunch />);
-    expect(screen.getByPlaceholderText(/Paste a Spotify, Apple Music, or SoundCloud playlist link/i)).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText(/Paste a Spotify, Apple Music, or SoundCloud playlist, album, or song link/i)
+    ).toBeInTheDocument();
   });
 
-  it('imports a Spotify playlist, renders store buy options, supports batch tab open and Beatport API batch add', async () => {
+  it('imports a Spotify playlist, highlights Bandcamp matches & fallback stores, supports batch tab open and Beatport API batch add', async () => {
     global.fetch = vi.fn().mockImplementation(async (url) => {
-      if (String(url).includes('/api/dj-tools/playlist-to-crate/beatport-cart')) {
+      if (String(url).includes('/api/dj-tools/find-on-bandcamp/beatport-cart')) {
         return {
           ok: true,
           json: async () => ({
@@ -141,7 +145,7 @@ describe('PlaylistToCrateTool & Page', () => {
           }),
         };
       }
-      if (String(url).includes('/api/dj-tools/playlist-to-crate')) {
+      if (String(url).includes('/api/dj-tools/find-on-bandcamp')) {
         return {
           ok: true,
           json: async () => MOCK_CRATE,
@@ -154,7 +158,9 @@ describe('PlaylistToCrateTool & Page', () => {
 
     render(<PlaylistToCrateTool />);
 
-    const urlInput = screen.getByLabelText(/Spotify, Apple Music, or SoundCloud Playlist URL/i);
+    const urlInput = screen.getByLabelText(
+      /Spotify, Apple Music, or SoundCloud Playlist, Album, or Song URL/i
+    );
     fireEvent.change(urlInput, {
       target: { value: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' },
     });
@@ -162,7 +168,7 @@ describe('PlaylistToCrateTool & Page', () => {
     // Platform badge should appear
     expect(screen.getByText('Spotify')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Build Crate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Find on Bandcamp' }));
 
     await waitFor(() => {
       expect(screen.getByText('Seattle House Crate')).toBeInTheDocument();
@@ -170,20 +176,28 @@ describe('PlaylistToCrateTool & Page', () => {
 
     expect(screen.getByText('Good Life')).toBeInTheDocument();
     expect(screen.getByText('Glue')).toBeInTheDocument();
+    expect(screen.getByText('1/2 on Bandcamp')).toBeInTheDocument();
+    expect(screen.getByText('1 on other stores')).toBeInTheDocument();
+    expect(screen.getByText(/Not on Bandcamp · Found on Beatport/i)).toBeInTheDocument();
 
-    // Verified-only mode is ON by default: unverified search links are hidden until toggled
-    expect(screen.queryByRole('link', { name: /Search Bandcamp/i })).not.toBeInTheDocument();
-
-    // Switch store to Bandcamp and trigger batch open tabs (only 1 track is verified on Bandcamp)
-    fireEvent.click(screen.getByRole('button', { name: /Bandcamp/i }));
+    // Bandcamp is selected by default: batch open opens only the 1 verified Bandcamp track
     fireEvent.click(screen.getByRole('button', { name: /Batch Open 2 of 2 in Bandcamp/i }));
     expect(window.open).toHaveBeenCalledTimes(1);
 
+    // Filter to Bandcamp-only tracks hides Good Life (only on Beatport/iTunes)
+    fireEvent.click(screen.getByRole('button', { name: /On Bandcamp \(1\)/i }));
+    expect(screen.queryByText('Good Life')).not.toBeInTheDocument();
+    expect(screen.getByText('Glue')).toBeInTheDocument();
+
+    // Switch back to All tracks
+    fireEvent.click(screen.getByRole('button', { name: /All \(2\)/i }));
+    expect(screen.getByText('Good Life')).toBeInTheDocument();
+
     // Enabling "Show unverified search links" reveals manual search links
     fireEvent.click(screen.getByLabelText(/Show unverified search links/i));
-    expect(screen.getByRole('link', { name: /Search Bandcamp/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Search Beatport/i })).toBeInTheDocument();
 
-    // Switch back to Beatport, test 1-click Fast-Buy Queue, then test Advanced Partner API
+    // Switch to Beatport, test 1-click Fast-Buy Queue, then test Advanced Partner API
     fireEvent.click(screen.getByRole('button', { name: /Beatport/i }));
     fireEvent.click(screen.getByRole('button', { name: /Start Fast-Buy Queue/i }));
     expect(screen.getByText(/Fast-Buy Queue · Track 1 of 2 on Beatport/i)).toBeInTheDocument();
@@ -213,12 +227,12 @@ describe('PlaylistToCrateTool & Page', () => {
     expect(screen.getByText('2/2 bought')).toBeInTheDocument();
   });
 
-  it('supports switching to Paste Tracklist mode and shows validation errors', async () => {
+  it('supports switching to Enter Songs / Tracklist mode and shows validation errors', async () => {
     render(<PlaylistToCrateTool />);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Paste Tracklist' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Find MP3 Buy Links' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enter Songs / Tracklist' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Find on Bandcamp' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/Paste at least one/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Enter at least one/i);
   });
 });

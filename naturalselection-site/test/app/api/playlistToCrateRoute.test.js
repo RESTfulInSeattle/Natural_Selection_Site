@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { POST as playlistPost } from '@/app/api/dj-tools/playlist-to-crate/route';
-import { POST as beatportCartPost } from '@/app/api/dj-tools/playlist-to-crate/beatport-cart/route';
+import { POST as playlistPost } from '@/app/api/dj-tools/find-on-bandcamp/route';
+import { POST as legacyPlaylistPost } from '@/app/api/dj-tools/playlist-to-crate/route';
+import { POST as beatportCartPost } from '@/app/api/dj-tools/find-on-bandcamp/beatport-cart/route';
 import { clearPlaylistToCrateCache } from '@/lib/playlistToCrate';
 
 describe('/api/dj-tools/playlist-to-crate routes', () => {
@@ -67,7 +68,21 @@ describe('/api/dj-tools/playlist-to-crate routes', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.trackCount).toBe(2);
+    expect(data.tracks[0].stores[0].storeId).toBe('bandcamp');
     expect(data.tracks[0].stores.some((s) => s.storeId === 'beatport')).toBe(true);
+
+    // Legacy alias endpoint continues to work identically
+    const legacyRes = await legacyPlaylistPost(
+      new Request('http://localhost:3000/api/dj-tools/playlist-to-crate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tracklistText: 'Bicep - Glue',
+          enrich: false,
+        }),
+      })
+    );
+    expect(legacyRes.status).toBe(200);
   });
 
   it('validates Beatport cart route requests and proxies list-carts & batch-add', async () => {

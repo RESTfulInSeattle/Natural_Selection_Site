@@ -157,7 +157,7 @@ export default function Navigation() {
   const djToolsItems = [
     { name: 'Dig This', href: '/dj-tools/dig-this' },
     { name: 'BPM Counter', href: '/dj-tools/bpm-counter' },
-    { name: 'Playlist to Crate', href: '/dj-tools/playlist-to-crate' },
+    { name: 'Find on Bandcamp', href: '/dj-tools/find-on-bandcamp' },
   ];
 
   const desktopLinkClass =

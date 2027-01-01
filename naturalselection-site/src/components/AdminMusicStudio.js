@@ -1274,7 +1274,11 @@ export default function AdminMusicStudio() {
                       >
                         <div className="min-w-0">
                           <span className="font-semibold theme-heading">
-                            {ev.toolId === 'dig-this' ? 'Dig This' : 'BPM Counter'}
+                            {ev.toolId === 'dig-this'
+                              ? 'Dig This'
+                              : ev.toolId === 'find-on-bandcamp' || ev.toolId === 'playlist-to-crate'
+                                ? 'Find on Bandcamp'
+                                : 'BPM Counter'}
                           </span>
                           <span className="theme-muted"> · {ev.action}</span>
                           {ev.label && (

@@ -62,11 +62,12 @@ export default function PlaylistToCrateTool() {
   const [error, setError] = useState('');
   const [crate, setCrate] = useState(null);
 
-  // Store & selection state
-  const [activeStoreId, setActiveStoreId] = useState('beatport');
+  // Store & selection state (Bandcamp-first by default)
+  const [activeStoreId, setActiveStoreId] = useState('bandcamp');
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [purchasedIds, setPurchasedIds] = useState(new Set());
   const [filterText, setFilterText] = useState('');
+  const [availabilityFilter, setAvailabilityFilter] = useState('all'); // 'all' | 'bandcamp' | 'fallback' | 'unmatched'
   const [hidePurchased, setHidePurchased] = useState(false);
   const [showSearchLinks, setShowSearchLinks] = useState(false);
   const [expandedSearchTracks, setExpandedSearchTracks] = useState(new Set());
@@ -148,7 +149,7 @@ export default function PlaylistToCrateTool() {
       }
 
       try {
-        const res = await fetch('/api/dj-tools/playlist-to-crate', {
+        const res = await fetch('/api/dj-tools/find-on-bandcamp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -161,20 +162,21 @@ export default function PlaylistToCrateTool() {
 
         const data = await res.json();
         if (!res.ok) {
-          setError(data?.error || 'Unable to import playlist.');
+          setError(data?.error || 'Unable to look up tracks.');
           setCrate(null);
           return;
         }
 
         setCrate(data);
+        setAvailabilityFilter('all');
         setSelectedIds(new Set((data.tracks || []).map((t) => t.id)));
         trackDjToolUsage(
-          'playlist-to-crate',
+          'find-on-bandcamp',
           'import-playlist',
-          `${data.platformLabel || 'Playlist'} (${data.trackCount || 0} tracks)`
+          `${data.platformLabel || 'Lookup'} (${data.trackCount || 0} tracks)`
         );
       } catch {
-        setError('Network error while importing playlist. Please try again.');
+        setError('Network error while looking up tracks. Please try again.');
       } finally {
         setLoading(false);
       }
@@ -194,7 +196,7 @@ export default function PlaylistToCrateTool() {
   const handleUrlSubmit = (e) => {
     e.preventDefault();
     if (!playlistUrl.trim()) {
-      setError('Paste a Spotify, Apple Music, or SoundCloud playlist URL first.');
+      setError('Paste a Spotify, Apple Music, or SoundCloud playlist, album, or song URL first.');
       return;
     }
     importPlaylist({ url: playlistUrl.trim() });
@@ -203,7 +205,7 @@ export default function PlaylistToCrateTool() {
   const handleManualSubmit = (e) => {
     e.preventDefault();
     if (!tracklistText.trim()) {
-      setError('Paste at least one "Artist - Title" line first.');
+      setError('Enter at least one "Artist - Song Title" line first.');
       return;
     }
     importPlaylist({ manualText: tracklistText.trim() });
@@ -265,6 +267,13 @@ export default function PlaylistToCrateTool() {
       if (hidePurchased && purchasedIds.has(getTrackPurchaseKey(track))) {
         return false;
       }
+      if (availabilityFilter !== 'all') {
+        const verified = (track.stores || []).filter((s) => s.verified);
+        const onBandcamp = verified.some((s) => s.storeId === 'bandcamp');
+        if (availabilityFilter === 'bandcamp' && !onBandcamp) return false;
+        if (availabilityFilter === 'fallback' && (onBandcamp || verified.length === 0)) return false;
+        if (availabilityFilter === 'unmatched' && verified.length > 0) return false;
+      }
       if (!q) return true;
       return (
         String(track.title || '').toLowerCase().includes(q) ||
@@ -273,7 +282,7 @@ export default function PlaylistToCrateTool() {
         String(track.label || '').toLowerCase().includes(q)
       );
     });
-  }, [crate, filterText, hidePurchased, purchasedIds]);
+  }, [crate, filterText, availabilityFilter, hidePurchased, purchasedIds]);
 
   const selectedTracks = useMemo(() => {
     if (!crate?.tracks) return [];
@@ -348,7 +357,7 @@ export default function PlaylistToCrateTool() {
       persistPurchased(next);
       return next;
     });
-    trackDjToolUsage('playlist-to-crate', 'batch-cart', `fast-buy:${activeStore.id}`);
+    trackDjToolUsage('find-on-bandcamp', 'batch-cart', `fast-buy:${activeStore.id}`);
 
     if (fastBuyIndex + 1 >= activeStoreQueueTracks.length) {
       setFastBuyActive(false);
@@ -417,7 +426,7 @@ export default function PlaylistToCrateTool() {
     }
 
     trackDjToolUsage(
-      'playlist-to-crate',
+      'find-on-bandcamp',
       'batch-cart',
       `tab-batch:${activeStore.id} (${batch.length})`
     );
@@ -432,7 +441,7 @@ export default function PlaylistToCrateTool() {
     setBeatportError('');
     setBeatportMessage('');
     try {
-      const res = await fetch('/api/dj-tools/playlist-to-crate/beatport-cart', {
+      const res = await fetch('/api/dj-tools/find-on-bandcamp/beatport-cart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -479,7 +488,7 @@ export default function PlaylistToCrateTool() {
     setBeatportMessage('');
 
     try {
-      const res = await fetch('/api/dj-tools/playlist-to-crate/beatport-cart', {
+      const res = await fetch('/api/dj-tools/find-on-bandcamp/beatport-cart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -514,7 +523,7 @@ export default function PlaylistToCrateTool() {
         `Beatport Cart Sync complete: ${s.added} added · ${s.notFound} not found · ${s.errors} error${s.errors === 1 ? '' : 's'}.`
       );
       trackDjToolUsage(
-        'playlist-to-crate',
+        'find-on-bandcamp',
         'batch-cart',
         `beatport-api (${s.added}/${selectedTracks.length})`
       );
@@ -553,7 +562,7 @@ export default function PlaylistToCrateTool() {
     a.remove();
     URL.revokeObjectURL(blobUrl);
 
-    trackDjToolUsage('playlist-to-crate', 'export-crate', format);
+    trackDjToolUsage('find-on-bandcamp', 'export-crate', format);
   };
 
   const handleCopyShoppingList = async () => {
@@ -564,7 +573,7 @@ export default function PlaylistToCrateTool() {
       await navigator.clipboard.writeText(text);
       setCopyFeedback('Copied!');
       setTimeout(() => setCopyFeedback(''), 2000);
-      trackDjToolUsage('playlist-to-crate', 'export-crate', 'clipboard');
+      trackDjToolUsage('find-on-bandcamp', 'export-crate', 'clipboard');
     } catch {
       setCopyFeedback('Copy failed');
       setTimeout(() => setCopyFeedback(''), 2000);
@@ -605,15 +614,36 @@ export default function PlaylistToCrateTool() {
   }, [crate]);
 
   const verifiedSummary = useMemo(() => {
-    if (!crate?.tracks) return { matchedTracks: 0, totalLinks: 0 };
+    if (!crate?.tracks) {
+      return {
+        matchedTracks: 0,
+        totalLinks: 0,
+        bandcampTracks: 0,
+        fallbackOnlyTracks: 0,
+        unmatchedTracks: 0,
+      };
+    }
     let matchedTracks = 0;
     let totalLinks = 0;
+    let bandcampTracks = 0;
+    let fallbackOnlyTracks = 0;
+    let unmatchedTracks = 0;
     for (const t of crate.tracks) {
-      const count = (t.stores || []).filter((s) => s.verified).length;
-      if (count > 0) matchedTracks += 1;
-      totalLinks += count;
+      const verified = (t.stores || []).filter((s) => s.verified);
+      const hasBandcamp = verified.some((s) => s.storeId === 'bandcamp');
+      if (verified.length > 0) matchedTracks += 1;
+      if (hasBandcamp) bandcampTracks += 1;
+      else if (verified.length > 0) fallbackOnlyTracks += 1;
+      else unmatchedTracks += 1;
+      totalLinks += verified.length;
     }
-    return { matchedTracks, totalLinks };
+    return {
+      matchedTracks,
+      totalLinks,
+      bandcampTracks,
+      fallbackOnlyTracks,
+      unmatchedTracks,
+    };
   }, [crate]);
 
   const toggleTrackSearchLinks = (trackId) => {
@@ -644,7 +674,7 @@ export default function PlaylistToCrateTool() {
                   : 'theme-muted hover:opacity-80'
               }`}
             >
-              Paste Playlist Link
+              Paste Streaming Link
             </button>
             <button
               type="button"
@@ -658,7 +688,7 @@ export default function PlaylistToCrateTool() {
                   : 'theme-muted hover:opacity-80'
               }`}
             >
-              Paste Tracklist
+              Enter Songs / Tracklist
             </button>
           </div>
 
@@ -668,7 +698,7 @@ export default function PlaylistToCrateTool() {
             disabled={loading}
             className="text-xs font-semibold px-3 py-1.5 rounded-full theme-card-subtle theme-body hover:opacity-80 transition-opacity cursor-pointer disabled:opacity-50"
           >
-            Try Sample 6-Track House Crate
+            Try Sample 6-Track List
           </button>
         </div>
 
@@ -678,7 +708,7 @@ export default function PlaylistToCrateTool() {
               htmlFor="playlist-url-input"
               className="block text-xs font-bold uppercase tracking-wider theme-muted"
             >
-              Spotify, Apple Music, or SoundCloud Playlist URL
+              Spotify, Apple Music, or SoundCloud Playlist, Album, or Song URL
             </label>
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
@@ -687,7 +717,7 @@ export default function PlaylistToCrateTool() {
                   type="text"
                   value={playlistUrl}
                   onChange={(e) => setPlaylistUrl(e.target.value)}
-                  placeholder="https://open.spotify.com/playlist/... or music.apple.com/... or soundcloud.com/.../sets/..."
+                  placeholder="https://open.spotify.com/playlist/..., /album/..., /track/..., music.apple.com/..., or soundcloud.com/..."
                   className="w-full px-4 py-3.5 pr-28 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-sm theme-heading placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
                 />
                 {detectedBadge && (
@@ -703,17 +733,17 @@ export default function PlaylistToCrateTool() {
                 disabled={loading}
                 className="px-6 py-3.5 rounded-xl brand-btn-glass font-bold text-sm shrink-0 cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Building Crate…' : 'Build Crate'}
+                {loading ? 'Searching Bandcamp…' : 'Find on Bandcamp'}
               </button>
             </div>
             <p className="text-xs theme-muted">
-              Works with public Spotify playlists/albums, Apple Music playlists/albums, and SoundCloud sets/tracks (up to 100 tracks). Have a private playlist? Switch to{' '}
+              Works with public Spotify playlists, albums, or tracks, Apple Music playlists, albums, or songs, and SoundCloud sets or tracks (up to 100 tracks). Have a private playlist or just a song name? Switch to{' '}
               <button
                 type="button"
                 onClick={() => setInputMode('manual')}
                 className="underline font-semibold hover:opacity-80 cursor-pointer"
               >
-                Paste Tracklist
+                Enter Songs / Tracklist
               </button>
               .
             </p>
@@ -724,7 +754,7 @@ export default function PlaylistToCrateTool() {
               htmlFor="manual-tracklist-input"
               className="block text-xs font-bold uppercase tracking-wider theme-muted"
             >
-              Paste Tracklist (one track per line: Artist - Track Title)
+              Enter a Song, Album, or Tracklist (one per line: Artist - Song Title)
             </label>
             <textarea
               id="manual-tracklist-input"
@@ -740,7 +770,7 @@ export default function PlaylistToCrateTool() {
                 disabled={loading}
                 className="px-6 py-3 rounded-xl brand-btn-glass font-bold text-sm cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Matching Stores…' : 'Find MP3 Buy Links'}
+                {loading ? 'Searching Bandcamp…' : 'Find on Bandcamp'}
               </button>
             </div>
           </form>
@@ -786,9 +816,14 @@ export default function PlaylistToCrateTool() {
                     <span className="text-xs font-mono theme-muted">
                       {crate.trackCount} track{crate.trackCount === 1 ? '' : 's'}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                      {verifiedSummary.totalLinks} verified link{verifiedSummary.totalLinks === 1 ? '' : 's'} ({verifiedSummary.matchedTracks}/{crate.trackCount} tracks)
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/35">
+                      {verifiedSummary.bandcampTracks}/{crate.trackCount} on Bandcamp
                     </span>
+                    {verifiedSummary.fallbackOnlyTracks > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        {verifiedSummary.fallbackOnlyTracks} on other stores
+                      </span>
+                    )}
                     {purchasedCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                         {purchasedCount}/{crate.trackCount} bought
@@ -836,6 +871,32 @@ export default function PlaylistToCrateTool() {
                 </button>
               </div>
             </div>
+
+            {crate.bandcampRelease?.url && (
+              <div className="mt-5 pt-4 border-t border-slate-900/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                    Full Release Found on Bandcamp
+                  </div>
+                  <div className="text-sm font-bold theme-heading truncate mt-0.5">
+                    {crate.bandcampRelease.title}
+                    {crate.bandcampRelease.artist ? ` — ${crate.bandcampRelease.artist}` : ''}
+                  </div>
+                  <p className="text-xs theme-muted">
+                    Buy the complete release directly on Bandcamp to send the highest share to the artist &amp; label.
+                  </p>
+                </div>
+                <a
+                  href={crate.bandcampRelease.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm transition-colors shrink-0"
+                >
+                  <span>Buy Full Release on Bandcamp</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+            )}
           </div>
 
           {/* Store Selector & Batch Add-to-Cart Control Bar */}
@@ -843,7 +904,7 @@ export default function PlaylistToCrateTool() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h3 className="text-sm font-extrabold uppercase tracking-wider theme-heading">
-                  1. Choose Target Store for Batch Cart
+                  1. Target Store &amp; Fast-Buy Queue (Bandcamp First)
                 </h3>
                 <span className="text-xs theme-muted">
                   {selectedTracks.length} of {crate.trackCount} tracks selected
@@ -910,6 +971,11 @@ export default function PlaylistToCrateTool() {
                     </span>
                   </div>
                   <p className="text-xs theme-muted mt-1">{activeStore.cartNote}</p>
+                  {activeStore.id === 'bandcamp' && crate.bandcampSearchRestricted && (
+                    <p className="text-[11px] text-cyan-800 dark:text-cyan-200 mt-1.5">
+                      Note: Bandcamp restricts automated server-side search with a browser check, so direct links below come from open music databases (MusicBrainz). For tracks without a direct link yet, click <strong className="font-semibold">Search Bandcamp ↗</strong> on any row (or enable <strong className="font-semibold">Show unverified search links</strong> to queue them in your browser).
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1113,6 +1179,29 @@ export default function PlaylistToCrateTool() {
               )}
             </div>
 
+            {/* Availability Filter Pills */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {[
+                { id: 'all', label: `All (${crate.trackCount})` },
+                { id: 'bandcamp', label: `On Bandcamp (${verifiedSummary.bandcampTracks})` },
+                { id: 'fallback', label: `Other Stores Only (${verifiedSummary.fallbackOnlyTracks})` },
+                { id: 'unmatched', label: `Not Found (${verifiedSummary.unmatchedTracks})` },
+              ].map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setAvailabilityFilter(pill.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                    availabilityFilter === pill.id
+                      ? 'bg-cyan-500/20 border-cyan-500/60 theme-heading'
+                      : 'theme-card-subtle border-slate-900/10 dark:border-white/10 theme-muted hover:theme-heading'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
             {/* Selection & Filter Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -1190,10 +1279,13 @@ export default function PlaylistToCrateTool() {
                 const verifiedStores = allStores.filter((s) => s.verified);
                 const unverifiedStores = allStores.filter((s) => !s.verified);
                 const isSearchExpanded = showSearchLinks || expandedSearchTracks.has(track.id);
+                const bandcampOption = allStores.find((s) => s.storeId === 'bandcamp') || null;
+                const bandcampVerified = verifiedStores.find((s) => s.storeId === 'bandcamp') || null;
 
-                // Primary CTA prefers verified active store, then any verified store.
+                // Primary CTA prefers verified active store, then Bandcamp, then any other verified store.
                 const primaryVerifiedStore =
                   verifiedStores.find((s) => s.storeId === activeStoreId) ||
+                  bandcampVerified ||
                   verifiedStores[0] ||
                   null;
                 const otherVerifiedStores = verifiedStores.filter(
@@ -1297,17 +1389,27 @@ export default function PlaylistToCrateTool() {
                         </div>
                       </div>
 
-                      {/* Right: Primary Verified Buy CTA + Bought Toggle */}
+                      {/* Right: Primary Verified Buy CTA (Bandcamp-First, Fallback to Other Stores) + Bought Toggle */}
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {primaryVerifiedStore ? (
                           <a
                             href={primaryVerifiedStore.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors"
+                            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm transition-colors ${
+                              primaryVerifiedStore.storeId === 'bandcamp'
+                                ? 'bg-cyan-600 hover:bg-cyan-500'
+                                : 'bg-emerald-600 hover:bg-emerald-500'
+                            }`}
                           >
                             <span>
-                              Buy on {primaryVerifiedStore.name}
+                              {primaryVerifiedStore.storeId === 'bandcamp' &&
+                              primaryVerifiedStore.matchType === 'album'
+                                ? 'Release on Bandcamp'
+                                : primaryVerifiedStore.storeId === 'bandcamp' &&
+                                    primaryVerifiedStore.matchType === 'artist'
+                                  ? 'Artist on Bandcamp'
+                                  : `Buy on ${primaryVerifiedStore.name}`}
                               {primaryVerifiedStore.price
                                 ? ` (${formatPrice(primaryVerifiedStore.price, primaryVerifiedStore.currency)})`
                                 : ''}
@@ -1315,6 +1417,16 @@ export default function PlaylistToCrateTool() {
                             <span title="Verified direct store listing" aria-label="Verified">
                               ✓
                             </span>
+                            <span aria-hidden="true">↗</span>
+                          </a>
+                        ) : bandcampOption?.url ? (
+                          <a
+                            href={bandcampOption.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold theme-card-subtle theme-heading border border-dashed border-cyan-500/40 hover:opacity-85 transition-opacity"
+                          >
+                            <span>Search Bandcamp</span>
                             <span aria-hidden="true">↗</span>
                           </a>
                         ) : (
@@ -1341,10 +1453,22 @@ export default function PlaylistToCrateTool() {
                     <div className="mt-3 pt-3 border-t border-slate-900/8 dark:border-white/8 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
+                          {!bandcampVerified && primaryVerifiedStore && (
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/12 text-amber-800 dark:text-amber-200 border border-amber-500/30 mr-1">
+                              {crate.bandcampSearchRestricted
+                                ? `Check Bandcamp · Found on ${primaryVerifiedStore.name}`
+                                : `Not on Bandcamp · Found on ${primaryVerifiedStore.name}`}
+                            </span>
+                          )}
+                          {bandcampVerified?.releaseTitle && (
+                            <span className="text-[11px] font-medium text-cyan-800 dark:text-cyan-200 mr-1">
+                              Bandcamp release: {bandcampVerified.releaseTitle}
+                            </span>
+                          )}
                           {otherVerifiedStores.length > 0 ? (
                             <>
                               <span className="text-[11px] font-semibold theme-muted mr-1">
-                                Also verified on:
+                                Also available on:
                               </span>
                               {otherVerifiedStores.map((store) => (
                                 <a
@@ -1365,13 +1489,26 @@ export default function PlaylistToCrateTool() {
                               ))}
                             </>
                           ) : primaryVerifiedStore ? (
-                            <span className="text-[11px] theme-muted">
-                              Verified direct listing found on {primaryVerifiedStore.name}.
-                            </span>
+                            bandcampVerified ? (
+                              <span className="text-[11px] theme-muted">
+                                Verified direct listing found on Bandcamp.
+                              </span>
+                            ) : null
                           ) : (
                             <span className="text-[11px] theme-muted">
-                              No direct store listing automatically confirmed across verified stores.
+                              Not automatically found on Bandcamp or other verified stores.
                             </span>
+                          )}
+                          {!bandcampVerified && primaryVerifiedStore && bandcampOption?.url && (
+                            <a
+                              href={bandcampOption.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 hover:underline"
+                            >
+                              <span>Search Bandcamp</span>
+                              <span aria-hidden="true">↗</span>
+                            </a>
                           )}
                         </div>
 
