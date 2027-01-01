@@ -171,10 +171,17 @@ describe('PlaylistToCrateTool & Page', () => {
     expect(screen.getByText('Good Life')).toBeInTheDocument();
     expect(screen.getByText('Glue')).toBeInTheDocument();
 
-    // Switch store to Bandcamp and trigger batch open tabs
-    fireEvent.click(screen.getByRole('button', { name: 'Bandcamp' }));
+    // Verified-only mode is ON by default: unverified search links are hidden until toggled
+    expect(screen.queryByRole('link', { name: /Search Bandcamp/i })).not.toBeInTheDocument();
+
+    // Switch store to Bandcamp and trigger batch open tabs (only 1 track is verified on Bandcamp)
+    fireEvent.click(screen.getByRole('button', { name: /Bandcamp/i }));
     fireEvent.click(screen.getByRole('button', { name: /Batch Open 2 of 2 in Bandcamp/i }));
-    expect(window.open).toHaveBeenCalledTimes(2);
+    expect(window.open).toHaveBeenCalledTimes(1);
+
+    // Enabling "Show unverified search links" reveals manual search links
+    fireEvent.click(screen.getByLabelText(/Show unverified search links/i));
+    expect(screen.getByRole('link', { name: /Search Bandcamp/i })).toBeInTheDocument();
 
     // Switch back to Beatport, connect token, and batch add
     fireEvent.click(screen.getByRole('button', { name: /Beatport/i }));

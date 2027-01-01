@@ -4,11 +4,14 @@ import {
   cleanTrackForStoreSearch,
   parseManualTracklist,
   formatDurationMs,
+  isTrackMatch,
   buildStoreOptionsForTrack,
   extractSpotifyPlaylist,
   extractAppleMusicPlaylist,
   extractSoundCloudPlaylist,
   lookupTrackOnItunes,
+  lookupTrackOnBandcamp,
+  lookupTrackOnTraxsource,
   lookupTrackOnBeatport,
   resolvePlaylistToCrate,
   fetchBeatportCarts,
@@ -133,6 +136,125 @@ describe('playlistToCrate library', () => {
       expect(formatDurationMs(245000)).toBe('4:05');
       expect(formatDurationMs(0)).toBeNull();
       expect(formatDurationMs(null)).toBeNull();
+    });
+
+    it('strictly verifies artist and title matches via isTrackMatch', () => {
+      expect(isTrackMatch('Good Life', 'Inner City', 'Good Life (Original Mix)', 'Inner City')).toBe(true);
+      expect(isTrackMatch('Good Life', 'Inner City', 'Good Life', 'Kanye West')).toBe(false);
+      expect(isTrackMatch('Glue', 'Bicep', 'Completely Different Track', 'Bicep')).toBe(false);
+    });
+  });
+
+  describe('Live store verifiers (Bandcamp, Traxsource, Beatport SSR)', () => {
+    it('verifies Bandcamp track listing and rejects unrelated results', async () => {
+      const bcHtml = `
+        <ul>
+          <li class="searchresult data-search">
+            <div class="heading"><a href="https://wrongartist.bandcamp.com/track/other?from=search">Other Track</a></div>
+            <div class="subhead">by Someone Else</div>
+          </li>
+          <li class="searchresult data-search">
+            <div class="heading"><a href="https://bicep.bandcamp.com/track/glue?from=search_results">Glue</a></div>
+            <div class="subhead">from Bicep by Bicep</div>
+          </li>
+        </ul>
+      `;
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => bcHtml,
+      });
+
+      const match = await lookupTrackOnBandcamp({
+        title: 'Glue',
+        artist: 'Bicep',
+        searchTitle: 'Glue',
+        searchArtist: 'Bicep',
+        searchQuery: 'Bicep Glue',
+      });
+      expect(match).toEqual({
+        url: 'https://bicep.bandcamp.com/track/glue',
+        title: 'Glue',
+        artist: 'Bicep',
+      });
+    });
+
+    it('verifies Traxsource track listing with price', async () => {
+      const tsHtml = `
+        <div class="trk-row">
+          <div class="title"><a href="/track/98765/rain-original-mix">Rain (Original Mix)</a></div>
+          <div class="artists"><a href="/artist/12/kerri-chandler">Kerri Chandler</a></div>
+          <div class="price">$1.49</div>
+        </div>
+      `;
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => tsHtml,
+      });
+
+      const match = await lookupTrackOnTraxsource({
+        title: 'Rain',
+        artist: 'Kerri Chandler',
+        searchTitle: 'Rain',
+        searchArtist: 'Kerri Chandler',
+        searchQuery: 'Kerri Chandler Rain',
+      });
+      expect(match).toEqual({
+        url: 'https://www.traxsource.com/track/98765/rain-original-mix',
+        title: 'Rain (Original Mix)',
+        artist: 'Kerri Chandler',
+        price: 1.49,
+        currency: 'USD',
+      });
+    });
+
+    it('verifies Beatport track listing from SSR __NEXT_DATA__ without token', async () => {
+      const nextData = {
+        props: {
+          pageProps: {
+            dehydratedState: {
+              queries: [
+                {
+                  state: {
+                    data: {
+                      tracks: {
+                        data: [
+                          {
+                            track_id: 554433,
+                            slug: 'good-life',
+                            track_name: 'Good Life',
+                            mix_name: 'Original Mix',
+                            bpm: 124,
+                            artists: [{ artist_name: 'Inner City' }],
+                            price: { value: 1.49, code: 'USD' },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      };
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () =>
+          `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify(nextData)}</script></html>`,
+      });
+
+      const match = await lookupTrackOnBeatport({
+        title: 'Good Life',
+        artist: 'Inner City',
+        searchTitle: 'Good Life',
+        searchArtist: 'Inner City',
+        searchQuery: 'Inner City Good Life',
+      });
+      expect(match).toMatchObject({
+        trackId: 554433,
+        url: 'https://www.beatport.com/track/good-life/554433',
+        price: 1.49,
+      });
     });
   });
 
@@ -366,6 +488,7 @@ describe('playlistToCrate library', () => {
                   slug: 'good-life',
                   name: 'Good Life',
                   mix_name: 'Original Mix',
+                  artists: [{ name: 'Inner City' }],
                   bpm: 124,
                   key: { name: 'A Minor' },
                   release: { label: { name: 'KMS Records' } },
@@ -387,7 +510,13 @@ describe('playlistToCrate library', () => {
       ]);
 
       const bpTrack = await lookupTrackOnBeatport(
-        { searchQuery: 'Inner City Good Life' },
+        {
+          title: 'Good Life',
+          artist: 'Inner City',
+          searchTitle: 'Good Life',
+          searchArtist: 'Inner City',
+          searchQuery: 'Inner City Good Life',
+        },
         'fake-token'
       );
       expect(bpTrack.trackId).toBe(777111);
