@@ -32,6 +32,7 @@ const VALID_ACTIONS = new Set(['play', 'heartbeat', 'leave', 'download']);
 const VALID_DJ_TOOL_ACTIONS = {
   'dig-this': new Set(['search', 'dig']),
   'bpm-counter': new Set(['tap-session', 'log-bpm', 'copy-bpm']),
+  'playlist-to-crate': new Set(['import-playlist', 'batch-cart', 'export-crate']),
 };
 
 function getStoreFilePath() {
