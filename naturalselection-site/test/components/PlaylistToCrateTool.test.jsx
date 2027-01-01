@@ -183,13 +183,23 @@ describe('PlaylistToCrateTool & Page', () => {
     fireEvent.click(screen.getByLabelText(/Show unverified search links/i));
     expect(screen.getByRole('link', { name: /Search Bandcamp/i })).toBeInTheDocument();
 
-    // Switch back to Beatport, connect token, and batch add
+    // Switch back to Beatport, test 1-click Fast-Buy Queue, then test Advanced Partner API
     fireEvent.click(screen.getByRole('button', { name: /Beatport/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Beatport API' }));
+    fireEvent.click(screen.getByRole('button', { name: /Start Fast-Buy Queue/i }));
+    expect(screen.getByText(/Fast-Buy Queue · Track 1 of 2 on Beatport/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Open on Beatport & Next/i }));
+    expect(screen.getByText('1/2 bought')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Advanced: Partner API/i }));
+    expect(screen.getByRole('link', { name: /API v4 Docs/i })).toHaveAttribute(
+      'href',
+      'https://api.beatport.com/v4/docs/'
+    );
     const tokenInput = screen.getByLabelText(/Beatport API v4 Bearer Token/i);
     fireEvent.change(tokenInput, { target: { value: 'my-bp-bearer-token' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Batch Add 2 to Beatport Cart/i }));
+    fireEvent.click(screen.getByRole('button', { name: /API Batch Add/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Beatport Cart Sync complete: 1 added/i)).toBeInTheDocument();
@@ -197,11 +207,10 @@ describe('PlaylistToCrateTool & Page', () => {
     expect(screen.getByText('In Beatport Cart ✓')).toBeInTheDocument();
     expect(screen.getByText('Not on Beatport')).toBeInTheDocument();
 
-    // Mark track as bought & filter
+    // Mark second track as bought too
     const boughtButtons = screen.getAllByRole('button', { name: 'Mark Bought' });
     fireEvent.click(boughtButtons[0]);
-    expect(screen.getByText('Bought ✓')).toBeInTheDocument();
-    expect(screen.getByText('1/2 bought')).toBeInTheDocument();
+    expect(screen.getByText('2/2 bought')).toBeInTheDocument();
   });
 
   it('supports switching to Paste Tracklist mode and shows validation errors', async () => {

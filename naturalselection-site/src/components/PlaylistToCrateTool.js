@@ -10,6 +10,15 @@ import {
 } from '@/lib/playlistToCrate';
 import { trackDjToolUsage } from '@/lib/djToolsStats';
 
+const STORE_CART_URLS = {
+  beatport: 'https://www.beatport.com/cart',
+  bandcamp: 'https://bandcamp.com/',
+  traxsource: 'https://www.traxsource.com/cart',
+  qobuz: 'https://www.qobuz.com/us-en/cart',
+  '7digital': 'https://us.7digital.com/basket',
+  bleep: 'https://bleep.com/cart',
+};
+
 const SAMPLE_TRACKLIST = [
   'Inner City - Good Life',
   'Kerri Chandler - Rain',
@@ -62,9 +71,11 @@ export default function PlaylistToCrateTool() {
   const [showSearchLinks, setShowSearchLinks] = useState(false);
   const [expandedSearchTracks, setExpandedSearchTracks] = useState(new Set());
 
-  // Batch tab queue cursor
+  // Batch tab queue cursor & 1-click Fast-Buy stepper
   const [tabQueueCursor, setTabQueueCursor] = useState(0);
   const [tabQueueNotice, setTabQueueNotice] = useState('');
+  const [fastBuyActive, setFastBuyActive] = useState(false);
+  const [fastBuyIndex, setFastBuyIndex] = useState(0);
 
   // Beatport API v4 batch cart state (session-only, never persisted)
   const [showBeatportConfig, setShowBeatportConfig] = useState(false);
@@ -125,6 +136,8 @@ export default function PlaylistToCrateTool() {
       setError('');
       setTabQueueCursor(0);
       setTabQueueNotice('');
+      setFastBuyActive(false);
+      setFastBuyIndex(0);
       setBeatportMessage('');
       setBeatportError('');
       setBeatportTrackStatuses({});
@@ -292,6 +305,68 @@ export default function PlaylistToCrateTool() {
     );
     setSelectedIds(next);
     setTabQueueCursor(0);
+  };
+
+  const activeStoreQueueTracks = useMemo(() => {
+    if (showSearchLinks) return selectedTracks;
+    return selectedTracks.filter((track) =>
+      (track.stores || []).some((s) => s.storeId === activeStoreId && s.verified)
+    );
+  }, [selectedTracks, activeStoreId, showSearchLinks]);
+
+  const handleStartFastBuy = () => {
+    if (selectedTracks.length === 0) return;
+    if (activeStoreQueueTracks.length === 0) {
+      setTabQueueNotice(
+        `No verified direct listings found on ${activeStore.name} for the selected tracks. Enable "Show unverified search links" to step through store search pages.`
+      );
+      return;
+    }
+    setTabQueueNotice('');
+    setFastBuyIndex(0);
+    setFastBuyActive(true);
+  };
+
+  const handleFastBuyOpenCurrent = () => {
+    const track = activeStoreQueueTracks[fastBuyIndex];
+    if (!track) {
+      setFastBuyActive(false);
+      return;
+    }
+    const storeOption =
+      (track.stores || []).find((s) => s.storeId === activeStoreId) ||
+      track.stores?.[0];
+    if (storeOption?.url) {
+      window.open(storeOption.url, '_blank', 'noopener,noreferrer');
+    }
+    // Mark track as bought/queued automatically
+    const key = getTrackPurchaseKey(track);
+    setPurchasedIds((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      persistPurchased(next);
+      return next;
+    });
+    trackDjToolUsage('playlist-to-crate', 'batch-cart', `fast-buy:${activeStore.id}`);
+
+    if (fastBuyIndex + 1 >= activeStoreQueueTracks.length) {
+      setFastBuyActive(false);
+      setTabQueueNotice(
+        `Finished stepping through all ${activeStoreQueueTracks.length} track${activeStoreQueueTracks.length === 1 ? '' : 's'} on ${activeStore.name}!`
+      );
+    } else {
+      setFastBuyIndex((i) => i + 1);
+    }
+  };
+
+  const handleFastBuySkip = () => {
+    if (fastBuyIndex + 1 >= activeStoreQueueTracks.length) {
+      setFastBuyActive(false);
+      setTabQueueNotice(`Reached the end of the ${activeStore.name} queue.`);
+    } else {
+      setFastBuyIndex((i) => i + 1);
+    }
   };
 
   const handleBatchOpenTabs = () => {
@@ -787,6 +862,8 @@ export default function PlaylistToCrateTool() {
                         setActiveStoreId(store.id);
                         setTabQueueCursor(0);
                         setTabQueueNotice('');
+                        setFastBuyActive(false);
+                        setFastBuyIndex(0);
                       }}
                       className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                         isActive
@@ -836,27 +913,14 @@ export default function PlaylistToCrateTool() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {activeStore.id === 'beatport' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setShowBeatportConfig((v) => !v)}
-                        className="px-3.5 py-2 rounded-xl text-xs font-bold theme-card-glass theme-heading hover:opacity-85 cursor-pointer"
-                      >
-                        {beatportToken ? 'Beatport API Connected ✓' : 'Connect Beatport API'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleBeatportBatchAdd}
-                        disabled={beatportBusy || selectedTracks.length === 0}
-                        className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        {beatportBusy
-                          ? 'Adding to Beatport Cart…'
-                          : `Batch Add ${selectedTracks.length} to Beatport Cart`}
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleStartFastBuy}
+                    disabled={selectedTracks.length === 0}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Start Fast-Buy Queue ({activeStoreQueueTracks.length})
+                  </button>
 
                   <button
                     type="button"
@@ -870,12 +934,109 @@ export default function PlaylistToCrateTool() {
                         ? `Open Next ${Math.min(BATCH_TAB_SIZE, selectedTracks.length - tabQueueCursor)} in ${activeStore.name}`
                         : `Batch Open ${Math.min(BATCH_TAB_SIZE, selectedTracks.length)} of ${selectedTracks.length} in ${activeStore.name}`}
                   </button>
+
+                  {STORE_CART_URLS[activeStore.id] && (
+                    <a
+                      href={STORE_CART_URLS[activeStore.id]}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold theme-card-glass theme-heading hover:opacity-85 inline-flex items-center gap-1"
+                    >
+                      <span>Open {activeStore.name} Cart</span>
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  )}
+
+                  {activeStore.id === 'beatport' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowBeatportConfig((v) => !v)}
+                      className="px-3 py-2 rounded-xl text-xs font-semibold theme-card-subtle theme-muted hover:theme-heading cursor-pointer"
+                    >
+                      {beatportToken
+                        ? 'Partner API Connected ✓'
+                        : showBeatportConfig
+                          ? 'Hide Partner API'
+                          : 'Advanced: Partner API'}
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Beatport API v4 Token & Cart Selector Panel */}
+              {/* Guided 1-Click Fast-Buy Stepper (zero API keys, never blocked by popup blockers) */}
+              {fastBuyActive && activeStoreQueueTracks[fastBuyIndex] && (
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      Fast-Buy Queue · Track {fastBuyIndex + 1} of {activeStoreQueueTracks.length} on {activeStore.name}
+                    </div>
+                    <div className="text-sm font-extrabold theme-heading truncate mt-0.5">
+                      {activeStoreQueueTracks[fastBuyIndex].artist} — {activeStoreQueueTracks[fastBuyIndex].title}
+                    </div>
+                    <p className="text-[11px] theme-muted mt-0.5">
+                      Opens 1 tab at a time (no popup blockers), adds to your Bought checklist, and advances to the next track.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleFastBuyOpenCurrent}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors cursor-pointer"
+                    >
+                      Open on {activeStore.name} &amp; Next →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleFastBuySkip}
+                      className="px-3 py-2 rounded-xl text-xs font-semibold theme-card-glass theme-body hover:opacity-85 cursor-pointer"
+                    >
+                      Skip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFastBuyActive(false)}
+                      className="px-3 py-2 rounded-xl text-xs font-semibold theme-muted hover:theme-heading cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Advanced: Beatport API v4 Partner Token & Cart Selector Panel */}
               {activeStore.id === 'beatport' && showBeatportConfig && (
                 <div className="pt-4 border-t border-slate-900/10 dark:border-white/10 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold theme-heading">
+                      Advanced: Beatport Partner API v4 Token
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <a
+                        href="https://partnerportal.beatport.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-emerald-700 dark:text-emerald-300 hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>Beatport Partner Portal</span>
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                      <a
+                        href="https://api.beatport.com/v4/docs/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold theme-muted hover:theme-heading hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>API v4 Docs</span>
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] theme-muted">
+                    Beatport does not provide a self-serve API key generator—direct API cart sync is only for approved Beatport Partners with an OAuth Bearer token. For everyday DJ use, click{' '}
+                    <strong className="theme-heading">Start Fast-Buy Queue</strong> above (zero setup required).
+                  </p>
+
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <div className="flex-1">
                       <label htmlFor="beatport-token-input" className="sr-only">
@@ -886,7 +1047,7 @@ export default function PlaylistToCrateTool() {
                         type="password"
                         value={beatportToken}
                         onChange={(e) => setBeatportToken(e.target.value)}
-                        placeholder="Paste Beatport API v4 OAuth Bearer token (session-only, never stored)..."
+                        placeholder="Paste Beatport Partner OAuth Bearer token (session-only, never stored)..."
                         className="w-full px-3.5 py-2.5 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                       />
                     </div>
@@ -897,6 +1058,16 @@ export default function PlaylistToCrateTool() {
                       className="px-4 py-2.5 rounded-xl text-xs font-bold theme-card-glass theme-heading hover:opacity-85 cursor-pointer disabled:opacity-50 shrink-0"
                     >
                       Load My Carts
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBeatportBatchAdd}
+                      disabled={beatportBusy || !beatportToken.trim() || selectedTracks.length === 0}
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      {beatportBusy
+                        ? 'Syncing…'
+                        : `API Batch Add (${selectedTracks.length})`}
                     </button>
                   </div>
 
@@ -919,12 +1090,6 @@ export default function PlaylistToCrateTool() {
                       </select>
                     </div>
                   )}
-
-                  <p className="text-[11px] theme-muted">
-                    Your token is used only for this session to resolve Beatport track IDs via{' '}
-                    <code className="font-mono">/v4/catalog/search</code> and add selected tracks to{' '}
-                    <code className="font-mono">/v4/my/carts/&#123;id&#125;/items/</code>. It is never logged or stored.
-                  </p>
                 </div>
               )}
 
@@ -1205,7 +1370,7 @@ export default function PlaylistToCrateTool() {
                             </span>
                           ) : (
                             <span className="text-[11px] theme-muted">
-                              Not automatically confirmed on Bandcamp, Traxsource, Beatport, iTunes, or Qobuz.
+                              No direct store listing automatically confirmed across verified stores.
                             </span>
                           )}
                         </div>

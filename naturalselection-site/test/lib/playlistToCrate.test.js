@@ -12,6 +12,10 @@ import {
   lookupTrackOnItunes,
   lookupTrackOnBandcamp,
   lookupTrackOnTraxsource,
+  lookupTrackOnBleep,
+  lookupTrackOn7digital,
+  lookupTrackStoreLinksOnMusicBrainz,
+  lookupTrackOnAmazonPaApi,
   lookupTrackOnBeatport,
   resolvePlaylistToCrate,
   fetchBeatportCarts,
@@ -255,6 +259,81 @@ describe('playlistToCrate library', () => {
         url: 'https://www.beatport.com/track/good-life/554433',
         price: 1.49,
       });
+    });
+
+    it('verifies Bleep, 7digital, MusicBrainz URL relations, and optional Amazon PA-API', async () => {
+      // Bleep
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () =>
+          '<a href="/release/12345-bicep-glue">Bicep - Glue</a>',
+      });
+      const bleepMatch = await lookupTrackOnBleep({
+        title: 'Glue',
+        artist: 'Bicep',
+        searchTitle: 'Glue',
+        searchArtist: 'Bicep',
+        searchQuery: 'Bicep Glue',
+      });
+      expect(bleepMatch?.url).toBe('https://bleep.com/release/12345-bicep-glue');
+
+      // 7digital
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () =>
+          '<a href="/artist/inner-city/release/good-life-123">Good Life</a>',
+      });
+      const sevenMatch = await lookupTrackOn7digital({
+        title: 'Good Life',
+        artist: 'Inner City',
+        searchTitle: 'Good Life',
+        searchArtist: 'Inner City',
+        searchQuery: 'Inner City Good Life',
+      });
+      expect(sevenMatch?.url).toBe('https://us.7digital.com/artist/inner-city/release/good-life-123');
+
+      // MusicBrainz url-rels
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        if (String(url).includes('/ws/2/recording')) {
+          return {
+            ok: true,
+            json: async () => ({
+              recordings: [
+                {
+                  title: 'Glue',
+                  'artist-credit': [{ name: 'Bicep' }],
+                  releases: [{ id: 'rel-1' }],
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            relations: [
+              { url: { resource: 'https://www.amazon.com/dp/B074M9XYZ1' } },
+              { url: { resource: 'https://www.discogs.com/release/10801234' } },
+            ],
+          }),
+        };
+      });
+      const mbUrls = await lookupTrackStoreLinksOnMusicBrainz({
+        title: 'Glue',
+        artist: 'Bicep',
+        searchTitle: 'Glue',
+        searchArtist: 'Bicep',
+      });
+      expect(mbUrls).toEqual({
+        amazon: 'https://www.amazon.com/dp/B074M9XYZ1',
+        discogs: 'https://www.discogs.com/release/10801234',
+      });
+
+      // Amazon PA-API returns null cleanly when unconfigured
+      delete process.env.AMAZON_PAAPI_ACCESS_KEY;
+      delete process.env.AMAZON_PAAPI_SECRET_KEY;
+      delete process.env.AMAZON_PAAPI_PARTNER_TAG;
+      expect(await lookupTrackOnAmazonPaApi({ title: 'Glue', artist: 'Bicep' })).toBeNull();
     });
   });
 
