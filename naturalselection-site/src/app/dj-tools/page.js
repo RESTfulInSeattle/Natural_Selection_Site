@@ -102,7 +102,7 @@ export default function DJToolsPage() {
       <div className="relative z-10">
         {/* Hero Header */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 pb-10 sm:pt-20 sm:pb-12">
-          <h1 className="mb-4 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
+          <h1 className="mb-4 text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-tight drop-shadow-lg">
             DJ Tools
           </h1>
         </div>
@@ -114,9 +114,6 @@ export default function DJToolsPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-900/10 dark:border-white/10">
               <div>
                 <div className="inline-flex items-center gap-2 mb-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
-                    Tool 01
-                  </span>
                   <span className="text-xs font-mono theme-muted">Crate Discovery Engine</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-extrabold theme-heading">
@@ -159,9 +156,6 @@ export default function DJToolsPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-900/10 dark:border-white/10">
               <div>
                 <div className="inline-flex items-center gap-2 mb-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
-                    Tool 02
-                  </span>
                   <span className="text-xs font-mono theme-muted">Tap Tempo &amp; Pitch Calculator</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold theme-heading">
@@ -204,9 +198,6 @@ export default function DJToolsPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-900/10 dark:border-white/10">
               <div>
                 <div className="inline-flex items-center gap-2 mb-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
-                    Tool 03
-                  </span>
                   <span className="text-xs font-mono theme-muted">Playlist-to-MP3 Store &amp; Batch Cart</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold theme-heading">

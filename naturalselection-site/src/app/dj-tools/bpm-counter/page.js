@@ -31,25 +31,7 @@ export default function BPMCounterPage() {
       {/* Foreground Content */}
       <div className="relative z-10">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-8 lg:pt-10 pb-16 sm:pb-20">
-          {/* Compact Breadcrumb + Header (keeps BPM + Tap Pad above the fold on mobile) */}
-          <div className="mb-3 sm:mb-7">
-            <div className="flex items-center justify-between gap-3 sm:block">
-              <Link
-                href="/dj-tools"
-                className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold backdrop-blur-md border border-white/20 transition-colors shrink-0 sm:mb-5"
-              >
-                <span aria-hidden="true">←</span>
-                <span>DJ Tools</span>
-              </Link>
-              <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:mb-2 truncate">
-                BPM Counter
-              </h1>
-            </div>
 
-            <p className="hidden sm:block text-sm sm:text-base text-slate-200 max-w-2xl drop-shadow-md">
-              Clock vinyl pressings and live club tracks with least-squares tap precision, compute exact turntable and CDJ pitch fader adjustments, and dial in Beat FX delay subdivisions.
-            </p>
-          </div>
 
           {/* Tool Workspace */}
           <Suspense

@@ -40,24 +40,13 @@ export default function PlaylistToCratePage() {
       {/* Foreground Content */}
       <div className="relative z-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20">
-          {/* Breadcrumb */}
-          <div className="mb-6">
-            <Link
-              href="/dj-tools"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold backdrop-blur-md border border-white/20 transition-colors"
-            >
-              <span aria-hidden="true">←</span>
-              <span>DJ Tools</span>
-            </Link>
-          </div>
-
           {/* Header */}
           <div className="mb-7 text-center sm:text-left">
-            <h1 className="text-xl sm:text-2xl lg:text-4xl font-extrabold tracking-tight text-white drop-shadow-lg mb-2">
+            <h1 className="text-xl sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white drop-shadow-lg mb-2">
               Playlist to Crate
             </h1>
             <p className="text-sm sm:text-base text-slate-200 max-w-3xl drop-shadow-md">
-              Paste any Spotify, Apple Music, or SoundCloud playlist to instantly map every track to MP3 &amp; lossless purchase links across Beatport, Bandcamp, Traxsource, iTunes, Qobuz, 7digital, Amazon, and Bleep — then batch-add to your Beatport cart or launch store queues.
+              Paste any Spotify, Apple Music, or SoundCloud playlist to instantly map every track to MP3 &amp; lossless purchase links across Beatport, Bandcamp, Traxsource, iTunes, Qobuz, 7digital, Amazon, and Bleep.
             </p>
             <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-2">
               {CAPABILITY_PILLS.map((pill) => (
