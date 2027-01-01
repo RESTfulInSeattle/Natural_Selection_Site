@@ -119,12 +119,10 @@ export default function PublishingCatalog() {
             <h2 className="text-2xl md:text-3xl font-bold theme-heading">
               Licensing Catalog
             </h2>
-            <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full theme-card-subtle theme-muted">
-              {mergedTracks.length} Tracks
-            </span>
+
           </div>
           <p className="text-sm theme-muted">
-            Audition publishing versions, download evaluation MP3s, or send a pre-filled licensing request.
+            Licensed through {PUBLISHER_INFO.name} (ASCAP ID: {PUBLISHER_INFO.ascapId})
           </p>
         </div>
 
