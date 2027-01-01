@@ -107,3 +107,18 @@ While the initial rollout serves media directly from `https://natural-selection-
 - [x] **Phase 3 — MCP Server & Agent Skills Exposure**:
   - Remote Streamable HTTP MCP JSON-RPC 2.0 endpoint (`/api/mcp/dig-this`) exposing `search_tracks`, `dig_track`, `build_crate_links`, and `dig_label_catalog`.
   - Downloadable `SKILL.md` Agent Skill (`/dj-tools/dig-this/skill.md`) and in-app "Connect Your AI Agent" configuration drawer for Claude Desktop, Cursor, Antigravity, and Codex.
+
+---
+
+## 8. Find on Bandcamp (`/dj-tools/find-on-bandcamp`)
+*(Renamed and refocused from "Playlist to Crate"; `/dj-tools/playlist-to-crate` redirects cleanly to `/dj-tools/find-on-bandcamp` preserving `?url=`.)*
+
+- [x] **Streaming Input Support (Playlists, Albums & Single Songs)**:
+  - Accepts public Spotify playlists, albums, and tracks (`open.spotify.com/playlist|album|track/...`, `spotify:playlist|album|track:...`), Apple Music playlists, albums, and songs (`music.apple.com/.../playlist|album|song/...` and `?i=<songId>`), SoundCloud sets and tracks, plus direct manual song/tracklist entry.
+  - Preserves Spotify/Apple Music track artists on titles containing dashes (e.g., remix, re-rub, or original mix suffixes) while still splitting `Artist - Track` for SoundCloud channel uploads and manual tracklists.
+- [x] **Bandcamp-First Discovery with Verified Fallback Stores**:
+  - Prioritizes Bandcamp tracks, releases/albums, and artist Bandcamp storefronts (`src/lib/playlistToCrate.js`, `src/app/api/dj-tools/find-on-bandcamp/route.js`) so more of every purchase goes directly to independent labels and artists.
+  - Uses open MusicBrainz release and artist URL relations alongside store lookups across Beatport, Traxsource, iTunes / Apple, Qobuz, 7digital, Amazon Music, Bleep, and Discogs.
+  - Gracefully detects Bandcamp's server-side anti-bot Client Challenge (short-circuiting redundant blocked requests) and surfaces direct 1-click **Search Bandcamp** browser links alongside verified fallback store links.
+- [x] **Bandcamp-First Workspace & Queue UX**:
+  - Availability filters (**All**, **On Bandcamp**, **Other Stores Only**, **Not Found**), release-level Bandcamp callout banners for albums, 1-click Fast-Buy Queue, Batch Open Tabs, optional Beatport Partner API v4 cart sync, local bought tracking, and Bandcamp-first CSV/M3U/text exports.

@@ -11,7 +11,9 @@ import {
   extractSoundCloudPlaylist,
   lookupTrackOnItunes,
   lookupTrackOnBandcamp,
+  lookupReleaseOnBandcamp,
   lookupTrackOnTraxsource,
+  lookupTrackOnQobuz,
   lookupTrackOnBleep,
   lookupTrackOn7digital,
   lookupTrackStoreLinksOnMusicBrainz,
@@ -65,9 +67,27 @@ describe('playlistToCrate library', () => {
         platform: 'spotify',
         kind: 'album',
       });
+
+      expect(
+        parsePlaylistUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=xyz')
+      ).toEqual({
+        valid: true,
+        platform: 'spotify',
+        kind: 'track',
+        id: '4cOdK2wGLETKBW3PvgPWqT',
+        normalizedUrl: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+      });
+
+      expect(parsePlaylistUrl('spotify:track:4cOdK2wGLETKBW3PvgPWqT')).toEqual({
+        valid: true,
+        platform: 'spotify',
+        kind: 'track',
+        id: '4cOdK2wGLETKBW3PvgPWqT',
+        normalizedUrl: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+      });
     });
 
-    it('parses Apple Music playlist and album URLs', () => {
+    it('parses Apple Music playlist, album, and song URLs', () => {
       expect(
         parsePlaylistUrl('https://music.apple.com/us/playlist/deep-house/pl.u-12345')
       ).toEqual({
@@ -75,6 +95,7 @@ describe('playlistToCrate library', () => {
         platform: 'apple-music',
         kind: 'playlist',
         id: 'pl.u-12345',
+        songId: null,
         normalizedUrl: 'https://music.apple.com/us/playlist/deep-house/pl.u-12345',
       });
 
@@ -84,6 +105,25 @@ describe('playlistToCrate library', () => {
         valid: true,
         platform: 'apple-music',
         kind: 'album',
+        songId: null,
+      });
+
+      expect(
+        parsePlaylistUrl('https://music.apple.com/us/song/glue/1440933849')
+      ).toMatchObject({
+        valid: true,
+        platform: 'apple-music',
+        kind: 'song',
+        songId: '1440933849',
+      });
+
+      expect(
+        parsePlaylistUrl('https://music.apple.com/us/album/bicep/123456?i=987654')
+      ).toMatchObject({
+        valid: true,
+        platform: 'apple-music',
+        kind: 'song',
+        songId: '987654',
       });
     });
 
@@ -114,16 +154,32 @@ describe('playlistToCrate library', () => {
   });
 
   describe('cleanTrackForStoreSearch & parseManualTracklist', () => {
-    it('strips SoundCloud/YouTube tags and splits Artist - Track', () => {
-      const cleaned = cleanTrackForStoreSearch(
+    it('strips SoundCloud/YouTube tags and splits Artist - Track only when allowed, preserving Spotify dash titles', () => {
+      const cleanedSc = cleanTrackForStoreSearch(
         'PREMIERE: Kerri Chandler - Rain [FREE DL] (feat. Vocalist)',
-        'SomeLabelChannel'
+        'SomeLabelChannel',
+        { allowDashArtistOverride: true }
       );
-      expect(cleaned.artist).toBe('Kerri Chandler');
-      expect(cleaned.title).toBe('Rain (feat. Vocalist)');
-      expect(cleaned.searchTitle).toBe('Rain');
-      expect(cleaned.searchArtist).toBe('Kerri Chandler');
-      expect(cleaned.searchQuery).toBe('Kerri Chandler Rain');
+      expect(cleanedSc.artist).toBe('Kerri Chandler');
+      expect(cleanedSc.title).toBe('Rain (feat. Vocalist)');
+      expect(cleanedSc.searchTitle).toBe('Rain');
+      expect(cleanedSc.searchArtist).toBe('Kerri Chandler');
+      expect(cleanedSc.searchQuery).toBe('Kerri Chandler Rain');
+
+      const cleanedSpotifyRemix = cleanTrackForStoreSearch(
+        'Cassa de X - Martin Brodin Dish Deep Re-Rub',
+        'Martin Brodin'
+      );
+      expect(cleanedSpotifyRemix.artist).toBe('Martin Brodin');
+      expect(cleanedSpotifyRemix.title).toBe('Cassa de X - Martin Brodin Dish Deep Re-Rub');
+
+      const cleanedOriginalMix = cleanTrackForStoreSearch(
+        'Needed You - Original Mix',
+        'Some Artist'
+      );
+      expect(cleanedOriginalMix.artist).toBe('Some Artist');
+      expect(cleanedOriginalMix.title).toBe('Needed You - Original Mix');
+      expect(cleanedOriginalMix.searchTitle).toBe('Needed You');
     });
 
     it('parses numbered manual tracklists', () => {
@@ -179,6 +235,8 @@ describe('playlistToCrate library', () => {
         url: 'https://bicep.bandcamp.com/track/glue',
         title: 'Glue',
         artist: 'Bicep',
+        itemType: 'track',
+        releaseTitle: 'Bicep',
       });
     });
 
@@ -631,7 +689,7 @@ describe('playlistToCrate library', () => {
       expect(crate.tracks[0].stores).toHaveLength(9);
 
       const csv = formatPlaylistCrateExport(crate.tracks, 'csv');
-      expect(csv).toContain('Beatport URL,Bandcamp URL');
+      expect(csv).toContain('Bandcamp URL,Beatport URL');
       expect(csv).toContain('Inner City,Good Life');
 
       const m3u = formatPlaylistCrateExport(crate.tracks, 'm3u', 'beatport');
@@ -640,6 +698,881 @@ describe('playlistToCrate library', () => {
 
       const txt = formatPlaylistCrateExport(crate.tracks, 'text', 'bandcamp');
       expect(txt).toContain('1. Inner City - Good Life [Bandcamp:');
+    });
+
+    it('finds Bandcamp releases/albums via lookupReleaseOnBandcamp and extracts single Spotify tracks', async () => {
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        if (String(url).includes('bandcamp.com/search') && String(url).includes('item_type=a')) {
+          return {
+            ok: true,
+            text: async () => `
+              <ul>
+                <li class="searchresult data-search">
+                  <div class="heading"><a href="https://bicep.bandcamp.com/album/bicep?from=search">Bicep</a></div>
+                  <div class="subhead">by Bicep</div>
+                </li>
+              </ul>
+            `,
+          };
+        }
+        if (String(url).includes('open.spotify.com/embed/track/')) {
+          const nextData = {
+            props: {
+              pageProps: {
+                state: {
+                  data: {
+                    entity: {
+                      name: 'Glue',
+                      artists: [{ name: 'Bicep' }],
+                      duration: 269000,
+                      coverArt: { sources: [{ url: 'https://i.scdn.co/image/test' }] },
+                    },
+                  },
+                },
+              },
+            },
+          };
+          return {
+            ok: true,
+            text: async () =>
+              `<html><script id="__NEXT_DATA__">${JSON.stringify(nextData)}</script></html>`,
+          };
+        }
+        return { ok: false, status: 404, text: async () => '' };
+      });
+
+      const release = await lookupReleaseOnBandcamp({ title: 'Bicep', artist: 'Bicep' });
+      expect(release).toEqual({
+        url: 'https://bicep.bandcamp.com/album/bicep',
+        title: 'Bicep',
+        artist: 'Bicep',
+        itemType: 'album',
+      });
+
+      const parsedTrack = parsePlaylistUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
+      const extracted = await extractSpotifyPlaylist(parsedTrack);
+      expect(extracted.kind).toBe('track');
+      expect(extracted.tracks).toHaveLength(1);
+      expect(extracted.tracks[0].title).toBe('Glue');
+      expect(extracted.tracks[0].artist).toBe('Bicep');
+    });
+
+    it('covers Spotify API path, Apple Music serialized/song extraction, SoundCloud single track & fallback, and WAF short-circuiting', async () => {
+      // 1. Spotify Web API path (track & album)
+      process.env.SPOTIFY_CLIENT_ID = 'cid';
+      process.env.SPOTIFY_CLIENT_SECRET = 'csec';
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        if (String(url).includes('accounts.spotify.com/api/token')) {
+          return { ok: true, json: async () => ({ access_token: 'sp-tok' }) };
+        }
+        if (String(url).includes('/v1/tracks/')) {
+          return {
+            ok: true,
+            json: async () => ({
+              id: 'tr1',
+              name: 'Glue',
+              duration_ms: 269000,
+              artists: [{ name: 'Bicep' }],
+              album: { name: 'Bicep', images: [{ url: 'https://img/1.jpg' }] },
+              external_urls: { spotify: 'https://open.spotify.com/track/tr1' },
+            }),
+          };
+        }
+        if (String(url).includes('/v1/albums/')) {
+          return {
+            ok: true,
+            json: async () => ({
+              name: 'Bicep',
+              artists: [{ name: 'Bicep' }],
+              images: [{ url: 'https://img/a.jpg' }],
+              tracks: {
+                items: [{ id: 'tr1', name: 'Glue', duration_ms: 269000, artists: [{ name: 'Bicep' }] }],
+              },
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      });
+
+      const spTrack = await extractSpotifyPlaylist(
+        parsePlaylistUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT')
+      );
+      expect(spTrack.extractionMethod).toBe('spotify-api');
+      expect(spTrack.tracks[0].title).toBe('Glue');
+
+      const spAlbum = await extractSpotifyPlaylist(
+        parsePlaylistUrl('https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy')
+      );
+      expect(spAlbum.extractionMethod).toBe('spotify-api');
+      expect(spAlbum.tracks[0].album).toBe('Bicep');
+      delete process.env.SPOTIFY_CLIENT_ID;
+      delete process.env.SPOTIFY_CLIENT_SECRET;
+
+      // 2. Apple Music serialized-server-data + ?i= single song filter
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => `
+          <html>
+            <meta property="og:title" content="Bicep on Apple Music" />
+            <meta property="og:image" content="https://img/am.jpg" />
+            <script id="serialized-server-data">${JSON.stringify({
+              items: [
+                {
+                  id: '111',
+                  title: 'Orca',
+                  artistName: 'Bicep',
+                  duration: 240000,
+                  contentDescriptor: { kind: 'song', url: 'https://music.apple.com/us/album/bicep/1?i=111' },
+                },
+                {
+                  id: '987654',
+                  title: 'Glue',
+                  artistName: 'Bicep',
+                  duration: 269000,
+                  contentDescriptor: { kind: 'song', url: 'https://music.apple.com/us/album/bicep/1?i=987654' },
+                },
+              ],
+            })}</script>
+          </html>
+        `,
+      });
+      const amSong = await extractAppleMusicPlaylist(
+        parsePlaylistUrl('https://music.apple.com/us/album/bicep/123456?i=987654')
+      );
+      expect(amSong.tracks).toHaveLength(1);
+      expect(amSong.tracks[0].title).toBe('Glue');
+
+      // 3. SoundCloud noscript HTML fallback & single sound hydration
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        url: 'https://soundcloud.com/bicep/glue',
+        text: async () => `
+          <html>
+            <article itemprop="track"><a itemprop="url" href="/bicep/glue">Bicep - Glue</a></article>
+          </html>
+        `,
+      });
+      const scHtml = await extractSoundCloudPlaylist(
+        parsePlaylistUrl('https://soundcloud.com/bicep/glue')
+      );
+      expect(scHtml.tracks[0].artist).toBe('Bicep');
+      expect(scHtml.tracks[0].title).toBe('Glue');
+
+      // 4. Qobuz match + WAF short-circuit across Bandcamp, Traxsource, Qobuz, Beatport, Bleep, 7digital
+      const state = { bandcampChallenged: false };
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () => '<html><title>Client Challenge</title></html>',
+      });
+      expect(
+        await lookupTrackOnBandcamp({ title: 'Glue', artist: 'Bicep', searchQuery: 'Bicep Glue' }, state)
+      ).toBeNull();
+      expect(state.bandcampChallenged).toBe(true);
+      expect(await lookupReleaseOnBandcamp({ title: 'Bicep', artist: 'Bicep' }, state)).toBeNull();
+
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 403, text: async () => '' });
+      await lookupTrackOnTraxsource({ title: 'Glue', artist: 'Bicep', searchQuery: 'Bicep Glue' }, state);
+      await lookupTrackOnQobuz({ title: 'Glue', artist: 'Bicep', searchQuery: 'Bicep Glue' }, state);
+      await lookupTrackOnBeatport({ title: 'Glue', artist: 'Bicep', searchQuery: 'Bicep Glue' }, null, state);
+      await lookupTrackOnBleep({ title: 'Glue', artist: 'Bicep', searchQuery: 'Bicep Glue' }, state);
+      await lookupTrackOn7digital({ title: 'Glue', artist: 'Bicep', searchQuery: 'Bicep Glue' }, state);
+      expect(state.traxsourceBlocked).toBe(true);
+      expect(state.qobuzBlocked).toBe(true);
+      expect(state.beatportBlocked).toBe(true);
+      expect(state.bleepBlocked).toBe(true);
+      expect(state.sevenDigitalBlocked).toBe(true);
+
+      // 5. Qobuz verified match + MusicBrainz artist Bandcamp storefront fallback + multi-artist iTunes fallback
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const u = String(url);
+        if (u.includes('qobuz.com')) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () => `
+              <ul>
+                <li class="ReleaseCard">
+                  <a href="/us-en/album/bicep/12345">Glue</a>
+                  <span>Bicep</span>
+                </li>
+              </ul>
+            `,
+          };
+        }
+        if (u.includes('musicbrainz.org/ws/2/recording')) {
+          return {
+            ok: true,
+            json: async () => ({
+              recordings: [
+                {
+                  id: 'rec-mb',
+                  title: 'Dreaming of Better Days',
+                  'artist-credit': [{ name: 'Larry Heard', artist: { id: 'art-lh', name: 'Larry Heard' } }],
+                  releases: [{ id: 'rel-lh' }],
+                },
+              ],
+            }),
+          };
+        }
+        if (u.includes('musicbrainz.org/ws/2/release/rel-lh')) {
+          return { ok: true, json: async () => ({ relations: [] }) };
+        }
+        if (u.includes('musicbrainz.org/ws/2/artist/art-lh')) {
+          return {
+            ok: true,
+            json: async () => ({
+              relations: [{ url: { resource: 'https://larryheard.bandcamp.com' } }],
+            }),
+          };
+        }
+        if (u.includes('itunes.apple.com/search')) {
+          if (u.includes('Loosefingers')) {
+            return {
+              ok: true,
+              json: async () => ({
+                results: [
+                  {
+                    trackId: 555,
+                    trackName: 'Dreaming of Better Days',
+                    artistName: 'Loosefingers',
+                    trackViewUrl: 'https://music.apple.com/us/album/dreaming/555',
+                    trackPrice: 1.29,
+                    currency: 'USD',
+                  },
+                ],
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ results: [] }) };
+        }
+        return { ok: false, status: 404, text: async () => '' };
+      });
+
+      const qobuzMatch = await lookupTrackOnQobuz({
+        title: 'Glue',
+        artist: 'Bicep',
+        searchTitle: 'Glue',
+        searchArtist: 'Bicep',
+        searchQuery: 'Bicep Glue',
+      });
+      expect(qobuzMatch?.url).toBe('https://www.qobuz.com/us-en/album/bicep/12345');
+
+      const mbArtistLinks = await lookupTrackStoreLinksOnMusicBrainz({
+        title: 'Dreaming of Better Days',
+        artist: 'Larry Heard, Loosefingers',
+        searchTitle: 'Dreaming of Better Days',
+        searchArtist: 'Larry Heard',
+      });
+      expect(mbArtistLinks.bandcampArtist).toBe('https://larryheard.bandcamp.com');
+
+      const multiArtistItunes = await lookupTrackOnItunes({
+        title: 'Dreaming of Better Days',
+        artist: 'Larry Heard, Loosefingers',
+        searchTitle: 'Dreaming of Better Days',
+        searchArtist: 'Larry Heard',
+        searchQuery: 'Larry Heard Dreaming of Better Days',
+      });
+      expect(multiArtistItunes?.trackId).toBe(555);
+    });
+
+    it('covers directPurchaseUrl across all stores, extractor error branches, Beatport cart edge cases, and resolvePlaylistToCrate platforms', async () => {
+      // directPurchaseUrl matching for every store domain
+      const directUrls = [
+        ['bandcamp', 'https://artist.bandcamp.com/track/song'],
+        ['beatport', 'https://www.beatport.com/track/song/1'],
+        ['traxsource', 'https://www.traxsource.com/track/1/song'],
+        ['itunes', 'https://music.apple.com/us/album/song/1'],
+        ['qobuz', 'https://www.qobuz.com/us-en/album/song/1'],
+        ['7digital', 'https://us.7digital.com/artist/a/release/r'],
+        ['amazon', 'https://www.amazon.com/dp/B001'],
+        ['bleep', 'https://bleep.com/release/1-song'],
+        ['discogs', 'https://www.discogs.com/release/1'],
+        [null, 'not-a-valid-url'],
+      ];
+      for (const [expectedId, directPurchaseUrl] of directUrls) {
+        const opts = buildStoreOptionsForTrack({
+          title: 'Song',
+          artist: 'Artist',
+          searchQuery: 'Artist Song',
+          directPurchaseUrl,
+        });
+        if (expectedId) {
+          expect(opts.find((s) => s.storeId === expectedId)?.verified).toBe(true);
+        } else {
+          expect(opts.every((s) => !s.verified)).toBe(true);
+        }
+      }
+
+      // MusicBrainz URL relations covering all remaining store hosts
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const u = String(url);
+        if (u.includes('musicbrainz.org/ws/2/recording')) {
+          return {
+            ok: true,
+            json: async () => ({
+              recordings: [
+                {
+                  id: 'r1',
+                  title: 'Track',
+                  'artist-credit': [{ name: 'Artist', artist: { id: 'a1' } }],
+                  releases: [{ id: 'rel1' }],
+                },
+              ],
+            }),
+          };
+        }
+        if (u.includes('musicbrainz.org/ws/2/release/rel1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              relations: [
+                { url: { resource: 'invalid-url' } },
+                { url: { resource: 'https://www.beatport.com/track/t/1' } },
+                { url: { resource: 'https://www.traxsource.com/track/1/t' } },
+                { url: { resource: 'https://music.apple.com/us/album/t/1' } },
+                { url: { resource: 'https://www.qobuz.com/us-en/album/t/1' } },
+                { url: { resource: 'https://us.7digital.com/release/1' } },
+                { url: { resource: 'https://www.amazon.com/dp/B001' } },
+                { url: { resource: 'https://bleep.com/release/1' } },
+                { url: { resource: 'https://www.discogs.com/release/1' } },
+                { url: { resource: 'https://artist.bandcamp.com/track/t' } },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}), text: async () => '' };
+      });
+      const allMb = await lookupTrackStoreLinksOnMusicBrainz({
+        title: 'Track',
+        artist: 'Artist',
+        searchTitle: 'Track',
+        searchArtist: 'Artist',
+      });
+      expect(allMb.bandcamp).toContain('bandcamp.com');
+      expect(allMb.beatport).toContain('beatport.com');
+      expect(allMb.traxsource).toContain('traxsource.com');
+      expect(allMb.itunes).toContain('music.apple.com');
+      expect(allMb.qobuz).toContain('qobuz.com');
+      expect(allMb['7digital']).toContain('7digital.com');
+      expect(allMb.amazon).toContain('amazon.com');
+      expect(allMb.bleep).toContain('bleep.com');
+      expect(allMb.discogs).toContain('discogs.com');
+
+      // Extractor error paths
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404, text: async () => '' });
+      await expect(
+        extractSpotifyPlaylist(parsePlaylistUrl('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'))
+      ).rejects.toThrow(/HTTP 404/);
+      await expect(
+        extractAppleMusicPlaylist(parsePlaylistUrl('https://music.apple.com/us/playlist/p/pl.u-1'))
+      ).rejects.toThrow(/HTTP 404/);
+      await expect(
+        extractSoundCloudPlaylist(parsePlaylistUrl('https://soundcloud.com/a/sets/b'))
+      ).rejects.toThrow(/HTTP 404/);
+
+      // Spotify missing __NEXT_DATA__, invalid JSON, and empty trackList
+      global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => '<html>no data</html>' });
+      await expect(
+        extractSpotifyPlaylist(parsePlaylistUrl('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'))
+      ).rejects.toThrow(/Unable to read tracklist/);
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => '<script id="__NEXT_DATA__">{bad json</script>',
+      });
+      await expect(
+        extractSpotifyPlaylist(parsePlaylistUrl('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'))
+      ).rejects.toThrow(/Failed to parse/);
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => '<script id="__NEXT_DATA__">{"props":{"pageProps":{"entity":{"trackList":[]}}}}</script>',
+      });
+      await expect(
+        extractSpotifyPlaylist(parsePlaylistUrl('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'))
+      ).rejects.toThrow(/No tracks were found/);
+
+      // SoundCloud unexpected redirect host & single track hydration
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        url: 'https://evil.example.com/phish',
+        text: async () => '',
+      });
+      await expect(
+        extractSoundCloudPlaylist(parsePlaylistUrl('https://soundcloud.com/a/b'))
+      ).rejects.toThrow(/unexpected host/);
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        url: 'https://soundcloud.com/artist/track',
+        text: async () =>
+          `<script>window.__sc_hydration = ${JSON.stringify([
+            {
+              hydratable: 'sound',
+              data: {
+                id: 99,
+                title: 'Real Artist - Deep Cut',
+                duration: 210000,
+                artwork_url: 'https://img/sc.jpg',
+                permalink_url: 'https://soundcloud.com/artist/track',
+                purchase_url: 'https://artist.bandcamp.com/track/deep-cut',
+                user: { username: 'LabelChannel' },
+              },
+            },
+          ])};</script>`,
+      });
+      const scSingle = await extractSoundCloudPlaylist(
+        parsePlaylistUrl('https://soundcloud.com/artist/track')
+      );
+      expect(scSingle.tracks).toHaveLength(1);
+      expect(scSingle.tracks[0].artist).toBe('Real Artist');
+
+      // Beatport cart error & not-found / error paths
+      await expect(fetchBeatportCarts('')).rejects.toThrow(/required/);
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+      await expect(fetchBeatportCarts('bad-tok')).rejects.toThrow(/rejected|401/i);
+
+      await expect(batchAddTracksToBeatportCart({ beatportToken: '', tracks: [] })).rejects.toThrow(/required/);
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        if (String(url).includes('/catalog/search')) {
+          return { ok: true, json: async () => ({ tracks: [] }) };
+        }
+        return { ok: false, status: 500, json: async () => ({ detail: 'Server err' }) };
+      });
+      const bpErrors = await batchAddTracksToBeatportCart({
+        beatportToken: 'tok',
+        cartId: 'default',
+        tracks: [
+          { id: 't1', title: 'Missing', artist: 'Nobody' },
+          { id: 't2', title: 'FailAdd', artist: 'Someone', beatportTrackId: 777 },
+        ],
+      });
+      expect(bpErrors.summary.notFound).toBe(1);
+      expect(bpErrors.summary.errors).toBe(1);
+
+      // resolvePlaylistToCrate error paths & Spotify album with Bandcamp release + cache hit
+      await expect(resolvePlaylistToCrate({ tracklistText: '   ' })).rejects.toThrow();
+      await expect(resolvePlaylistToCrate({ url: 'https://example.com/bad' })).rejects.toThrow(/Unsupported/);
+
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const u = String(url);
+        if (u.includes('open.spotify.com/embed/album/')) {
+          return {
+            ok: true,
+            text: async () =>
+              `<script id="__NEXT_DATA__">${JSON.stringify({
+                props: {
+                  pageProps: {
+                    state: {
+                      data: {
+                        entity: {
+                          name: 'Bicep',
+                          subtitle: 'Bicep',
+                          trackList: [{ title: 'Glue', subtitle: 'Bicep', duration: 269000, uri: 'spotify:track:abc' }],
+                        },
+                      },
+                    },
+                  },
+                },
+              })}</script>`,
+          };
+        }
+        if (u.includes('bandcamp.com/search') && u.includes('item_type=a')) {
+          return {
+            ok: true,
+            text: async () =>
+              '<li class="searchresult"><div class="heading"><a href="https://bicep.bandcamp.com/album/bicep">Bicep</a></div><div class="subhead">by Bicep</div></li>',
+          };
+        }
+        return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+      });
+      const resolvedAlbum = await resolvePlaylistToCrate({
+        url: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+        enrich: true,
+      });
+      expect(resolvedAlbum.bandcampRelease?.url).toBe('https://bicep.bandcamp.com/album/bicep');
+      // Cache hit returns identical payload
+      const cachedAlbum = await resolvePlaylistToCrate({
+        url: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
+        enrich: true,
+      });
+      expect(cachedAlbum.title).toBe('Bicep');
+    });
+
+    it('covers edge-case branches across matchers, extractors, store verifiers, and exports', async () => {
+      // parsePlaylistUrl variants
+      expect(parsePlaylistUrl('open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT').valid).toBe(true);
+      expect(parsePlaylistUrl('https://play.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M').valid).toBe(true);
+      expect(parsePlaylistUrl('https://embed.music.apple.com/us/song/glue/1240586502').kind).toBe('song');
+      expect(parsePlaylistUrl('https://m.soundcloud.com/bicep/glue').kind).toBe('track');
+      expect(parsePlaylistUrl('http://[invalid').valid).toBe(false);
+
+      // isTrackMatch & cleanTrackForStoreSearch edge cases
+      expect(isTrackMatch('', 'Artist', 'Title', 'Artist')).toBe(false);
+      expect(isTrackMatch('Good Life', 'Unknown Artist', 'Good Life', '')).toBe(true);
+      expect(isTrackMatch('Good Life', 'Inner City', 'Good Life', '')).toBe(false);
+      expect(isTrackMatch('Good Life', 'Inner City', 'Totally Different', 'Inner City')).toBe(false);
+      expect(
+        cleanTrackForStoreSearch('Good Life (Extended Mix) [Official Audio]', 'Inner City').searchTitle
+      ).toBe('Good Life');
+      expect(formatDurationMs(0)).toBeNull();
+      expect(formatDurationMs('bad')).toBeNull();
+      expect(parseManualTracklist('a\n01. Bicep - Glue\nSoloTitle')).toHaveLength(2);
+
+      // Bandcamp track miss -> album fallback hit, plus fetch error branches
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const u = String(url);
+        if (u.includes('item_type=t')) {
+          return { ok: true, status: 200, text: async () => '<ul></ul>' };
+        }
+        if (u.includes('item_type=a')) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              '<li class="searchresult"><div class="heading"><a href="https://bicep.bandcamp.com/album/bicep">Bicep</a></div><div class="subhead">by Bicep</div></li>',
+          };
+        }
+        return { ok: false, status: 500, text: async () => '' };
+      });
+      const bcFallback = await lookupTrackOnBandcamp({
+        title: 'Glue',
+        artist: 'Bicep',
+        album: 'Bicep',
+        searchTitle: 'Glue',
+        searchArtist: 'Bicep',
+        searchQuery: 'Bicep Glue',
+      });
+      expect(bcFallback?.itemType).toBe('album');
+      expect(bcFallback?.url).toBe('https://bicep.bandcamp.com/album/bicep');
+
+      // Cache hits & miss/catch branches on store verifiers
+      expect(await lookupTrackOnBandcamp({ title: '', artist: '' })).toBeNull();
+      expect(await lookupReleaseOnBandcamp({ title: '', artist: '' })).toBeNull();
+      expect(await lookupTrackOnItunes({ title: '', artist: '' })).toBeNull();
+      expect(await lookupTrackOnTraxsource({ title: '', artist: '' })).toBeNull();
+      expect(await lookupTrackOnQobuz({ title: '', artist: '' })).toBeNull();
+      expect(await lookupTrackOnBeatport({ title: '', artist: '' })).toBeNull();
+      expect(await lookupTrackOnBleep({ title: '', artist: '' })).toBeNull();
+      expect(await lookupTrackOn7digital({ title: '', artist: '' })).toBeNull();
+      expect(await lookupTrackStoreLinksOnMusicBrainz({ title: '', artist: '' })).toEqual({});
+
+      global.fetch = vi.fn().mockRejectedValue(new Error('network down'));
+      const dummy = { title: 'X', artist: 'Y', searchTitle: 'X', searchArtist: 'Y', searchQuery: 'Y X' };
+      expect(await lookupTrackOnItunes(dummy)).toBeNull();
+      expect(await lookupTrackOnBandcamp(dummy)).toBeNull();
+      expect(await lookupReleaseOnBandcamp(dummy)).toBeNull();
+      expect(await lookupTrackOnTraxsource(dummy)).toBeNull();
+      expect(await lookupTrackOnQobuz(dummy)).toBeNull();
+      expect(await lookupTrackOnBeatport(dummy, 'tok')).toBeNull();
+      expect(await lookupTrackOnBeatport(dummy, null)).toBeNull();
+      expect(await lookupTrackOnBleep(dummy)).toBeNull();
+      expect(await lookupTrackOn7digital(dummy)).toBeNull();
+      expect(await lookupTrackStoreLinksOnMusicBrainz(dummy)).toEqual({});
+
+      // Apple Music MusicRecording JSON-LD + empty tracks error
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => `
+          <script type="application/ld+json">{bad json</script>
+          <script type="application/ld+json">${JSON.stringify({
+            '@type': 'MusicRecording',
+            name: 'Glue',
+            byArtist: [{ name: 'Bicep' }],
+            image: 'https://img/glue.jpg',
+            duration: 'PT4M29S',
+            url: 'https://music.apple.com/us/song/glue/1240586502',
+          })}</script>
+        `,
+      });
+      const amRec = await extractAppleMusicPlaylist(
+        parsePlaylistUrl('https://music.apple.com/us/song/glue/1240586502')
+      );
+      expect(amRec.tracks[0].title).toBe('Glue');
+      expect(amRec.tracks[0].durationMs).toBe(269000);
+
+      global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => '<html></html>' });
+      await expect(
+        extractAppleMusicPlaylist(parsePlaylistUrl('https://music.apple.com/us/album/empty/1'))
+      ).rejects.toThrow(/No tracks could be extracted/);
+      await expect(
+        extractSoundCloudPlaylist(parsePlaylistUrl('https://soundcloud.com/a/empty'))
+      ).rejects.toThrow(/No tracks could be extracted/);
+
+      // resolvePlaylistToCrate single manual track, Apple Music, and SoundCloud
+      const singleManual = await resolvePlaylistToCrate({ tracklistText: 'Bicep - Glue', enrich: false });
+      expect(singleManual.kind).toBe('track');
+      expect(singleManual.platformLabel).toBe('Single Song');
+
+      // Export edge cases
+      expect(formatPlaylistCrateExport([{ artist: '', title: '', stores: [] }], 'm3u')).toContain('#EXTINF:-1');
+      expect(formatPlaylistCrateExport([{ artist: '', title: '', stores: [] }], 'text')).toContain('Unknown - Untitled');
+      expect(formatPlaylistCrateExport([{ artist: 'A, "B"', title: 'C', stores: [] }], 'csv')).toContain('"A, ""B"""');
+
+      // Additional branch coverage: Amazon PA-API miss/error, Beatport SSR shapes, Apple Music & SoundCloud resolve
+      clearPlaylistToCrateCache();
+      process.env.AMAZON_PAAPI_ACCESS_KEY = 'ak';
+      process.env.AMAZON_PAAPI_SECRET_KEY = 'sk';
+      process.env.AMAZON_PAAPI_PARTNER_TAG = 'tag-20';
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 });
+      expect(await lookupTrackOnAmazonPaApi(dummy)).toBeNull();
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ SearchResult: { Items: [] } }) });
+      expect(await lookupTrackOnAmazonPaApi(dummy)).toBeNull();
+      delete process.env.AMAZON_PAAPI_ACCESS_KEY;
+      delete process.env.AMAZON_PAAPI_SECRET_KEY;
+      delete process.env.AMAZON_PAAPI_PARTNER_TAG;
+
+      // Beatport SSR with data.data shape + miss + missing __NEXT_DATA__
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () =>
+          `<script id="__NEXT_DATA__">${JSON.stringify({
+            props: {
+              pageProps: {
+                dehydratedState: {
+                  queries: [
+                    {
+                      state: {
+                        data: {
+                          data: [
+                            {
+                              id: 42,
+                              name: 'Glue',
+                              artists: [{ name: 'Bicep' }],
+                              price: { value: 1.99, code: 'USD' },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          })}</script>`,
+      });
+      const bpAlt = await lookupTrackOnBeatport({
+        title: 'Glue',
+        artist: 'Bicep',
+        searchTitle: 'Glue',
+        searchArtist: 'Bicep',
+        searchQuery: 'Bicep Glue',
+      });
+      expect(bpAlt?.trackId).toBe(42);
+
+      // Cache hits for Traxsource, Qobuz, Bleep, 7digital, Bandcamp
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, text: async () => '<html><body>empty</body></html>' });
+      const missTrack = { title: 'Nope', artist: 'Nobody', searchTitle: 'Nope', searchArtist: 'Nobody', searchQuery: 'Nobody Nope' };
+      expect(await lookupTrackOnTraxsource(missTrack)).toBeNull();
+      expect(await lookupTrackOnTraxsource(missTrack)).toBeNull(); // cache hit
+      expect(await lookupTrackOnQobuz(missTrack)).toBeNull();
+      expect(await lookupTrackOnQobuz(missTrack)).toBeNull(); // cache hit
+      expect(await lookupTrackOnBleep(missTrack)).toBeNull();
+      expect(await lookupTrackOnBleep(missTrack)).toBeNull(); // cache hit
+      expect(await lookupTrackOn7digital(missTrack)).toBeNull();
+      expect(await lookupTrackOn7digital(missTrack)).toBeNull(); // cache hit
+      expect(await lookupTrackOnBeatport(missTrack, null)).toBeNull();
+      expect(await lookupTrackOnBeatport(missTrack, null)).toBeNull(); // cache hit
+
+      // resolvePlaylistToCrate for Apple Music & SoundCloud
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const u = String(url);
+        if (u.includes('music.apple.com')) {
+          return {
+            ok: true,
+            text: async () =>
+              `<script type="application/ld+json">${JSON.stringify({
+                '@type': 'MusicAlbum',
+                name: 'Paradise',
+                author: { name: 'Inner City' },
+                tracks: [{ name: 'Good Life', byArtist: { name: 'Inner City' }, inAlbum: { name: 'Paradise' }, duration: 'PT4M5S' }],
+              })}</script>`,
+          };
+        }
+        if (u.includes('soundcloud.com')) {
+          return {
+            ok: true,
+            url: 'https://soundcloud.com/dj/sets/mix',
+            text: async () =>
+              `<script>window.__sc_hydration = ${JSON.stringify([
+                {
+                  hydratable: 'playlist',
+                  data: {
+                    title: 'SC Set',
+                    user: { username: 'DJ' },
+                    tracks: [{ id: 1, title: 'Bicep - Glue', duration: 200000, user: { username: 'Uploader' } }],
+                  },
+                },
+              ])};</script>`,
+          };
+        }
+        return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+      });
+
+      const amResolved = await resolvePlaylistToCrate({
+        url: 'https://music.apple.com/us/album/paradise/12345',
+        enrich: false,
+      });
+      expect(amResolved.platform).toBe('apple-music');
+      expect(amResolved.tracks[0].title).toBe('Good Life');
+
+      const scResolved = await resolvePlaylistToCrate({
+        url: 'https://soundcloud.com/dj/sets/mix',
+        enrich: false,
+      });
+      expect(scResolved.platform).toBe('soundcloud');
+      expect(scResolved.tracks[0].title).toBe('Glue');
+
+      // Minimal/fallback field branches across Spotify embed, Bandcamp, iTunes, and Beatport API
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const u = String(url);
+        if (u.includes('open.spotify.com/embed/playlist/')) {
+          return {
+            ok: true,
+            text: async () =>
+              `<script id="__NEXT_DATA__">${JSON.stringify({
+                props: {
+                  pageProps: {
+                    entity: {
+                      title: 'Fallback Embed',
+                      visualIdentity: { image: [{ url: 'https://img/v.jpg' }] },
+                      trackList: [{ name: 'Untitled Track', artist: '', uri: '' }],
+                    },
+                  },
+                },
+              })}</script>`,
+          };
+        }
+        if (u.includes('bandcamp.com/search') && u.includes('item_type=t')) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              '<li class="searchresult"><div class="heading"><a href="https://a.bandcamp.com/track/song">Song</a></div><div class="subhead">by Artist</div></li>',
+          };
+        }
+        if (u.includes('itunes.apple.com/search')) {
+          return {
+            ok: true,
+            json: async () => ({
+              results: [{ trackName: 'Song', artistName: 'Artist', trackPrice: -1 }],
+            }),
+          };
+        }
+        if (u.includes('api.beatport.com/v4/catalog/search')) {
+          return {
+            ok: true,
+            json: async () => ({
+              tracks: [{ id: 88, name: 'Song', artists: [{ name: 'Artist' }] }],
+            }),
+          };
+        }
+        return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+      });
+
+      const spMin = await extractSpotifyPlaylist(
+        parsePlaylistUrl('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M')
+      );
+      expect(spMin.title).toBe('Fallback Embed');
+      expect(spMin.tracks[0].artist).toBe('Unknown Artist');
+
+      const bcSub = await lookupTrackOnBandcamp({ title: 'Song', artist: 'Artist' });
+      expect(bcSub?.releaseTitle).toBeNull();
+
+      const itMin = await lookupTrackOnItunes({ title: 'Song', artist: 'Artist' });
+      expect(itMin?.trackPrice).toBeNull();
+
+      const bpMin = await lookupTrackOnBeatport({ title: 'Song', artist: 'Artist' }, 'tok');
+      expect(bpMin?.trackId).toBe(88);
+
+      // Token overlap matching & Beatport API v4 non-ok / empty fallback
+      expect(isTrackMatch('Brown Paper Bag Full', 'Roni Size Reprazent', 'Brown Paper Bag Radio', 'Roni Size')).toBe(true);
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 });
+      expect(await lookupTrackOnBeatport({ title: 'Fail', artist: 'Art' }, 'tok')).toBeNull();
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ results: [] }) });
+      expect(await lookupTrackOnBeatport({ title: 'Empty', artist: 'Art' }, 'tok')).toBeNull();
+
+      // resolvePlaylistToCrate with beatportToken skips cache write cleanly
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () =>
+          `<script id="__NEXT_DATA__">${JSON.stringify({
+            props: {
+              pageProps: {
+                entity: {
+                  name: 'Token Test',
+                  trackList: [{ title: 'Glue', subtitle: 'Bicep', duration: 200000 }],
+                },
+              },
+            },
+          })}</script>`,
+      });
+      const bpResolved = await resolvePlaylistToCrate({
+        url: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
+        enrich: false,
+        beatportToken: 'bp-tok',
+      });
+      expect(bpResolved.title).toBe('Token Test');
+
+      // Additional cleanTrackForStoreSearch, parsePlaylistUrl, and export branches
+      expect(cleanTrackForStoreSearch('Song - 2024 Remastered Version', 'Artist').searchTitle).toBe('Song');
+      expect(cleanTrackForStoreSearch('Song (Radio Edit)', 'Artist').searchTitle).toBe('Song');
+      expect(cleanTrackForStoreSearch('Song ft. Guest', 'Artist & Partner').searchArtist).toBe('Artist');
+      expect(cleanTrackForStoreSearch('[Premiere] Artist - Cut [Out Now]', '', { allowDashArtistOverride: true }).title).toBe('Cut');
+      expect(formatPlaylistCrateExport([], 'csv')).toContain('Bandcamp URL');
+      expect(formatPlaylistCrateExport(null, 'm3u')).toBe('#EXTM3U');
+      expect(formatPlaylistCrateExport(null, 'text')).toBe('');
+      expect(parsePlaylistUrl('https://open.spotify.com/playlist/short').valid).toBe(false);
+      expect(parsePlaylistUrl('https://soundcloud.com/artist/sets/my-set?si=1').kind).toBe('playlist');
+      expect(parseManualTracklist('')).toEqual([]);
+      expect(buildStoreOptionsForTrack({ title: 'T', artist: 'A' }, { musicbrainz: { bandcampArtist: 'https://a.bandcamp.com' } })[0].matchType).toBe('artist');
+
+      // Early-return blocked runtimeState branches & Beatport non-401 error
+      const blocked = {
+        bandcampChallenged: true,
+        traxsourceBlocked: true,
+        qobuzBlocked: true,
+        beatportBlocked: true,
+        bleepBlocked: true,
+        sevenDigitalBlocked: true,
+      };
+      const tDummy = { title: 'A', artist: 'B', searchTitle: 'A', searchArtist: 'B', searchQuery: 'B A' };
+      expect(await lookupTrackOnBandcamp(tDummy, blocked)).toBeNull();
+      expect(await lookupReleaseOnBandcamp(tDummy, blocked)).toBeNull();
+      expect(await lookupTrackOnTraxsource(tDummy, blocked)).toBeNull();
+      expect(await lookupTrackOnQobuz(tDummy, blocked)).toBeNull();
+      expect(await lookupTrackOnBeatport(tDummy, null, blocked)).toBeNull();
+      expect(await lookupTrackOnBleep(tDummy, blocked)).toBeNull();
+      expect(await lookupTrackOn7digital(tDummy, blocked)).toBeNull();
+
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+      await expect(fetchBeatportCarts('tok')).rejects.toThrow(/500|failed/i);
+
+      // Apple Music byArtist string/object & SoundCloud playlist track without user
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        text: async () =>
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'MusicAlbum',
+            name: 'Solo Album',
+            byArtist: { name: 'Solo Artist' },
+            track: [{ name: 'Cut 1' }, { name: '' }],
+          })}</script>`,
+      });
+      const amMinimal = await extractAppleMusicPlaylist(parsePlaylistUrl('https://music.apple.com/us/album/solo/1'));
+      expect(amMinimal.tracks).toHaveLength(1);
+      expect(amMinimal.tracks[0].artist).toBe('Solo Artist');
     });
   });
 });

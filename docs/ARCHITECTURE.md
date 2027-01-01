@@ -126,6 +126,10 @@ All three web properties are currently served through unified routes within the 
 | `/mastering` | `naturalselectionmusic.com` | Audio mastering engineering, mastering chain specs, delivery formats |
 | `/publishing` | `naturalselectionmusic.com` | Publishing catalog representation and sync licensing inquiries |
 | `/dj-services` | `naturalselectiondeejaying.com` | Event & venue DJ services, equipment packages, Mixcloud sample sets |
+| `/dj-tools` | `naturalselectiondeejaying.com` | DJ Tools hub featuring Dig This, BPM Counter, and Find on Bandcamp |
+| `/dj-tools/dig-this` | `naturalselectiondeejaying.com` | Crate discovery engine, Crate Bag, BYOK AI partner, and MCP server |
+| `/dj-tools/bpm-counter` | `naturalselectiondeejaying.com` | Precision tap tempo, turntable/CDJ pitch calculator, and Beat FX timings |
+| `/dj-tools/find-on-bandcamp` | `naturalselectiondeejaying.com` | Find playlists, albums, or songs on Bandcamp first with fallback store links (`/dj-tools/playlist-to-crate` redirects here) |
 | `/clayton-the-chemist` | `claytonthechemist.com` | Clayton The Chemist artist page, DJ mix players, video sets, EPK, photos |
 | `/contact` | All Properties | Unified inquiry and booking pathway |
 

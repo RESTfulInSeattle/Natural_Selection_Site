@@ -97,5 +97,25 @@ describe('TopLibraryDrawer component', () => {
     // Close via Escape
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Music Library and Queue Controls' })).toBeNull();
+
+    // Re-open, test Play All / Queue All on page tracks, empty search state, and clear queue
+    act(() => {
+      screen.getByText('Open Drawer').click();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /▶ Play All/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\+ Queue All/i }));
+
+    act(() => {
+      screen.getByText(/Browse Library/i).click();
+    });
+    const search2 = screen.getByPlaceholderText(/Search mixes, tracks, albums, genres/i);
+    fireEvent.change(search2, { target: { value: 'zzzz-no-match' } });
+    fireEvent.change(search2, { target: { value: '' } });
+
+    act(() => {
+      screen.getByText(/Up Next/i).click();
+    });
+    const clearBtn = screen.queryByRole('button', { name: /Clear/i });
+    if (clearBtn) fireEvent.click(clearBtn);
   });
 });

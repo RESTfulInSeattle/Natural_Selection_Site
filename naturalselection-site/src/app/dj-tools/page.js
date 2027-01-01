@@ -7,7 +7,7 @@ import PlaylistToCrateQuickLaunch from '@/components/PlaylistToCrateQuickLaunch'
 export const metadata = {
   title: 'DJ Tools | Natural Selection',
   description:
-    'Practical crate-digging, playlist-to-MP3 store matching, tempo measurement, and beatmatching tools for DJs — featuring Dig This, BPM Counter, and Playlist to Crate.',
+    'Practical crate-digging, Bandcamp track & release discovery, tempo measurement, and beatmatching tools for DJs — featuring Dig This, BPM Counter, and Find on Bandcamp.',
 };
 
 const DIG_THIS_HIGHLIGHTS = [
@@ -56,26 +56,26 @@ const BPM_COUNTER_HIGHLIGHTS = [
   },
 ];
 
-const PLAYLIST_TO_CRATE_HIGHLIGHTS = [
+const FIND_ON_BANDCAMP_HIGHLIGHTS = [
   {
-    title: 'Spotify, Apple Music & SoundCloud',
+    title: 'Playlists, Albums & Single Songs',
     description:
-      'Paste any public playlist or album URL (or drop in a plain-text tracklist) to extract every song with cleaned DJ search metadata.',
+      'Paste any public Spotify, Apple Music, or SoundCloud playlist, album, or song URL—or type tracks directly—to look up every song.',
   },
   {
-    title: '9 MP3 & Lossless DJ Stores',
+    title: 'Bandcamp Tracks & Releases First',
     description:
-      'Compare buy links across Beatport, Bandcamp, Traxsource, iTunes, Qobuz, 7digital, Amazon Music, Bleep, and Discogs with live prices & 30s previews.',
+      'Prioritizes direct Bandcamp song and album/release matches so more of every purchase goes directly to independent labels and artists.',
   },
   {
-    title: 'Beatport API v4 Batch Cart',
+    title: 'Verified Fallback Stores',
     description:
-      'Connect your Beatport OAuth Bearer token to resolve exact Beatport track IDs and batch-add selected tracks directly into your Beatport cart.',
+      'If a song is not on Bandcamp, automatically surfaces verified download links on Beatport, Traxsource, Qobuz, iTunes, 7digital, Bleep, and more.',
   },
   {
-    title: 'Batch Tab Queue & Crate Export',
+    title: 'Fast-Buy Queue & Exports',
     description:
-      'Launch controlled 5-tab shopping batches for stores without public cart APIs, track bought items locally, and export CSV, M3U, or buy lists.',
+      'Filter by Bandcamp vs. other stores, step through a 1-click Fast-Buy Queue, track bought items locally, and export CSV or M3U lists.',
   },
 ];
 
@@ -193,36 +193,37 @@ export default function DJToolsPage() {
             </div>
           </div>
 
-          {/* Featured Tool 03: Playlist to Crate */}
+          {/* Featured Tool 03: Find on Bandcamp */}
           <div className="theme-card-glass rounded-2xl p-6 sm:p-10">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-900/10 dark:border-white/10">
               <div>
                 <div className="inline-flex items-center gap-2 mb-2">
-                  <span className="text-xs font-mono theme-muted">Playlist-to-MP3 Store &amp; Batch Cart</span>
+                  <span className="text-xs font-mono theme-muted">Bandcamp Track &amp; Release Finder</span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold theme-heading">
-                  Playlist to Crate
+                  Find on Bandcamp
                 </h2>
                 <p className="text-sm sm:text-base theme-body mt-1.5 max-w-2xl">
-                  Paste a Spotify, Apple Music, or SoundCloud playlist link to find where every track is for sale in MP3/lossless and batch-add to your Beatport cart or store queues.
+                  Enter playlists, albums, or songs from Spotify, Apple Music, or SoundCloud to find matching tracks and releases on Bandcamp, where it better supports independent labels and artists.
+                  There are fallback links to other stores when a song isn&apos;t on Bandcamp.
                 </p>
               </div>
 
               <Link
-                href="/dj-tools/playlist-to-crate"
+                href="/dj-tools/find-on-bandcamp"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl brand-btn-glass font-bold text-sm shrink-0 self-start md:self-center"
               >
-                <span>Open Playlist to Crate</span>
+                <span>Open Find on Bandcamp</span>
                 <span aria-hidden="true">→</span>
               </Link>
             </div>
 
-            {/* Quick Launch Playlist Input */}
+            {/* Quick Launch Input */}
             <PlaylistToCrateQuickLaunch />
 
             {/* Capabilities Grid */}
             <div className="mt-8 pt-8 border-t border-slate-900/10 dark:border-white/10 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {PLAYLIST_TO_CRATE_HIGHLIGHTS.map((item) => (
+              {FIND_ON_BANDCAMP_HIGHLIGHTS.map((item) => (
                 <div key={item.title} className="theme-card-subtle rounded-xl p-4">
                   <h3 className="text-sm font-bold theme-heading mb-1.5">
                     {item.title}

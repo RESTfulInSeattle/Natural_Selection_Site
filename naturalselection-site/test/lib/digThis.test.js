@@ -575,6 +575,98 @@ describe('digThis library', () => {
       expect(res.label.name).toBe('Warp Records');
       expect(res.links.bandcamp).toBe('https://warp.bandcamp.com');
       expect(res.releases[0].title).toBe('Selected Ambient Works');
+
+      // Direct labelId lookup + missing label error + empty search
+      const byId = await digLabelCatalog({ labelId: 'lbl-warp', fetchImpl: mockFetch });
+      expect(byId.label.id).toBe('lbl-warp');
+
+      const emptyFetch = vi.fn(async () => ({ ok: true, json: async () => ({ labels: [], recordings: [], results: [] }) }));
+      const notFound = await digLabelCatalog({ label: 'Nonexistent Imprint', fetchImpl: emptyFetch });
+      expect(notFound.releases).toEqual([]);
+
+      expect(await digLabelCatalog({ fetchImpl: emptyFetch })).toEqual({
+        label: null,
+        releases: [],
+        links: {},
+      });
+
+      // searchTracks with artist filter & empty query
+      const emptySearch = await searchTracks({ query: '', fetchImpl: emptyFetch });
+      expect(emptySearch.tracks).toEqual([]);
+      const artistSearch = await searchTracks({ query: 'Good Life', artist: 'Inner City', fetchImpl: emptyFetch });
+      expect(artistSearch.tracks).toEqual([]);
+
+      // digTrack with minimal args and failing upstream
+      const failFetch = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }));
+      const minimalDig = await digTrack({ title: 'Good Life', artist: 'Inner City', fetchImpl: failFetch });
+      expect(minimalDig.track.title).toBe('Good Life');
+      expect(minimalDig.links.stores.length).toBeGreaterThan(0);
+
+      // Additional helper edge-case branches
+      expect(computeBpmMixInfo(null)).toBeNull();
+      expect(computeBpmMixInfo(0)).toBeNull();
+      expect(computeBpmMixInfo(-10)).toBeNull();
+      expect(extractRecordingCredits(null)).toEqual({ credits: [], relatedRecordings: [] });
+      expect(
+        extractRecordingCredits([
+          { type: 'remixer', artist: { id: 'a1', name: 'Eric Kupper' } },
+          { type: 'producer', artist: { id: 'a2', name: 'Kerri Chandler' } },
+          { type: 'mix', artist: { id: 'a3', name: 'Dave Darlington' } },
+          { type: 'vocal', artist: { id: 'a4', name: 'Lisa Shaw' } },
+          { type: 'instrument', artist: { id: 'a5', name: 'Miles' }, attributes: ['piano'] },
+          { type: 'remix', recording: { id: 'r1', title: 'Original', 'artist-credit': [{ name: 'Inner City' }] } },
+          { type: 'samples material', recording: { id: 'r2', title: 'Sampled Cut' } },
+        ]).credits.length
+      ).toBeGreaterThanOrEqual(4);
+      expect(extractArtistAliases(null, 'Aphex Twin')).toEqual([]);
+      expect(
+        extractArtistAliases(
+          [
+            { name: 'Aphex Twin' },
+            { name: 'AFX' },
+            { name: 'afx' },
+            { name: 'Polygon Window' },
+            { name: '' },
+          ],
+          'Aphex Twin'
+        ).map((a) => a.name)
+      ).toEqual(['AFX', 'Polygon Window']);
+      expect(slugifyBandcampTag('')).toBe('');
+      expect(formatCrateExport([], 'text')).toBe('');
+      expect(formatCrateExport([{ title: 'OnlyTitle' }], 'csv')).toContain('OnlyTitle');
+      expect(formatCrateExport([{ title: 'OnlyTitle' }], 'm3u')).toContain('#EXTM3U');
+      expect(formatCrateExport([{ artist: 'A', title: 'B', bpm: 124, label: 'L' }], 'text')).toContain('124 BPM');
+
+      const allVerifiedLinks = buildCrateDigLinks({
+        title: 'Windowlicker',
+        artist: 'Aphex Twin',
+        label: 'Warp Records',
+        tags: ['IDM'],
+        artistUrls: {
+          bandcamp: 'https://aphextwin.bandcamp.com',
+          discogs: 'https://www.discogs.com/artist/45',
+          beatport: 'https://www.beatport.com/artist/aphex/1',
+          traxsource: 'https://www.traxsource.com/artist/1',
+          juno: 'https://www.junodownload.com/artists/Aphex/',
+          soundcloud: 'https://soundcloud.com/richarddjames',
+          spotify: 'https://open.spotify.com/artist/1',
+          appleMusic: 'https://music.apple.com/us/artist/1',
+          youtube: 'https://www.youtube.com/@aphextwin',
+          official: 'https://aphextwin.warp.net',
+        },
+        labelUrls: {
+          bandcamp: 'https://warp.bandcamp.com',
+          discogs: 'https://www.discogs.com/label/1',
+          beatport: 'https://www.beatport.com/label/warp/1',
+          traxsource: 'https://www.traxsource.com/label/1',
+          juno: 'https://www.junodownload.com/labels/Warp/',
+        },
+        releaseUrls: {
+          bandcamp: 'https://aphextwin.bandcamp.com/album/windowlicker',
+          discogs: 'https://www.discogs.com/release/1',
+        },
+      });
+      expect(allVerifiedLinks.stores.some((s) => s.verified)).toBe(true);
     });
   });
 });

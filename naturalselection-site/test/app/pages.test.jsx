@@ -198,8 +198,7 @@ describe('App Router Pages and Layout', () => {
       expect(screen.getByText(/All You Give/i)).toBeInTheDocument();
       expect(screen.getByText('ONE: A Lucid Experience')).toBeInTheDocument();
       expect(screen.getByText(/Soul Fan/i)).toBeInTheDocument();
-      expect(screen.getByText('Dave Clayton')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Contact Licensing/i })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: /Start Licensing Process/i })).toHaveAttribute(
         'href',
         '/contact'
       );

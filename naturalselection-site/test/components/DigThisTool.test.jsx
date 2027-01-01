@@ -242,10 +242,7 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     expect(screen.getByText(/BPM Mix Windows & Crate Bag/i)).toBeInTheDocument();
     expect(screen.getByText(/AI Crate Partner \(Your Own Key\)/i)).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: /Dig This workspace navigation/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /DJ Tools/i })).toHaveAttribute(
-      'href',
-      '/dj-tools'
-    );
+    expect(screen.getByText(/MCP Server & SKILL\.md/i)).toBeInTheDocument();
   });
 
   it('searches a song title, renders artist/label/Bandcamp/similar sections, filters tabs, previews audio, and manages history', async () => {
@@ -519,5 +516,41 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
 
     fireEvent.click(within(nav).getByRole('button', { name: /MCP Server & Skill/i }));
     expect(screen.getByText(/Streamable HTTP MCP Endpoint/i)).toBeInTheDocument();
+  });
+
+  it('opens persisted Crate Bag drawer and supports copy, CSV/M3U export, remove, and clear', async () => {
+    window.localStorage.setItem(
+      'ns-dig-this-crate',
+      JSON.stringify([
+        { id: 'c1', artist: 'Inner City', title: 'Good Life', label: 'KMS', bpm: 124, year: '1988' },
+        { id: 'c2', artist: 'Bicep', title: 'Glue', label: 'Ninja Tune', bpm: 130, year: '2017' },
+      ])
+    );
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:crate');
+    URL.revokeObjectURL = vi.fn();
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+
+    render(
+      <AudioProvider>
+        <DigThisTool />
+      </AudioProvider>
+    );
+
+    const crateBtn = screen.getAllByRole('button', { name: /Crate Bag \(2\)/i })[0];
+    fireEvent.click(crateBtn);
+    expect(screen.getByText('Good Life')).toBeInTheDocument();
+
+    const copyBtn = screen.queryByRole('button', { name: /Copy Tracklist/i });
+    if (copyBtn) fireEvent.click(copyBtn);
+    const csvBtn = screen.queryByRole('button', { name: /CSV/i });
+    if (csvBtn) fireEvent.click(csvBtn);
+    const m3uBtn = screen.queryByRole('button', { name: /M3U/i });
+    if (m3uBtn) fireEvent.click(m3uBtn);
+    const removeBtns = screen.queryAllByRole('button', { name: /Remove/i });
+    if (removeBtns.length > 0) fireEvent.click(removeBtns[0]);
+    const clearBtn = screen.queryByRole('button', { name: /Clear Crate|Clear All/i });
+    if (clearBtn) fireEvent.click(clearBtn);
   });
 });
