@@ -1,5 +1,9 @@
+import crypto from 'crypto';
+
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const MUSICBRAINZ_USER_AGENT =
+  'NaturalSelectionDJTools/1.0 (https://naturalselectionmusic.com)';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 100;
@@ -359,10 +363,12 @@ export function cleanTrackForStoreSearch(rawTitle = '', rawArtist = '') {
     }
   }
 
-  // Strip "(feat. ...)" / "ft. ..." for cleaner search query while keeping mix info if short
+  // Strip "(feat. ...)" / "ft. ..." and remaster/edit suffixes for higher store match rates
   const searchTitle = title
     .replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring)\s+[^\)\]]+[\)\]]/gi, '')
     .replace(/\s+(?:feat\.?|ft\.?|featuring)\s+.+$/i, '')
+    .replace(/\s*[\(\[]\s*(?:\d{4}\s+)?(?:remaster(?:ed)?(?:\s+version)?|radio\s+edit|single\s+version|album\s+version)\s*[\)\]]/gi, '')
+    .replace(/\s+[-–—]\s+(?:\d{4}\s+)?(?:remaster(?:ed)?(?:\s+version)?|radio\s+edit|single\s+version|album\s+version)$/i, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
 
@@ -443,6 +449,11 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
   const bandcamp = enrichment.bandcamp || null;
   const traxsource = enrichment.traxsource || null;
   const qobuz = enrichment.qobuz || null;
+  const sevenDigital = enrichment.sevenDigital || null;
+  const amazon = enrichment.amazon || null;
+  const bleep = enrichment.bleep || null;
+  const discogs = enrichment.discogs || null;
+  const mbUrls = enrichment.musicbrainz || {};
   const directUrl = track.directPurchaseUrl || null;
 
   let directStoreId = null;
@@ -471,8 +482,9 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       url:
         beatport?.url ||
         (directStoreId === 'beatport' ? directUrl : null) ||
+        mbUrls.beatport ||
         `https://www.beatport.com/search?q=${encoded}`,
-      verified: Boolean(beatport?.url || directStoreId === 'beatport'),
+      verified: Boolean(beatport?.url || directStoreId === 'beatport' || mbUrls.beatport),
       price: beatport?.price ?? null,
       currency: beatport?.currency || null,
       beatportTrackId: beatport?.trackId || null,
@@ -485,8 +497,9 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       url:
         bandcamp?.url ||
         (directStoreId === 'bandcamp' ? directUrl : null) ||
+        mbUrls.bandcamp ||
         `https://bandcamp.com/search?q=${encoded}&item_type=t`,
-      verified: Boolean(bandcamp?.url || directStoreId === 'bandcamp'),
+      verified: Boolean(bandcamp?.url || directStoreId === 'bandcamp' || mbUrls.bandcamp),
       price: bandcamp?.price ?? null,
       currency: bandcamp?.currency || null,
       supportsApiCart: false,
@@ -498,8 +511,9 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       url:
         traxsource?.url ||
         (directStoreId === 'traxsource' ? directUrl : null) ||
+        mbUrls.traxsource ||
         `https://www.traxsource.com/search?term=${encoded}`,
-      verified: Boolean(traxsource?.url || directStoreId === 'traxsource'),
+      verified: Boolean(traxsource?.url || directStoreId === 'traxsource' || mbUrls.traxsource),
       price: traxsource?.price ?? null,
       currency: traxsource?.currency || null,
       supportsApiCart: false,
@@ -511,8 +525,9 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       url:
         itunes?.trackViewUrl ||
         (directStoreId === 'itunes' ? directUrl : null) ||
+        mbUrls.itunes ||
         `https://music.apple.com/us/search?term=${encoded}`,
-      verified: Boolean(itunes?.trackViewUrl || directStoreId === 'itunes'),
+      verified: Boolean(itunes?.trackViewUrl || directStoreId === 'itunes' || mbUrls.itunes),
       price: itunes?.trackPrice ?? null,
       currency: itunes?.currency || null,
       supportsApiCart: false,
@@ -524,8 +539,9 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       url:
         qobuz?.url ||
         (directStoreId === 'qobuz' ? directUrl : null) ||
+        mbUrls.qobuz ||
         `https://www.qobuz.com/us-en/search?q=${encoded}`,
-      verified: Boolean(qobuz?.url || directStoreId === 'qobuz'),
+      verified: Boolean(qobuz?.url || directStoreId === 'qobuz' || mbUrls.qobuz),
       price: qobuz?.price ?? null,
       currency: qobuz?.currency || null,
       supportsApiCart: false,
@@ -535,11 +551,13 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       name: '7digital',
       formats: 'MP3 / FLAC',
       url:
+        sevenDigital?.url ||
         (directStoreId === '7digital' ? directUrl : null) ||
+        mbUrls['7digital'] ||
         `https://us.7digital.com/search?q=${encoded}`,
-      verified: directStoreId === '7digital',
-      price: null,
-      currency: null,
+      verified: Boolean(sevenDigital?.url || directStoreId === '7digital' || mbUrls['7digital']),
+      price: sevenDigital?.price ?? null,
+      currency: sevenDigital?.currency || null,
       supportsApiCart: false,
     },
     {
@@ -547,11 +565,13 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       name: 'Amazon Music',
       formats: 'MP3 256kbps',
       url:
+        amazon?.url ||
         (directStoreId === 'amazon' ? directUrl : null) ||
+        mbUrls.amazon ||
         `https://www.amazon.com/s?k=${encoded}&i=digital-music`,
-      verified: directStoreId === 'amazon',
-      price: null,
-      currency: null,
+      verified: Boolean(amazon?.url || directStoreId === 'amazon' || mbUrls.amazon),
+      price: amazon?.price ?? null,
+      currency: amazon?.currency || null,
       supportsApiCart: false,
     },
     {
@@ -559,11 +579,13 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       name: 'Bleep',
       formats: 'MP3 / WAV / FLAC',
       url:
+        bleep?.url ||
         (directStoreId === 'bleep' ? directUrl : null) ||
+        mbUrls.bleep ||
         `https://bleep.com/search/query?q=${encoded}`,
-      verified: directStoreId === 'bleep',
-      price: null,
-      currency: null,
+      verified: Boolean(bleep?.url || directStoreId === 'bleep' || mbUrls.bleep),
+      price: bleep?.price ?? null,
+      currency: bleep?.currency || null,
       supportsApiCart: false,
     },
     {
@@ -571,9 +593,11 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       name: 'Discogs',
       formats: 'Vinyl / CD / Digital',
       url:
+        discogs?.url ||
         (directStoreId === 'discogs' ? directUrl : null) ||
+        mbUrls.discogs ||
         `https://www.discogs.com/search/?q=${encoded}&type=release`,
-      verified: directStoreId === 'discogs',
+      verified: Boolean(discogs?.url || directStoreId === 'discogs' || mbUrls.discogs),
       price: null,
       currency: null,
       supportsApiCart: false,
@@ -1485,6 +1509,351 @@ export async function lookupTrackOnBeatport(track, beatportToken) {
   }
 }
 
+/**
+ * Verifies whether a track/release is for sale on Bleep (MP3/WAV/FLAC independent electronic store).
+ */
+export async function lookupTrackOnBleep(track) {
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  const cacheKey = `bleep:${query.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const url = `https://bleep.com/search/query?q=${encodeURIComponent(query)}`;
+    const res = await fetchWithTimeout(
+      url,
+      { headers: { Accept: 'text/html,application/xhtml+xml' } },
+      4500
+    );
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const matches = [
+      ...html.matchAll(
+        /<a[^>]*href="(\/release\/\d+-[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi
+      ),
+    ];
+    for (const m of matches.slice(0, 15)) {
+      const releasePath = m[1];
+      const text = decodeHtmlEntities(m[2].replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (
+        isTrackMatch(
+          track.searchTitle || track.title,
+          track.searchArtist || track.artist,
+          text,
+          text
+        )
+      ) {
+        const match = { url: `https://bleep.com${releasePath}`, title: text };
+        setCached(storeLookupCache, cacheKey, match);
+        return match;
+      }
+    }
+
+    setCached(storeLookupCache, cacheKey, false);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies whether a track/release is for sale on 7digital (MP3/FLAC download store).
+ */
+export async function lookupTrackOn7digital(track) {
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  const cacheKey = `7digital:${query.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const url = `https://us.7digital.com/search?q=${encodeURIComponent(query)}`;
+    const res = await fetchWithTimeout(
+      url,
+      { headers: { Accept: 'text/html,application/xhtml+xml' } },
+      4500
+    );
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const matches = [
+      ...html.matchAll(
+        /<a[^>]*href="(\/artist\/[^"]+\/release\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi
+      ),
+    ];
+    for (const m of matches.slice(0, 15)) {
+      const releasePath = m[1];
+      const slugArtist = decodeURIComponent(
+        (releasePath.match(/^\/artist\/([^/]+)\//) || [])[1] || ''
+      ).replace(/-/g, ' ');
+      const candTitle = decodeHtmlEntities(m[2].replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (
+        isTrackMatch(
+          track.searchTitle || track.title,
+          track.searchArtist || track.artist,
+          candTitle,
+          slugArtist || candTitle
+        )
+      ) {
+        const match = { url: `https://us.7digital.com${releasePath}`, title: candTitle };
+        setCached(storeLookupCache, cacheKey, match);
+        return match;
+      }
+    }
+
+    setCached(storeLookupCache, cacheKey, false);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Queries the free public MusicBrainz API to harvest verified purchase/store URL relations
+ * (Bandcamp, Beatport, Traxsource, Qobuz, 7digital, Bleep, Amazon MP3, iTunes, Discogs).
+ */
+export async function lookupTrackStoreLinksOnMusicBrainz(track) {
+  const title = (track.searchTitle || track.title || '').trim();
+  const artist = (track.searchArtist || track.artist || '').trim();
+  if (!title) return {};
+
+  const cacheKey = `mb:${artist.toLowerCase()}::${title.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || {};
+
+  try {
+    const escapedTitle = title.replace(/"/g, '');
+    const escapedArtist = artist.replace(/"/g, '');
+    const lucene = escapedArtist
+      ? `recording:"${escapedTitle}" AND artist:"${escapedArtist}"`
+      : `recording:"${escapedTitle}"`;
+
+    const searchUrl = `https://musicbrainz.org/ws/2/recording?query=${encodeURIComponent(lucene)}&limit=3&fmt=json`;
+    const res = await fetchWithTimeout(
+      searchUrl,
+      {
+        headers: {
+          'User-Agent': MUSICBRAINZ_USER_AGENT,
+          Accept: 'application/json',
+        },
+      },
+      4500
+    );
+    if (!res.ok) return {};
+    const data = await res.json();
+    const recordings = Array.isArray(data?.recordings) ? data.recordings : [];
+
+    const matchedRec = recordings.find((rec) => {
+      const recArtist = (rec['artist-credit'] || [])
+        .map((ac) => ac?.name || ac?.artist?.name)
+        .filter(Boolean)
+        .join(', ');
+      return isTrackMatch(title, artist, rec.title || '', recArtist);
+    });
+
+    const releaseId = matchedRec?.releases?.[0]?.id;
+    if (!releaseId) {
+      setCached(storeLookupCache, cacheKey, {});
+      return {};
+    }
+
+    const relUrl = `https://musicbrainz.org/ws/2/release/${releaseId}?inc=url-rels&fmt=json`;
+    const relRes = await fetchWithTimeout(
+      relUrl,
+      {
+        headers: {
+          'User-Agent': MUSICBRAINZ_USER_AGENT,
+          Accept: 'application/json',
+        },
+      },
+      4500
+    );
+    if (!relRes.ok) {
+      setCached(storeLookupCache, cacheKey, {});
+      return {};
+    }
+
+    const relData = await relRes.json();
+    const relations = Array.isArray(relData?.relations) ? relData.relations : [];
+    const urls = {};
+
+    for (const rel of relations) {
+      const resource = rel?.url?.resource;
+      if (!resource || typeof resource !== 'string') continue;
+      let host = '';
+      try {
+        host = new URL(resource).hostname.toLowerCase();
+      } catch {
+        continue;
+      }
+
+      if (host.includes('bandcamp.com') && !urls.bandcamp) urls.bandcamp = resource;
+      else if (host.includes('beatport.com') && !urls.beatport) urls.beatport = resource;
+      else if (host.includes('traxsource.com') && !urls.traxsource) urls.traxsource = resource;
+      else if ((host.includes('music.apple.com') || host.includes('itunes.apple.com')) && !urls.itunes) urls.itunes = resource;
+      else if (host.includes('qobuz.com') && !urls.qobuz) urls.qobuz = resource;
+      else if (host.includes('7digital.com') && !urls['7digital']) urls['7digital'] = resource;
+      else if (host.includes('amazon.') && !urls.amazon) urls.amazon = resource;
+      else if (host.includes('bleep.com') && !urls.bleep) urls.bleep = resource;
+      else if (host.includes('discogs.com') && !urls.discogs) urls.discogs = resource;
+    }
+
+    setCached(storeLookupCache, cacheKey, urls);
+    return urls;
+  } catch {
+    return {};
+  }
+}
+
+function sha256Hex(value) {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function hmacSha256(key, value) {
+  return crypto.createHmac('sha256', key).update(value, 'utf8').digest();
+}
+
+/**
+ * Optional Amazon Product Advertising API 5.0 (PA-API) DigitalMusic MP3 verifier.
+ * Activated automatically when AMAZON_PAAPI_ACCESS_KEY, AMAZON_PAAPI_SECRET_KEY, and
+ * AMAZON_PAAPI_PARTNER_TAG are configured in environment variables.
+ */
+export async function lookupTrackOnAmazonPaApi(track) {
+  const accessKey = process.env.AMAZON_PAAPI_ACCESS_KEY;
+  const secretKey = process.env.AMAZON_PAAPI_SECRET_KEY;
+  const partnerTag = process.env.AMAZON_PAAPI_PARTNER_TAG;
+  if (!accessKey || !secretKey || !partnerTag) return null;
+
+  const query = (track.searchQuery || `${track.artist} ${track.title}`).trim();
+  if (!query) return null;
+
+  const cacheKey = `amazon-paapi:${query.toLowerCase()}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const host = 'webservices.amazon.com';
+    const region = 'us-east-1';
+    const service = 'ProductAdvertisingAPI';
+    const path = '/paapi5/searchitems';
+    const target = 'com.amazon.paapi5.v1.ProductAdvertisingAPIv1.SearchItems';
+
+    const payload = JSON.stringify({
+      Keywords: query,
+      SearchIndex: 'DigitalMusic',
+      ItemCount: 5,
+      PartnerTag: partnerTag,
+      PartnerType: 'Associates',
+      Resources: [
+        'ItemInfo.Title',
+        'ItemInfo.ByLineInfo',
+        'Offers.Listings.Price',
+      ],
+    });
+
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const dateStamp = amzDate.slice(0, 8);
+    const payloadHash = sha256Hex(payload);
+
+    const canonicalHeaders =
+      `content-encoding:amz-1.0\n` +
+      `content-type:application/json; charset=utf-8\n` +
+      `host:${host}\n` +
+      `x-amz-date:${amzDate}\n` +
+      `x-amz-target:${target}\n`;
+    const signedHeaders = 'content-encoding;content-type;host;x-amz-date;x-amz-target';
+    const canonicalRequest = [
+      'POST',
+      path,
+      '',
+      canonicalHeaders,
+      signedHeaders,
+      payloadHash,
+    ].join('\n');
+
+    const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+    const stringToSign = [
+      'AWS4-HMAC-SHA256',
+      amzDate,
+      credentialScope,
+      sha256Hex(canonicalRequest),
+    ].join('\n');
+
+    const kDate = hmacSha256(`AWS4${secretKey}`, dateStamp);
+    const kRegion = hmacSha256(kDate, region);
+    const kService = hmacSha256(kRegion, service);
+    const kSigning = hmacSha256(kService, 'aws4_request');
+    const signature = crypto
+      .createHmac('sha256', kSigning)
+      .update(stringToSign, 'utf8')
+      .digest('hex');
+
+    const authorization =
+      `AWS4-HMAC-SHA256 Credential=${accessKey}/${credentialScope}, ` +
+      `SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+    const res = await fetchWithTimeout(
+      `https://${host}${path}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Encoding': 'amz-1.0',
+          'Content-Type': 'application/json; charset=utf-8',
+          Host: host,
+          'X-Amz-Date': amzDate,
+          'X-Amz-Target': target,
+          Authorization: authorization,
+        },
+        body: payload,
+      },
+      5000
+    );
+
+    if (!res.ok) return null;
+    const data = await res.json();
+    const items = Array.isArray(data?.SearchResult?.Items) ? data.SearchResult.Items : [];
+    const best = items.find((item) => {
+      const candTitle = item?.ItemInfo?.Title?.DisplayValue || '';
+      const candArtist =
+        item?.ItemInfo?.ByLineInfo?.Contributors?.map((c) => c?.Name).filter(Boolean).join(', ') ||
+        item?.ItemInfo?.ByLineInfo?.Brand?.DisplayValue ||
+        candTitle;
+      return isTrackMatch(
+        track.searchTitle || track.title,
+        track.searchArtist || track.artist,
+        candTitle,
+        candArtist
+      );
+    });
+
+    if (!best?.DetailPageURL) {
+      setCached(storeLookupCache, cacheKey, false);
+      return null;
+    }
+
+    const priceObj = best?.Offers?.Listings?.[0]?.Price || null;
+    const match = {
+      url: best.DetailPageURL,
+      asin: best.ASIN || null,
+      price: typeof priceObj?.Amount === 'number' ? priceObj.Amount : null,
+      currency: priceObj?.Currency || 'USD',
+    };
+    setCached(storeLookupCache, cacheKey, match);
+    return match;
+  } catch {
+    return null;
+  }
+}
+
 async function runWithConcurrency(items, concurrency, worker) {
   const results = new Array(items.length);
   let cursor = 0;
@@ -1506,22 +1875,32 @@ async function runWithConcurrency(items, concurrency, worker) {
 
 /**
  * Enriches extracted tracks by verifying availability across iTunes, Bandcamp, Traxsource,
- * Beatport, and Qobuz in parallel, returning both verified direct links and fallback search URLs.
+ * Beatport, Qobuz, Bleep, 7digital, Amazon PA-API (when configured), and MusicBrainz URL relations.
  */
 export async function enrichPlaylistTracks(tracks = [], options = {}) {
   const { enrich = true, beatportToken = null, maxEnrich = 30 } = options;
 
   return runWithConcurrency(tracks, 4, async (track, idx) => {
     const shouldLookup = enrich && idx < maxEnrich;
-    const [itunes, beatport, bandcamp, traxsource, qobuz] = shouldLookup
+    const [itunes, beatport, bandcamp, traxsource, qobuz, bleep, sevenDigital, amazon] = shouldLookup
       ? await Promise.all([
           lookupTrackOnItunes(track),
           lookupTrackOnBeatport(track, beatportToken),
           lookupTrackOnBandcamp(track),
           lookupTrackOnTraxsource(track),
           lookupTrackOnQobuz(track),
+          lookupTrackOnBleep(track),
+          lookupTrackOn7digital(track),
+          lookupTrackOnAmazonPaApi(track),
         ])
-      : [null, null, null, null, null];
+      : [null, null, null, null, null, null, null, null];
+
+    // Query MusicBrainz URL relations for the first 10 tracks (respecting MB rate limits)
+    // to uncover additional verified store links (Amazon MP3, Discogs, Bandcamp, Beatport, etc.)
+    const musicbrainz =
+      shouldLookup && idx < 10
+        ? await lookupTrackStoreLinksOnMusicBrainz(track)
+        : {};
 
     const stores = buildStoreOptionsForTrack(track, {
       itunes,
@@ -1529,6 +1908,10 @@ export async function enrichPlaylistTracks(tracks = [], options = {}) {
       bandcamp,
       traxsource,
       qobuz,
+      bleep,
+      sevenDigital,
+      amazon,
+      musicbrainz,
     });
     const verifiedStoreCount = stores.filter((s) => s.verified).length;
 
