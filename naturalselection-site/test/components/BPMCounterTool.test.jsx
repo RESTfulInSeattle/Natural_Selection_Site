@@ -84,25 +84,26 @@ describe('BPM Counter Pages & BPMCounterTool Component', () => {
     expect(
       screen.getByAltText(/Seattle skyline and Puget Sound backdrop for Natural Selection BPM Counter/i)
     ).toBeInTheDocument();
-    expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('124.00');
+    expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('120.00');
   });
 
   it('measures tapped BPM via mouse and keyboard shortcuts, switches windows, and resets', () => {
     render(<BPMCounterTool />);
 
     const tapPad = screen.getByLabelText('Tap tempo pad');
+    expect(tapPad).toHaveFocus();
 
-    // Tap 4 steady beats at 480ms intervals (= 125.00 BPM)
-    fireEvent.click(tapPad);
+    // Tapping Space immediately on the focused tap pad starts counting
+    fireEvent.keyDown(tapPad, { key: ' ', code: 'Space' });
     expect(screen.getByText(/Tap at least one more beat/i)).toBeInTheDocument();
 
     fakeNow += 480;
-    fireEvent.click(tapPad);
+    fireEvent.keyDown(tapPad, { key: ' ', code: 'Space' });
     expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('125.00');
 
-    // Trigger 3rd and 4th beats via keyboard Space and T
+    // Trigger 3rd and 4th beats via mouse click and T shortcut
     fakeNow += 480;
-    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+    fireEvent.click(tapPad);
     fakeNow += 480;
     fireEvent.keyDown(window, { key: 't', code: 'KeyT' });
 
@@ -110,25 +111,30 @@ describe('BPM Counter Pages & BPMCounterTool Component', () => {
     expect(screen.getByText('100%')).toBeInTheDocument();
 
     // Switch averaging window options & auto-reset checkbox
-    fireEvent.click(screen.getByRole('button', { name: 'Rolling 8' }));
+    const rolling8Btn = screen.getByRole('button', { name: 'Rolling 8' });
+    fireEvent.click(rolling8Btn);
     fireEvent.click(screen.getByRole('button', { name: 'All Taps' }));
     fireEvent.click(screen.getByLabelText(/Auto-reset after 3s pause/i));
 
-    // Typing inside an input or pressing modifier shortcuts does not trigger tap pad
+    // Typing inside an input, pressing modifier shortcuts, or pressing Space on another button does not trigger tap pad
     const refInput = screen.getByLabelText(/Direct Reference BPM/i);
     fireEvent.keyDown(refInput, { key: 't', code: 'KeyT' });
     fireEvent.keyDown(window, { key: 't', code: 'KeyT', metaKey: true });
-    fireEvent.keyDown(tapPad, { key: ' ', code: 'Space' });
+    fireEvent.keyDown(rolling8Btn, { key: ' ', code: 'Space' });
 
     // Typing a reference BPM while taps are active clears tap mode cleanly
     fireEvent.change(refInput, { target: { value: '126' } });
     expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('126.00');
 
-    // Tap again and reset via button
+    // Tap again and reset via the Reset button; focus returns to the tap pad
     fakeNow += 500;
     fireEvent.click(tapPad);
-    fireEvent.click(screen.getByRole('button', { name: /Reset \(R\)/i }));
+    const resetBtn = screen.getByRole('button', { name: 'Reset' });
+    resetBtn.focus();
+    expect(resetBtn).toHaveFocus();
+    fireEvent.click(resetBtn);
     expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('126.00');
+    expect(tapPad).toHaveFocus();
   });
 
   it('supports presets, direct reference BPM input, pitch calculator, virtual fader, metronome, copy, and crate scratchpad', async () => {
@@ -269,19 +275,19 @@ describe('BPM Counter Pages & BPMCounterTool Component', () => {
       });
       expect(pinnedBar).toBeInTheDocument();
 
-      // Tapping from the pinned bar measures 120.00 BPM
+      // Tapping from the pinned bar measures 125.00 BPM
       const pinnedTapBtn = screen.getByRole('button', { name: /^TAP/ });
       fireEvent.click(pinnedTapBtn);
-      fakeNow += 500;
+      fakeNow += 480;
       fireEvent.click(pinnedTapBtn);
 
-      expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('120.00');
+      expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('125.00');
 
       // Resetting from the pinned bar works
       fireEvent.click(
         screen.getByRole('button', { name: /Reset tempo from pinned bar/i })
       );
-      expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('124.00');
+      expect(screen.getByTestId('active-bpm-display')).toHaveTextContent('120.00');
 
       // Scrolling back up hides the pinned bar
       act(() => {
