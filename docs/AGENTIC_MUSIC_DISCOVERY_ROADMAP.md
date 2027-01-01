@@ -29,7 +29,7 @@ This document tracks Natural Selection's 4-phase plan to become an open, Bandcam
 
 ---
 
-## Phase 4: Next-Gen Agentic Crate Workflows & Ecosystem Distribution
+## Phase 4: Next-Gen Agentic Crate Workflows & Ecosystem Distribution *(Implemented)*
 
-* Composite MCP tools: `build_set_crate`, `explore_label_tree`, and `extract_mix_tracklist`.
-* Installable Agent Plugin packaging and publication to public MCP registries.
+* Composite MCP tools in `/api/mcp/music-discovery`: `build_set_crate`, `explore_label_tree`, and `extract_mix_tracklist` (with timestamped DJ mix & `[Label]` parsing).
+* Installable Agent Plugin manifest served at `/dj-tools/agents/plugin.json` (`?download=1`), advertised via `/llms.txt`, `/.well-known/mcp.json`, and `/dj-tools/agents`.

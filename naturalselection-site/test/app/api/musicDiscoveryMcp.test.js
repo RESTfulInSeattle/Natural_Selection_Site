@@ -8,6 +8,8 @@ import {
   OPTIONS as unifiedMcpOptions,
 } from '@/app/api/mcp/music-discovery/route';
 import { GET as unifiedSkillGet } from '@/app/dj-tools/agents/skill.md/route';
+import { GET as pluginJsonGet } from '@/app/dj-tools/agents/plugin.json/route';
+import { parseTimestampedMixTracklist } from '@/lib/musicDiscoveryMcp';
 import {
   GET as openDataDirectoryGet,
   OPTIONS as openDataDirectoryOptions,
@@ -172,5 +174,89 @@ describe('Agentic Music Discovery Phase 1: llms.txt, .well-known/mcp.json, Unifi
       name: 'Ninja Tune',
       source: 'curated',
     });
+  });
+
+  it('parses timestamped DJ mixes, executes Phase 4 composite MCP tools, and serves plugin.json', async () => {
+    const parsedMix = parseTimestampedMixTracklist(
+      '00:00 Bicep - Glue [Ninja Tune]\n[04:30] Kerri Chandler - Rain [Free DL]\n1:05:10 ID - ID\n1:09:00 Four Tet - Two Thousand and Seventeen'
+    );
+    expect(parsedMix).toHaveLength(3);
+    expect(parsedMix[0]).toMatchObject({
+      timestamp: '00:00',
+      label: 'Ninja Tune',
+      rawLine: 'Bicep - Glue',
+    });
+    expect(parsedMix[1]).toMatchObject({
+      timestamp: '04:30',
+      label: null,
+    });
+    expect(parsedMix[2].timestamp).toBe('1:09:00');
+
+    // Execute extract_mix_tracklist, explore_label_tree, and build_set_crate via MCP batch
+    const batchRes = await unifiedMcpPost(
+      new Request('http://localhost:3000/api/mcp/music-discovery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([
+          {
+            jsonrpc: '2.0',
+            id: 10,
+            method: 'tools/call',
+            params: {
+              name: 'extract_mix_tracklist',
+              arguments: {
+                mixText: '00:00 Bicep - Glue [Ninja Tune]\n04:30 Kerri Chandler - Rain',
+                enrich: false,
+              },
+            },
+          },
+          {
+            jsonrpc: '2.0',
+            id: 11,
+            method: 'tools/call',
+            params: {
+              name: 'explore_label_tree',
+              arguments: { label: 'Ninja Tune', enrich: false },
+            },
+          },
+          {
+            jsonrpc: '2.0',
+            id: 12,
+            method: 'tools/call',
+            params: {
+              name: 'build_set_crate',
+              arguments: { title: 'Glue', artist: 'Bicep', targetBpm: 130, enrich: false },
+            },
+          },
+        ]),
+      })
+    );
+    expect(batchRes.status).toBe(200);
+    const batch = await batchRes.json();
+    expect(batch[0].result.structuredContent.tracks[0]).toMatchObject({
+      timestamp: '00:00',
+      label: 'Ninja Tune',
+    });
+    expect(batch[1].result.structuredContent.bandcampStorefrontUrl).toBe(
+      'https://ninjatune.bandcamp.com'
+    );
+    expect(batch[1].result.structuredContent.relatedIndependentLabels.length).toBeGreaterThan(0);
+    expect(batch[2].result.structuredContent.bpmWindow.bpm).toBe(130);
+    expect(batch[2].result.structuredContent.crate.trackCount).toBe(1);
+
+    // Downloadable plugin.json manifest
+    const pluginRes = await pluginJsonGet(
+      new Request('https://naturalselectionmusic.com/dj-tools/agents/plugin.json?download=1')
+    );
+    expect(pluginRes.status).toBe(200);
+    expect(pluginRes.headers.get('Content-Disposition')).toContain('plugin.json');
+    const plugin = await pluginRes.json();
+    expect(plugin.name).toBe('natural-selection-music-discovery');
+    expect(plugin.mcpServers['natural-selection-music-discovery'].url).toBe(
+      'https://naturalselectionmusic.com/api/mcp/music-discovery'
+    );
+    expect(plugin.tools).toContain('extract_mix_tracklist');
+    expect(plugin.tools).toContain('explore_label_tree');
+    expect(plugin.tools).toContain('build_set_crate');
   });
 });
