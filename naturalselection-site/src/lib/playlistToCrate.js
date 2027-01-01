@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { lookupDirectoryBandcamp } from '@/data/bandcampDirectory';
 
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -2785,6 +2786,22 @@ export async function enrichPlaylistTracks(tracks = [], options = {}) {
         ? await lookupTrackStoreLinksOnMusicBrainz(track)
         : {};
 
+    const resolvedLabel = track.label || beatport?.label || musicbrainz?.labelName || null;
+    const directoryMatch = shouldLookup
+      ? lookupDirectoryBandcamp({
+          artist: track.searchArtist || track.artist,
+          label: resolvedLabel || '',
+          title: track.searchTitle || track.title,
+        })
+      : { releaseUrl: null, labelUrl: null, artistUrl: null };
+
+    const mergedMusicBrainz = {
+      ...musicbrainz,
+      bandcamp: musicbrainz.bandcamp || directoryMatch.releaseUrl || undefined,
+      bandcampLabel: musicbrainz.bandcampLabel || directoryMatch.labelUrl || undefined,
+      bandcampArtist: musicbrainz.bandcampArtist || directoryMatch.artistUrl || undefined,
+    };
+
     const stores = buildStoreOptionsForTrack(track, {
       itunes,
       beatport,
@@ -2795,7 +2812,7 @@ export async function enrichPlaylistTracks(tracks = [], options = {}) {
       bleep,
       sevenDigital,
       amazon,
-      musicbrainz,
+      musicbrainz: mergedMusicBrainz,
     });
     const verifiedStoreCount = stores.filter((s) => s.verified).length;
 
@@ -2806,9 +2823,9 @@ export async function enrichPlaylistTracks(tracks = [], options = {}) {
       previewUrl: track.previewUrl || itunes?.previewUrl || beatport?.previewUrl || null,
       bpm: beatport?.bpm || null,
       musicalKey: beatport?.key || null,
-      label: track.label || beatport?.label || musicbrainz?.labelName || null,
-      bandcampArtistUrl: musicbrainz?.bandcampArtist || null,
-      bandcampLabelUrl: musicbrainz?.bandcampLabel || null,
+      label: resolvedLabel,
+      bandcampArtistUrl: mergedMusicBrainz.bandcampArtist || null,
+      bandcampLabelUrl: mergedMusicBrainz.bandcampLabel || null,
       releaseYear: track.releaseYear || itunes?.releaseYear || null,
       genre: itunes?.genre || null,
       beatportTrackId: beatport?.trackId || null,
@@ -3364,4 +3381,35 @@ export function buildMusicBrainzSubmitUrl(track = {}) {
     .join(' ')
     .trim();
   return `https://musicbrainz.org/search?query=${encodeURIComponent(query)}&type=release&method=indexed`;
+}
+
+/**
+ * Generates copy-pasteable embeddable HTML badge, Markdown badge, and direct share URL
+ * for DJs, radio hosts, playlist curators, artists, and labels.
+ */
+export function buildEmbedSnippets({
+  origin = 'https://naturalselectiondeejaying.com',
+  sourceUrl = '',
+  title = 'this playlist',
+  bandcampCount = 0,
+  trackCount = 0,
+} = {}) {
+  const cleanOrigin = String(origin || 'https://naturalselectiondeejaying.com').replace(/\/+$/, '');
+  const shareUrl = sourceUrl
+    ? `${cleanOrigin}/dj-tools/find-on-bandcamp?url=${encodeURIComponent(sourceUrl)}`
+    : `${cleanOrigin}/dj-tools/find-on-bandcamp`;
+  const safeTitle = String(title || 'this playlist').replace(/[<>"'&]/g, '').trim() || 'this playlist';
+  const countSuffix =
+    bandcampCount > 0 && trackCount > 0 ? ` (${bandcampCount}/${trackCount} on Bandcamp)` : '';
+  const labelText = `Buy "${safeTitle}" on Bandcamp${countSuffix}`;
+
+  const htmlBadge = `<a href="${shareUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;background:#0891b2;color:#ffffff;font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:700;text-decoration:none;">Find on Bandcamp: ${safeTitle}${countSuffix} &#8599;</a>`;
+  const markdownBadge = `[${labelText}](${shareUrl})`;
+
+  return {
+    shareUrl,
+    labelText,
+    htmlBadge,
+    markdownBadge,
+  };
 }

@@ -13,6 +13,7 @@ import {
   groupTracksByCreator,
   estimateDirectSupportImpact,
   buildMusicBrainzSubmitUrl,
+  buildEmbedSnippets,
 } from '@/lib/playlistToCrate';
 import { trackDjToolUsage } from '@/lib/djToolsStats';
 
@@ -118,6 +119,20 @@ export default function PlaylistToCrateTool() {
   const [copyFeedback, setCopyFeedback] = useState('');
   const [shareFeedback, setShareFeedback] = useState('');
   const [saveCrateFeedback, setSaveCrateFeedback] = useState('');
+  const [showEmbedPanel, setShowEmbedPanel] = useState(false);
+  const [embedCopyFeedback, setEmbedCopyFeedback] = useState('');
+
+  // Phase 3: Artist/Label Bandcamp Directory submission & MCP/Skill drawer
+  const [showDirectoryForm, setShowDirectoryForm] = useState(false);
+  const [submitKind, setSubmitKind] = useState('artist');
+  const [submitName, setSubmitName] = useState('');
+  const [submitTrackTitle, setSubmitTrackTitle] = useState('');
+  const [submitUrl, setSubmitUrl] = useState('');
+  const [submitBusy, setSubmitBusy] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [showAgentApi, setShowAgentApi] = useState(false);
+  const [mcpCopyFeedback, setMcpCopyFeedback] = useState('');
 
   // File import state (.m3u, .csv, .txt)
   const fileInputRef = useRef(null);
@@ -809,6 +824,110 @@ export default function PlaylistToCrateTool() {
     }
   };
 
+  const handleCopyEmbedSnippet = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setEmbedCopyFeedback(`Copied ${label}!`);
+      setTimeout(() => setEmbedCopyFeedback(''), 2000);
+      trackDjToolUsage('find-on-bandcamp', 'embed-badge', label);
+    } catch {
+      setEmbedCopyFeedback('Copy failed');
+      setTimeout(() => setEmbedCopyFeedback(''), 2000);
+    }
+  };
+
+  const handleSubmitBandcampLink = async (e) => {
+    e.preventDefault();
+    setSubmitBusy(true);
+    setSubmitError('');
+    setSubmitMessage('');
+    try {
+      const res = await fetch('/api/dj-tools/find-on-bandcamp/directory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: submitKind,
+          name: submitName.trim(),
+          trackTitle: submitKind === 'release' ? submitTrackTitle.trim() : undefined,
+          bandcampUrl: submitUrl.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSubmitError(data?.error || 'Could not submit Bandcamp link.');
+        return;
+      }
+
+      const entry = data.entry;
+      setSubmitMessage(data.message || 'Bandcamp link added!');
+      setSubmitName('');
+      setSubmitTrackTitle('');
+      setSubmitUrl('');
+      trackDjToolUsage('find-on-bandcamp', 'submit-directory', entry?.kind || submitKind);
+
+      // Immediately reflect the submitted Bandcamp link in any matching tracks in the active crate
+      if (entry?.bandcampUrl) {
+        const needle = entry.name.toLowerCase();
+        setCrate((prev) => {
+          if (!prev?.tracks) return prev;
+          return {
+            ...prev,
+            tracks: prev.tracks.map((t) => {
+              const matchesArtist =
+                entry.kind !== 'label' &&
+                String(t.artist || '').toLowerCase().includes(needle);
+              const matchesLabel =
+                entry.kind === 'label' &&
+                String(t.label || '').toLowerCase().includes(needle);
+              const matchesRelease =
+                entry.kind === 'release' &&
+                matchesArtist &&
+                (!entry.trackTitle ||
+                  String(t.title || '').toLowerCase().includes(entry.trackTitle.toLowerCase()));
+              if (!matchesArtist && !matchesLabel && !matchesRelease) return t;
+
+              const updatedStores = (t.stores || []).map((s) => {
+                if (s.storeId !== 'bandcamp') return s;
+                if (s.verified && entry.kind !== 'release') return s;
+                return {
+                  ...s,
+                  url: entry.bandcampUrl,
+                  verified: true,
+                  matchType: entry.kind === 'release' ? 'track' : entry.kind,
+                };
+              });
+              return {
+                ...t,
+                bandcampArtistUrl:
+                  entry.kind === 'artist' ? entry.bandcampUrl : t.bandcampArtistUrl,
+                bandcampLabelUrl:
+                  entry.kind === 'label' ? entry.bandcampUrl : t.bandcampLabelUrl,
+                stores: updatedStores,
+                verifiedStoreCount: updatedStores.filter((s) => s.verified).length,
+              };
+            }),
+          };
+        });
+      }
+    } catch {
+      setSubmitError('Network error while submitting Bandcamp link.');
+    } finally {
+      setSubmitBusy(false);
+    }
+  };
+
+  const handleCopyMcpEndpoint = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://naturalselectiondeejaying.com';
+    try {
+      await navigator.clipboard.writeText(`${origin}/api/mcp/find-on-bandcamp`);
+      setMcpCopyFeedback('Copied MCP URL!');
+      setTimeout(() => setMcpCopyFeedback(''), 2000);
+    } catch {
+      setMcpCopyFeedback('Copy failed');
+      setTimeout(() => setMcpCopyFeedback(''), 2000);
+    }
+  };
+
   const detectedBadge = detectPlatformBadge(playlistUrl);
   const purchasedCount = useMemo(() => {
     if (!crate?.tracks) return 0;
@@ -894,6 +1013,21 @@ export default function PlaylistToCrateTool() {
       }),
     [crate, bandcampFriday]
   );
+
+  const embedSnippets = useMemo(() => {
+    if (!crate) return null;
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://naturalselectiondeejaying.com';
+    return buildEmbedSnippets({
+      origin,
+      sourceUrl: crate.sourceUrl || '',
+      title: crate.title || 'Playlist',
+      bandcampCount: verifiedSummary.bandcampTracks,
+      trackCount: crate.trackCount || crate.tracks?.length || 0,
+    });
+  }, [crate, verifiedSummary.bandcampTracks]);
 
   const toggleTrackSearchLinks = (trackId) => {
     setExpandedSearchTracks((prev) => {
@@ -1242,16 +1376,74 @@ export default function PlaylistToCrateTool() {
                       : 'Save Crate')}
                 </button>
                 {crate.sourceUrl && (
-                  <button
-                    type="button"
-                    onClick={handleCopyShareLink}
-                    className="px-3.5 py-2 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/35 hover:opacity-85 transition-opacity cursor-pointer"
-                  >
-                    {shareFeedback || 'Share Buy List'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className="px-3.5 py-2 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/35 hover:opacity-85 transition-opacity cursor-pointer"
+                    >
+                      {shareFeedback || 'Share Buy List'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowEmbedPanel((v) => !v)}
+                      className="px-3.5 py-2 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85 transition-opacity cursor-pointer"
+                    >
+                      {showEmbedPanel ? 'Hide Embed' : 'Embed Badge'}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
+
+            {/* Embeddable "Buy This Mix / Playlist on Bandcamp" Badge Generator */}
+            {showEmbedPanel && embedSnippets && (
+              <div className="mt-4 pt-4 border-t border-slate-900/10 dark:border-white/10 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                      Embeddable Bandcamp Buy-List Badge
+                    </div>
+                    <p className="text-xs theme-muted">
+                      Drop this badge into DJ mix pages, SoundCloud/YouTube descriptions, radio archives, or artist sites so listeners can buy the tracks directly on Bandcamp.
+                    </p>
+                  </div>
+                  {embedCopyFeedback && (
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      {embedCopyFeedback}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyEmbedSnippet(embedSnippets.htmlBadge, 'HTML')}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer"
+                  >
+                    Copy HTML Badge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyEmbedSnippet(embedSnippets.markdownBadge, 'Markdown')}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85 cursor-pointer"
+                  >
+                    Copy Markdown Badge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyEmbedSnippet(embedSnippets.shareUrl, 'Direct URL')}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85 cursor-pointer"
+                  >
+                    Copy Direct Link
+                  </button>
+                </div>
+
+                <pre className="p-3 rounded-xl bg-slate-950/5 dark:bg-black/40 border border-slate-900/10 dark:border-white/10 text-[11px] font-mono theme-body overflow-x-auto whitespace-pre-wrap break-all">
+                  {embedSnippets.htmlBadge}
+                </pre>
+              </div>
+            )}
 
             {/* Progressive Deep Enrichment Progress Bar (>12 tracks) */}
             {deepEnrichProgress && (
@@ -2243,6 +2435,160 @@ export default function PlaylistToCrateTool() {
           )}
         </>
       )}
+
+      {/* Phase 3: For Artists, Labels & AI Agents (Directory Submission + MCP / SKILL.md) */}
+      <div className="theme-card-glass rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xs font-extrabold uppercase tracking-wider theme-heading">
+              For Independent Artists, Labels &amp; Developers
+            </h3>
+            <p className="text-xs theme-muted mt-0.5">
+              Submit a verified Bandcamp storefront or custom domain, or connect AI agents via the Find on Bandcamp MCP API.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowDirectoryForm((v) => !v)}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/35 hover:opacity-85 cursor-pointer"
+            >
+              {showDirectoryForm ? 'Hide Bandcamp Submission' : 'Submit Artist / Label Bandcamp'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAgentApi((v) => !v)}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold theme-card-subtle theme-heading hover:opacity-85 cursor-pointer"
+            >
+              {showAgentApi ? 'Hide MCP & Agent Skill' : 'MCP API & Agent Skill'}
+            </button>
+          </div>
+        </div>
+
+        {showDirectoryForm && (
+          <form
+            onSubmit={handleSubmitBandcampLink}
+            className="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-3"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="bc-submit-kind" className="block text-[11px] font-bold theme-muted mb-1">
+                  Listing Type
+                </label>
+                <select
+                  id="bc-submit-kind"
+                  value={submitKind}
+                  onChange={(e) => setSubmitKind(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+                >
+                  <option value="artist">Artist Storefront</option>
+                  <option value="label">Record Label Storefront</option>
+                  <option value="release">Specific Track / Release</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="bc-submit-name" className="block text-[11px] font-bold theme-muted mb-1">
+                  {submitKind === 'label' ? 'Record Label Name' : 'Artist Name'}
+                </label>
+                <input
+                  id="bc-submit-name"
+                  type="text"
+                  value={submitName}
+                  onChange={(e) => setSubmitName(e.target.value)}
+                  placeholder={submitKind === 'label' ? 'e.g. Ninja Tune' : 'e.g. Clayton The Chemist'}
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+                />
+              </div>
+              <div>
+                <label htmlFor="bc-submit-url" className="block text-[11px] font-bold theme-muted mb-1">
+                  Bandcamp URL (or custom domain)
+                </label>
+                <input
+                  id="bc-submit-url"
+                  type="text"
+                  value={submitUrl}
+                  onChange={(e) => setSubmitUrl(e.target.value)}
+                  placeholder="https://artist.bandcamp.com"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+                />
+              </div>
+            </div>
+
+            {submitKind === 'release' && (
+              <div>
+                <label htmlFor="bc-submit-title" className="block text-[11px] font-bold theme-muted mb-1">
+                  Track or Release Title
+                </label>
+                <input
+                  id="bc-submit-title"
+                  type="text"
+                  value={submitTrackTitle}
+                  onChange={(e) => setSubmitTrackTitle(e.target.value)}
+                  placeholder="e.g. Glue"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs theme-heading"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] theme-muted">
+                Immediately updates matching tracks in this session and registers the storefront in the Find on Bandcamp directory.
+              </p>
+              <button
+                type="submit"
+                disabled={submitBusy}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer disabled:opacity-50"
+              >
+                {submitBusy ? 'Saving...' : 'Add Bandcamp Link'}
+              </button>
+            </div>
+
+            {submitMessage && (
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                {submitMessage}
+              </div>
+            )}
+            {submitError && (
+              <div role="alert" className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 font-medium">
+                {submitError}
+              </div>
+            )}
+          </form>
+        )}
+
+        {showAgentApi && (
+          <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-3 text-xs">
+            <p className="theme-muted">
+              Connect Claude Desktop, Cursor, Antigravity, or custom apps to the Find on Bandcamp Streamable HTTP MCP server to convert playlists and tracklists into Bandcamp-first buy lists programmatically.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyMcpEndpoint}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer"
+              >
+                {mcpCopyFeedback || 'Copy MCP Endpoint'}
+              </button>
+              <a
+                href="/dj-tools/find-on-bandcamp/skill.md?download=1"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85 inline-flex items-center gap-1"
+              >
+                <span>Download SKILL.md</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a
+                href="/api/mcp/find-on-bandcamp"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold theme-muted hover:theme-heading hover:underline inline-flex items-center gap-1"
+              >
+                <span>Inspect MCP Metadata</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
