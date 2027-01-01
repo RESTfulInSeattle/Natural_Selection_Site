@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import fs from 'fs';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Home from '@/app/page';
 import About from '@/app/about/page';
 import ClaytonTheChemist from '@/app/clayton-the-chemist/page';
@@ -110,16 +110,36 @@ describe('App Router Pages and Layout', () => {
   });
 
   describe('DJ Services Page', () => {
-    it('renders service tiers, event types, S3 mixes, and sound equipment specs', () => {
+    it('renders tabbed layout with Image Gallery, Sample DJ Mixes, and Equipment tabs', () => {
+      window.location.hash = '';
       render(
         <AudioProvider>
           <DJServices />
         </AudioProvider>
       );
       expect(screen.getByText(/Professional DJ Services/i)).toBeInTheDocument();
-      expect(screen.getByText(/Equipment & Capabilities/i)).toBeInTheDocument();
+
+      // Default tab is Image Gallery
+      expect(screen.getByRole('tab', { name: 'Image Gallery' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Sample DJ Mixes' })).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByRole('tab', { name: 'Equipment' })).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByRole('tab', { name: 'Event Planner' })).toHaveAttribute('aria-selected', 'false');
+
+      // Switch to Sample DJ Mixes tab
+      fireEvent.click(screen.getByRole('tab', { name: 'Sample DJ Mixes' }));
       expect(screen.getByText('Natural Selection Disco')).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Top 40' })).toBeInTheDocument();
+
+      // Switch to Equipment tab
+      fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }));
+      expect(screen.getByText(/Equipment & Capabilities/i)).toBeInTheDocument();
+      expect(screen.getByText(/Audio Systems/i)).toBeInTheDocument();
+      expect(screen.getByText(/Lighting Systems/i)).toBeInTheDocument();
+
+      // Switch to Event Planner tab
+      fireEvent.click(screen.getByRole('tab', { name: 'Event Planner' }));
+      expect(screen.getByText(/Event Planner & Guide/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Everything to Consider' })).toBeInTheDocument();
     });
   });
 
