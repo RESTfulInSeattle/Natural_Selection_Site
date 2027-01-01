@@ -25,6 +25,24 @@ const PLAYGROUND_TOOLS = [
     defaultArgs: { title: 'Glue', artist: 'Bicep', enrich: true },
   },
   {
+    name: 'extract_mix_tracklist',
+    label: 'extract_mix_tracklist (Timestamped DJ Mix)',
+    defaultArgs: {
+      mixText: '00:00 Bicep - Glue [Ninja Tune]\n04:30 Kerri Chandler - Rain\n09:15 Four Tet - Two Thousand and Seventeen',
+      enrich: true,
+    },
+  },
+  {
+    name: 'explore_label_tree',
+    label: 'explore_label_tree (Record Label Catalog & Related)',
+    defaultArgs: { label: 'Ninja Tune' },
+  },
+  {
+    name: 'build_set_crate',
+    label: 'build_set_crate (Seed Track -> DJ Crate)',
+    defaultArgs: { title: 'Glue', artist: 'Bicep', targetBpm: 130, vibe: 'peak-time breakbeat house' },
+  },
+  {
     name: 'find_on_bandcamp',
     label: 'find_on_bandcamp',
     defaultArgs: { tracklistText: 'Bicep - Glue\nKerri Chandler - Rain', enrich: true },
@@ -81,9 +99,9 @@ export default function AgentMusicHub() {
   const [copiedKey, setCopiedKey] = useState('');
 
   // Live MCP Playground state
-  const [selectedTool, setSelectedTool] = useState(PLAYGROUND_TOOLS[2].name);
+  const [selectedTool, setSelectedTool] = useState('lookup_bandcamp_directory');
   const [argsJson, setArgsJson] = useState(
-    JSON.stringify(PLAYGROUND_TOOLS[2].defaultArgs, null, 2)
+    JSON.stringify({ query: 'Ninja Tune' }, null, 2)
   );
   const [playgroundBusy, setPlaygroundBusy] = useState(false);
   const [playgroundError, setPlaygroundError] = useState('');
@@ -293,6 +311,12 @@ export default function AgentMusicHub() {
               className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85"
             >
               /api/open-data/bandcamp-directory.json ↗
+            </a>
+            <a
+              href="/dj-tools/agents/plugin.json?download=1"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white"
+            >
+              Download plugin.json ↓
             </a>
           </div>
         </div>
