@@ -342,9 +342,71 @@ export function parsePlaylistUrl(rawInput = '') {
     };
   }
 
+  // YouTube & YouTube Music
+  if (
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'music.youtube.com' ||
+    host === 'youtu.be'
+  ) {
+    const listId = parsed.searchParams.get('list');
+    const videoId =
+      host === 'youtu.be'
+        ? pathSegments[0] || null
+        : pathSegments[0] === 'shorts'
+          ? pathSegments[1] || null
+          : parsed.searchParams.get('v');
+
+    if (listId && (pathSegments[0] === 'playlist' || !videoId) && /^[A-Za-z0-9_-]{8,80}$/.test(listId)) {
+      return {
+        valid: true,
+        platform: 'youtube',
+        kind: 'playlist',
+        id: listId,
+        normalizedUrl: `https://www.youtube.com/playlist?list=${encodeURIComponent(listId)}`,
+      };
+    }
+    if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
+      return {
+        valid: true,
+        platform: 'youtube',
+        kind: 'track',
+        id: videoId,
+        normalizedUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+      };
+    }
+    return {
+      valid: false,
+      error: 'Please paste a YouTube or YouTube Music playlist or video link.',
+    };
+  }
+
+  // Discogs Release or Master
+  if (host === 'discogs.com') {
+    const relIdx = pathSegments.findIndex((seg) => seg === 'release' || seg === 'master');
+    const rawIdSeg = relIdx >= 0 ? pathSegments[relIdx + 1] || '' : '';
+    const numMatch = rawIdSeg.match(/^(\d+)/);
+    if (relIdx >= 0 && numMatch) {
+      const resourceType = pathSegments[relIdx];
+      const id = numMatch[1];
+      return {
+        valid: true,
+        platform: 'discogs',
+        kind: 'album',
+        resourceType,
+        id,
+        normalizedUrl: `https://www.discogs.com/${resourceType}/${id}`,
+      };
+    }
+    return {
+      valid: false,
+      error: 'Please paste a Discogs release or master URL (e.g. discogs.com/release/12345).',
+    };
+  }
+
   return {
     valid: false,
-    error: 'Unsupported link. Paste a Spotify, Apple Music, or SoundCloud playlist, album, or song URL (or switch to Enter Songs / Tracklist).',
+    error: 'Unsupported link. Paste a Spotify, Apple Music, SoundCloud, YouTube, or Discogs URL (or switch to Enter Songs / Tracklist).',
   };
 }
 
@@ -383,13 +445,12 @@ export function cleanTrackForStoreSearch(rawTitle = '', rawArtist = '', options 
     } else if (
       allowDashArtistOverride &&
       !rightLooksLikeMixSuffix &&
-      left.toLowerCase() !== artist.toLowerCase() &&
       left.length >= 2 &&
       right.length >= 2 &&
       !left.toLowerCase().includes('mix') &&
       !left.toLowerCase().includes('edit')
     ) {
-      // Often SoundCloud uploaders are labels/channels while title is "Real Artist - Track"
+      // Often SoundCloud/YouTube uploaders are labels/channels or the artist repeating their name
       artist = left;
       title = right;
     }
@@ -456,6 +517,104 @@ export function parseManualTracklist(rawText = '') {
   return tracks;
 }
 
+function parseDelimitedLine(line = '', delimiter = ',') {
+  const cells = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cells.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+/**
+ * Parses imported tracklist files (.m3u, .m3u8, .csv, .tsv, .txt) including M3U playlists,
+ * Shazam CSV exports, and Rekordbox/Serato/Traktor tracklists into plain "Artist - Title" lines.
+ */
+export function parseImportedTracklistFile(rawText = '', filename = '') {
+  const text = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  if (!text) return [];
+
+  const lowerName = String(filename || '').toLowerCase();
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return [];
+
+  // 1. M3U / M3U8 format (#EXTINF:duration,Artist - Title)
+  if (lowerName.endsWith('.m3u') || lowerName.endsWith('.m3u8') || lines[0].startsWith('#EXTM3U')) {
+    const extInfLines = [];
+    const pathFallbackLines = [];
+    for (const line of lines) {
+      if (line.startsWith('#EXTINF:')) {
+        const commaIdx = line.indexOf(',');
+        if (commaIdx >= 0) {
+          const entry = line.slice(commaIdx + 1).trim();
+          if (entry) extInfLines.push(entry);
+        }
+      } else if (!line.startsWith('#') && !/^https?:\/\//i.test(line)) {
+        const base = line.split(/[\\/]/).pop()?.replace(/\.(mp3|wav|flac|aiff?|m4a|ogg)$/i, '').trim();
+        if (base) pathFallbackLines.push(base);
+      }
+    }
+    if (extInfLines.length > 0) return extInfLines.slice(0, MAX_PLAYLIST_TRACKS);
+    if (pathFallbackLines.length > 0) return pathFallbackLines.slice(0, MAX_PLAYLIST_TRACKS);
+  }
+
+  // 2. CSV / TSV (Shazam CSV, Rekordbox/Traktor TSV, or Find on Bandcamp CSV)
+  // Shazam CSVs sometimes include a preamble line like "Shazam Library" before the header row
+  let headerIdx = 0;
+  if (
+    lines.length >= 2 &&
+    !/\b(artist|title|track|song)\b/i.test(lines[0]) &&
+    /\b(artist|title|track|song)\b/i.test(lines[1])
+  ) {
+    headerIdx = 1;
+  }
+  const headerLine = lines[headerIdx];
+  const delimiter = headerLine.includes('\t') ? '\t' : headerLine.includes(',') ? ',' : null;
+  if (delimiter && (lowerName.endsWith('.csv') || lowerName.endsWith('.tsv') || lines.length >= 2)) {
+    const headers = parseDelimitedLine(headerLine, delimiter).map((h) =>
+      h.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim()
+    );
+    const artistCol = headers.findIndex((h) =>
+      ['artist', 'artist name', 'artists', 'creator'].includes(h)
+    );
+    const titleCol = headers.findIndex((h) =>
+      ['title', 'track', 'track title', 'track name', 'song', 'song title', 'name'].includes(h)
+    );
+    if (titleCol >= 0 && (artistCol >= 0 || headers.length >= 2)) {
+      const parsedLines = [];
+      for (const row of lines.slice(headerIdx + 1)) {
+        const cols = parseDelimitedLine(row, delimiter);
+        const title = (cols[titleCol] || '').trim();
+        const artist = artistCol >= 0 ? (cols[artistCol] || '').trim() : '';
+        if (!title) continue;
+        parsedLines.push(artist ? `${artist} - ${title}` : title);
+        if (parsedLines.length >= MAX_PLAYLIST_TRACKS) break;
+      }
+      if (parsedLines.length > 0) return parsedLines;
+    }
+  }
+
+  // 3. Plain text fallback
+  return lines
+    .filter((l) => !l.startsWith('#'))
+    .slice(0, MAX_PLAYLIST_TRACKS);
+}
+
 /**
  * Formats milliseconds into M:SS.
  */
@@ -479,6 +638,7 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
   const itunes = enrichment.itunes || null;
   const beatport = enrichment.beatport || null;
   const bandcamp = enrichment.bandcamp || null;
+  const odesli = enrichment.odesli || null;
   const traxsource = enrichment.traxsource || null;
   const qobuz = enrichment.qobuz || null;
   const sevenDigital = enrichment.sevenDigital || null;
@@ -508,17 +668,23 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
 
   const bandcampDirectUrl =
     bandcamp?.url ||
+    odesli?.bandcampUrl ||
     (directStoreId === 'bandcamp' ? directUrl : null) ||
     mbUrls.bandcamp ||
+    mbUrls.bandcampLabel ||
     mbUrls.bandcampArtist ||
     null;
   const bandcampMatchType = bandcamp?.itemType
     ? bandcamp.itemType
-    : bandcamp?.url || directStoreId === 'bandcamp' || mbUrls.bandcamp
-      ? 'track'
-      : mbUrls.bandcampArtist
-        ? 'artist'
-        : null;
+    : odesli?.bandcampUrl
+      ? odesli.bandcampItemType || 'track'
+      : directStoreId === 'bandcamp' || mbUrls.bandcamp
+        ? 'track'
+        : mbUrls.bandcampLabel
+          ? 'label'
+          : mbUrls.bandcampArtist
+            ? 'artist'
+            : null;
 
   return [
     {
@@ -533,6 +699,8 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       matchType: bandcampMatchType,
       releaseTitle: bandcamp?.releaseTitle || null,
       releaseUrl: bandcamp?.releaseUrl || null,
+      artistStorefrontUrl: mbUrls.bandcampArtist || null,
+      labelStorefrontUrl: mbUrls.bandcampLabel || null,
       supportsApiCart: false,
     },
     {
@@ -570,10 +738,13 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       formats: 'AAC 256kbps',
       url:
         itunes?.trackViewUrl ||
+        odesli?.itunesUrl ||
         (directStoreId === 'itunes' ? directUrl : null) ||
         mbUrls.itunes ||
         `https://music.apple.com/us/search?term=${encoded}`,
-      verified: Boolean(itunes?.trackViewUrl || directStoreId === 'itunes' || mbUrls.itunes),
+      verified: Boolean(
+        itunes?.trackViewUrl || odesli?.itunesUrl || directStoreId === 'itunes' || mbUrls.itunes
+      ),
       price: itunes?.trackPrice ?? null,
       currency: itunes?.currency || null,
       supportsApiCart: false,
@@ -612,10 +783,13 @@ export function buildStoreOptionsForTrack(track, enrichment = {}) {
       formats: 'MP3 256kbps',
       url:
         amazon?.url ||
+        odesli?.amazonUrl ||
         (directStoreId === 'amazon' ? directUrl : null) ||
         mbUrls.amazon ||
         `https://www.amazon.com/s?k=${encoded}&i=digital-music`,
-      verified: Boolean(amazon?.url || directStoreId === 'amazon' || mbUrls.amazon),
+      verified: Boolean(
+        amazon?.url || odesli?.amazonUrl || directStoreId === 'amazon' || mbUrls.amazon
+      ),
       price: amazon?.price ?? null,
       currency: amazon?.currency || null,
       supportsApiCart: false,
@@ -1235,6 +1409,257 @@ export async function extractSoundCloudPlaylist(parsed) {
     artworkUrl,
     sourceUrl: finalUrl,
     extractionMethod: 'soundcloud-hydration',
+    tracks,
+  };
+}
+
+function parseClockDurationToMs(str = '') {
+  const parts = String(str || '')
+    .trim()
+    .split(':')
+    .map((n) => Number(n));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  if (parts.length === 2) return (parts[0] * 60 + parts[1]) * 1000;
+  if (parts.length === 3) return (parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000;
+  return null;
+}
+
+function stripYoutubeTopicSuffix(name = '') {
+  return String(name || '').replace(/\s*-\s*Topic$/i, '').trim();
+}
+
+/**
+ * Extracts a public YouTube / YouTube Music playlist or single video track.
+ */
+export async function extractYouTubePlaylist(parsed) {
+  if (parsed.kind === 'track') {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(parsed.normalizedUrl)}&format=json`;
+    const res = await fetchWithTimeout(oembedUrl, { headers: { Accept: 'application/json' } }, 6000);
+    if (!res.ok) {
+      throw new Error(`Could not load YouTube video (HTTP ${res.status}). Make sure the video is public.`);
+    }
+    const data = await res.json();
+    const rawTitle = data?.title || '';
+    const rawArtist = stripYoutubeTopicSuffix(data?.author_name || '');
+    if (!rawTitle) {
+      throw new Error('No track metadata was found on this YouTube link.');
+    }
+    const cleaned = cleanTrackForStoreSearch(rawTitle, rawArtist, {
+      allowDashArtistOverride: true,
+    });
+    return {
+      platform: 'youtube',
+      platformLabel: 'YouTube',
+      kind: 'track',
+      title: cleaned.title,
+      creator: cleaned.artist || rawArtist || null,
+      artworkUrl: data?.thumbnail_url || null,
+      sourceUrl: parsed.normalizedUrl,
+      extractionMethod: 'youtube-oembed',
+      tracks: [
+        {
+          index: 1,
+          id: `yt-${parsed.id}`,
+          title: cleaned.title,
+          artist: cleaned.artist || rawArtist || 'Unknown Artist',
+          searchTitle: cleaned.searchTitle,
+          searchArtist: cleaned.searchArtist,
+          searchQuery: cleaned.searchQuery,
+          album: null,
+          durationMs: null,
+          artworkUrl: data?.thumbnail_url || null,
+          previewUrl: null,
+          sourceUrl: parsed.normalizedUrl,
+          directPurchaseUrl: null,
+        },
+      ],
+    };
+  }
+
+  // Playlist extraction via public ytInitialData
+  const res = await fetchWithTimeout(
+    parsed.normalizedUrl,
+    { headers: { Accept: 'text/html,application/xhtml+xml' } },
+    8000
+  );
+  if (!res.ok) {
+    throw new Error(`Could not load YouTube playlist (HTTP ${res.status}). Make sure the playlist is public.`);
+  }
+  const html = await res.text();
+  const dataMatch =
+    html.match(/var\s+ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/i) ||
+    html.match(/window\["ytInitialData"\]\s*=\s*(\{[\s\S]*?\});/i);
+  if (!dataMatch) {
+    throw new Error('Unable to read tracks from this YouTube playlist. Make sure it is public, or paste the tracklist manually.');
+  }
+
+  let ytData;
+  try {
+    ytData = JSON.parse(dataMatch[1]);
+  } catch {
+    throw new Error('Failed to parse YouTube playlist metadata.');
+  }
+
+  const playlistTitle =
+    ytData?.metadata?.playlistMetadataRenderer?.title ||
+    ytData?.header?.playlistHeaderRenderer?.title?.simpleText ||
+    'YouTube Playlist';
+  const creator =
+    ytData?.header?.playlistHeaderRenderer?.ownerText?.runs?.[0]?.text || null;
+
+  // Walk JSON tree to collect all playlistVideoRenderer items
+  const videoItems = [];
+  const stack = [ytData];
+  while (stack.length > 0 && videoItems.length < MAX_PLAYLIST_TRACKS) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (node.playlistVideoRenderer) {
+      videoItems.push(node.playlistVideoRenderer);
+      continue;
+    }
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i -= 1) stack.push(node[i]);
+    } else {
+      for (const val of Object.values(node)) {
+        if (val && typeof val === 'object') stack.push(val);
+      }
+    }
+  }
+
+  const tracks = [];
+  for (const item of videoItems) {
+    const rawTitle =
+      item?.title?.runs?.map((r) => r?.text).join('') ||
+      item?.title?.simpleText ||
+      '';
+    if (!rawTitle || /^\[?(?:deleted|private)\s+video\]?$/i.test(rawTitle.trim())) continue;
+    const rawChannel = stripYoutubeTopicSuffix(
+      item?.shortBylineText?.runs?.[0]?.text || ''
+    );
+    const cleaned = cleanTrackForStoreSearch(rawTitle, rawChannel, {
+      allowDashArtistOverride: true,
+    });
+    const vid = item?.videoId || `yt-${tracks.length + 1}`;
+    const thumb = item?.thumbnail?.thumbnails?.[0]?.url || null;
+    const durationSec = Number(item?.lengthSeconds);
+    const durationMs =
+      Number.isFinite(durationSec) && durationSec > 0
+        ? durationSec * 1000
+        : parseClockDurationToMs(item?.lengthText?.simpleText || '');
+
+    tracks.push({
+      index: tracks.length + 1,
+      id: `yt-${vid}`,
+      title: cleaned.title,
+      artist: cleaned.artist || rawChannel || 'Unknown Artist',
+      searchTitle: cleaned.searchTitle,
+      searchArtist: cleaned.searchArtist,
+      searchQuery: cleaned.searchQuery,
+      album: null,
+      durationMs,
+      artworkUrl: thumb,
+      previewUrl: null,
+      sourceUrl: item?.videoId ? `https://www.youtube.com/watch?v=${item.videoId}` : null,
+      directPurchaseUrl: null,
+    });
+    if (tracks.length >= MAX_PLAYLIST_TRACKS) break;
+  }
+
+  if (tracks.length === 0) {
+    throw new Error('No public videos were found in this YouTube playlist.');
+  }
+
+  return {
+    platform: 'youtube',
+    platformLabel: 'YouTube',
+    kind: 'playlist',
+    title: playlistTitle,
+    creator,
+    artworkUrl: tracks[0]?.artworkUrl || null,
+    sourceUrl: parsed.normalizedUrl,
+    extractionMethod: 'youtube-initial-data',
+    tracks,
+  };
+}
+
+function cleanDiscogsArtistName(name = '') {
+  return String(name || '').replace(/\s*\(\d+\)\s*$/, '').trim();
+}
+
+/**
+ * Extracts a Discogs release or master tracklist via the public Discogs REST API.
+ */
+export async function extractDiscogsRelease(parsed) {
+  const endpoint = parsed.resourceType === 'master' ? 'masters' : 'releases';
+  const apiUrl = `https://api.discogs.com/${endpoint}/${parsed.id}`;
+  const res = await fetchWithTimeout(
+    apiUrl,
+    {
+      headers: {
+        'User-Agent': MUSICBRAINZ_USER_AGENT,
+        Accept: 'application/json',
+      },
+    },
+    7000
+  );
+  if (!res.ok) {
+    throw new Error(`Could not load Discogs ${parsed.resourceType} (HTTP ${res.status}).`);
+  }
+
+  const data = await res.json();
+  const releaseTitle = data?.title || 'Discogs Release';
+  const releaseArtist = Array.isArray(data?.artists)
+    ? data.artists.map((a) => cleanDiscogsArtistName(a?.name || '')).filter(Boolean).join(', ')
+    : '';
+  const releaseLabel = Array.isArray(data?.labels)
+    ? cleanDiscogsArtistName(data.labels[0]?.name || '') || null
+    : null;
+  const releaseYear = data?.year ? String(data.year) : null;
+  const artworkUrl = data?.images?.[0]?.uri150 || data?.thumb || null;
+
+  const rawTracklist = Array.isArray(data?.tracklist) ? data.tracklist : [];
+  const tracks = [];
+  for (const item of rawTracklist) {
+    if (!item?.title) continue;
+    if (item.type_ && item.type_ !== 'track') continue;
+    const trackArtist =
+      Array.isArray(item.artists) && item.artists.length > 0
+        ? item.artists.map((a) => cleanDiscogsArtistName(a?.name || '')).filter(Boolean).join(', ')
+        : releaseArtist;
+    const cleaned = cleanTrackForStoreSearch(item.title, trackArtist);
+    tracks.push({
+      index: tracks.length + 1,
+      id: `dg-${parsed.id}-${tracks.length + 1}`,
+      title: cleaned.title,
+      artist: cleaned.artist || trackArtist || 'Unknown Artist',
+      searchTitle: cleaned.searchTitle,
+      searchArtist: cleaned.searchArtist,
+      searchQuery: cleaned.searchQuery,
+      album: releaseTitle,
+      label: releaseLabel,
+      releaseYear,
+      durationMs: parseClockDurationToMs(item.duration || ''),
+      artworkUrl,
+      previewUrl: null,
+      sourceUrl: parsed.normalizedUrl,
+      directPurchaseUrl: null,
+    });
+    if (tracks.length >= MAX_PLAYLIST_TRACKS) break;
+  }
+
+  if (tracks.length === 0) {
+    throw new Error('No tracks were found on this Discogs release.');
+  }
+
+  return {
+    platform: 'discogs',
+    platformLabel: 'Discogs',
+    kind: 'album',
+    title: releaseTitle,
+    creator: releaseArtist || releaseLabel || null,
+    artworkUrl,
+    sourceUrl: parsed.normalizedUrl,
+    extractionMethod: 'discogs-api',
     tracks,
   };
 }
@@ -1918,10 +2343,92 @@ function musicBrainzFetch(url) {
   return next;
 }
 
+function inferBandcampItemType(url = '') {
+  try {
+    const pathname = new URL(url).pathname.toLowerCase();
+    if (pathname.includes('/track/')) return 'track';
+    if (pathname.includes('/album/')) return 'album';
+    return 'artist';
+  } catch {
+    return 'track';
+  }
+}
+
+/**
+ * Resolves a streaming track URL (Spotify, Apple Music, SoundCloud) via the free public
+ * Songlink / Odesli API to uncover direct Bandcamp, iTunes, and Amazon Store purchase links
+ * without hitting Bandcamp's HTML search challenge.
+ */
+export async function lookupTrackOnOdesli(track, runtimeState = null) {
+  if (runtimeState?.odesliBlocked) return null;
+  const sourceUrl = typeof track?.sourceUrl === 'string' ? track.sourceUrl.trim() : '';
+  if (!sourceUrl) return null;
+
+  let host = '';
+  try {
+    host = new URL(sourceUrl).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+
+  const supportedHost =
+    host === 'open.spotify.com' ||
+    host === 'music.apple.com' ||
+    host === 'soundcloud.com' ||
+    host === 'm.soundcloud.com';
+  if (!supportedHost) return null;
+
+  const cacheKey = `odesli:${sourceUrl}`;
+  const cached = getCached(storeLookupCache, cacheKey);
+  if (cached !== null) return cached || null;
+
+  try {
+    const apiUrl = `https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(sourceUrl)}&userCountry=US`;
+    const res = await fetchWithTimeout(
+      apiUrl,
+      { headers: { Accept: 'application/json' } },
+      4500
+    );
+    if (res.status === 429 || res.status === 403) {
+      if (runtimeState) runtimeState.odesliBlocked = true;
+      return null;
+    }
+    if (!res.ok) return null;
+
+    const data = await res.json();
+    const links = data?.linksByPlatform || {};
+    const bandcampUrl = links.bandcamp?.url || null;
+    const itunesUrl = links.itunes?.url || null;
+    const amazonUrl = links.amazonStore?.url || null;
+
+    if (!bandcampUrl && !itunesUrl && !amazonUrl) {
+      setCached(storeLookupCache, cacheKey, false);
+      return null;
+    }
+
+    const match = {
+      bandcampUrl,
+      bandcampItemType: bandcampUrl ? inferBandcampItemType(bandcampUrl) : null,
+      itunesUrl,
+      amazonUrl,
+    };
+    setCached(storeLookupCache, cacheKey, match);
+    return match;
+  } catch {
+    return null;
+  }
+}
+
+function isBandcampRelation(rel, host = '') {
+  if (host.includes('bandcamp.com')) return true;
+  const relType = String(rel?.type || '').toLowerCase();
+  return relType === 'bandcamp';
+}
+
 /**
  * Queries the free public MusicBrainz API (strictly paced at <=1 req/sec per MusicBrainz policy)
- * to harvest verified purchase/store URL relations across releases and artist storefronts
- * (Bandcamp, Beatport, Traxsource, Qobuz, 7digital, Bleep, Amazon MP3, iTunes, Discogs).
+ * to harvest verified purchase/store URL relations across releases, record labels, and artist
+ * storefronts (Bandcamp, Beatport, Traxsource, Qobuz, 7digital, Bleep, Amazon MP3, iTunes, Discogs).
  */
 export async function lookupTrackStoreLinksOnMusicBrainz(track) {
   const title = (track.searchTitle || track.title || '').trim();
@@ -1958,13 +2465,27 @@ export async function lookupTrackStoreLinksOnMusicBrainz(track) {
       ? matchedRec.releases.slice(0, 2)
       : [];
     const artistId = matchedRec?.['artist-credit']?.[0]?.artist?.id || null;
+    let labelId = null;
 
     for (const relObj of candidateReleases) {
       if (!relObj?.id) continue;
-      const relUrl = `https://musicbrainz.org/ws/2/release/${relObj.id}?inc=url-rels&fmt=json`;
+      const relUrl = `https://musicbrainz.org/ws/2/release/${relObj.id}?inc=url-rels+labels&fmt=json`;
       const relRes = await musicBrainzFetch(relUrl);
       if (!relRes.ok) continue;
       const relData = await relRes.json();
+
+      // Extract record label info for label-level Bandcamp storefront discovery
+      const labelInfos = Array.isArray(relData?.['label-info']) ? relData['label-info'] : [];
+      for (const li of labelInfos) {
+        const lbl = li?.label;
+        const lblName = typeof lbl?.name === 'string' ? lbl.name.trim() : '';
+        if (lblName && !/^\[no label\]$/i.test(lblName)) {
+          if (!urls.labelName) urls.labelName = lblName;
+          if (!labelId && lbl?.id) labelId = lbl.id;
+          break;
+        }
+      }
+
       const relations = Array.isArray(relData?.relations) ? relData.relations : [];
       for (const rel of relations) {
         const resource = rel?.url?.resource;
@@ -1976,7 +2497,7 @@ export async function lookupTrackStoreLinksOnMusicBrainz(track) {
           continue;
         }
 
-        if (host.includes('bandcamp.com') && !urls.bandcamp) urls.bandcamp = resource;
+        if (isBandcampRelation(rel, host) && !urls.bandcamp) urls.bandcamp = resource;
         else if (host.includes('beatport.com') && !urls.beatport) urls.beatport = resource;
         else if (host.includes('traxsource.com') && !urls.traxsource) urls.traxsource = resource;
         else if ((host.includes('music.apple.com') || host.includes('itunes.apple.com')) && !urls.itunes) urls.itunes = resource;
@@ -1989,8 +2510,42 @@ export async function lookupTrackStoreLinksOnMusicBrainz(track) {
       if (urls.bandcamp) break;
     }
 
-    // If no release-level Bandcamp URL was found, check the artist's MusicBrainz URL relations
-    // (cached by artistId) to surface their official Bandcamp storefront.
+    // Check the record label's MusicBrainz URL relations (cached by labelId) to uncover
+    // official label Bandcamp storefronts (where most indie/electronic releases are sold).
+    if (!urls.bandcamp && labelId) {
+      const labelCacheKey = `mb-label-bc:${labelId}`;
+      const cachedLabelBc = getCached(storeLookupCache, labelCacheKey);
+      if (cachedLabelBc !== null) {
+        if (cachedLabelBc) urls.bandcampLabel = cachedLabelBc;
+      } else {
+        const labelRes = await musicBrainzFetch(
+          `https://musicbrainz.org/ws/2/label/${labelId}?inc=url-rels&fmt=json`
+        );
+        if (labelRes.ok) {
+          let labelBc = false;
+          const labelData = await labelRes.json();
+          const labelRels = Array.isArray(labelData?.relations) ? labelData.relations : [];
+          for (const rel of labelRels) {
+            const resource = rel?.url?.resource;
+            if (!resource || typeof resource !== 'string') continue;
+            try {
+              const host = new URL(resource).hostname.toLowerCase();
+              if (isBandcampRelation(rel, host)) {
+                labelBc = resource;
+                break;
+              }
+            } catch {
+              // ignore invalid URL
+            }
+          }
+          setCached(storeLookupCache, labelCacheKey, labelBc);
+          if (labelBc) urls.bandcampLabel = labelBc;
+        }
+      }
+    }
+
+    // Check the artist's MusicBrainz URL relations (cached by artistId) to surface
+    // their official Bandcamp storefront.
     if (!urls.bandcamp && artistId) {
       const artistCacheKey = `mb-artist-bc:${artistId}`;
       const cachedArtistBc = getCached(storeLookupCache, artistCacheKey);
@@ -2008,7 +2563,8 @@ export async function lookupTrackStoreLinksOnMusicBrainz(track) {
             const resource = rel?.url?.resource;
             if (!resource || typeof resource !== 'string') continue;
             try {
-              if (new URL(resource).hostname.toLowerCase().includes('bandcamp.com')) {
+              const host = new URL(resource).hostname.toLowerCase();
+              if (isBandcampRelation(rel, host)) {
                 artistBc = resource;
                 break;
               }
@@ -2194,25 +2750,36 @@ async function runWithConcurrency(items, concurrency, worker) {
  * Beatport, Qobuz, Bleep, 7digital, Amazon PA-API (when configured), and MusicBrainz URL relations.
  */
 export async function enrichPlaylistTracks(tracks = [], options = {}) {
-  const { enrich = true, beatportToken = null, maxEnrich = 50, runtimeState = null } = options;
+  const {
+    enrich = true,
+    beatportToken = null,
+    maxEnrich = 50,
+    runtimeState = null,
+    enableHtmlStoreScraping = process.env.ENABLE_STORE_HTML_SCRAPING === 'true',
+  } = options;
 
   return runWithConcurrency(tracks, 4, async (track, idx) => {
     const shouldLookup = enrich && idx < maxEnrich;
-    const [itunes, beatport, bandcamp, traxsource, qobuz, bleep, sevenDigital, amazon] = shouldLookup
+    const [itunes, beatport, bandcamp, odesli, traxsource, qobuz, bleep, sevenDigital, amazon] = shouldLookup
       ? await Promise.all([
           lookupTrackOnItunes(track),
-          lookupTrackOnBeatport(track, beatportToken, runtimeState),
+          // Only query Beatport via official Partner API v4 (when token is provided) unless HTML scraping is explicitly opted in,
+          // so server-side HTML scraping never triggers Cloudflare/WAF human-verification loops on Beatport or Traxsource.
+          beatportToken || enableHtmlStoreScraping
+            ? lookupTrackOnBeatport(track, beatportToken, runtimeState)
+            : Promise.resolve(null),
           lookupTrackOnBandcamp(track, runtimeState),
-          lookupTrackOnTraxsource(track, runtimeState),
-          lookupTrackOnQobuz(track, runtimeState),
-          lookupTrackOnBleep(track, runtimeState),
-          lookupTrackOn7digital(track, runtimeState),
+          idx < 15 ? lookupTrackOnOdesli(track, runtimeState) : Promise.resolve(null),
+          enableHtmlStoreScraping ? lookupTrackOnTraxsource(track, runtimeState) : Promise.resolve(null),
+          enableHtmlStoreScraping ? lookupTrackOnQobuz(track, runtimeState) : Promise.resolve(null),
+          enableHtmlStoreScraping ? lookupTrackOnBleep(track, runtimeState) : Promise.resolve(null),
+          enableHtmlStoreScraping ? lookupTrackOn7digital(track, runtimeState) : Promise.resolve(null),
           lookupTrackOnAmazonPaApi(track),
         ])
-      : [null, null, null, null, null, null, null, null];
+      : [null, null, null, null, null, null, null, null, null];
 
     // Query MusicBrainz URL relations (serialized at <=1 req/sec) for up to 12 tracks
-    // to uncover additional verified store links (Bandcamp, Beatport, Discogs, Amazon MP3, etc.)
+    // to uncover additional verified store links (Bandcamp release/label/artist, Beatport, Discogs, etc.)
     const musicbrainz =
       shouldLookup && idx < 12
         ? await lookupTrackStoreLinksOnMusicBrainz(track)
@@ -2222,6 +2789,7 @@ export async function enrichPlaylistTracks(tracks = [], options = {}) {
       itunes,
       beatport,
       bandcamp,
+      odesli,
       traxsource,
       qobuz,
       bleep,
@@ -2238,14 +2806,41 @@ export async function enrichPlaylistTracks(tracks = [], options = {}) {
       previewUrl: track.previewUrl || itunes?.previewUrl || beatport?.previewUrl || null,
       bpm: beatport?.bpm || null,
       musicalKey: beatport?.key || null,
-      label: beatport?.label || null,
-      releaseYear: itunes?.releaseYear || null,
+      label: track.label || beatport?.label || musicbrainz?.labelName || null,
+      bandcampArtistUrl: musicbrainz?.bandcampArtist || null,
+      bandcampLabelUrl: musicbrainz?.bandcampLabel || null,
+      releaseYear: track.releaseYear || itunes?.releaseYear || null,
       genre: itunes?.genre || null,
       beatportTrackId: beatport?.trackId || null,
       verifiedStoreCount,
       stores,
     };
   });
+}
+
+/**
+ * Deeply enriches a batch of tracks (up to 12) for progressive client-side background enrichment
+ * on large playlists (>12 tracks), running Odesli + MusicBrainz + store verifiers and merging results.
+ */
+export async function enrichTracksDeepBatch(tracks = [], options = {}) {
+  const { beatportToken = null } = options;
+  const slice = (Array.isArray(tracks) ? tracks : []).slice(0, 12);
+  if (slice.length === 0) {
+    return { tracks: [], bandcampSearchRestricted: false };
+  }
+
+  const runtimeState = { bandcampChallenged: false, odesliBlocked: false };
+  const enriched = await enrichPlaylistTracks(slice, {
+    enrich: true,
+    beatportToken,
+    maxEnrich: slice.length,
+    runtimeState,
+  });
+
+  return {
+    tracks: enriched,
+    bandcampSearchRestricted: Boolean(runtimeState.bandcampChallenged),
+  };
 }
 
 /**
@@ -2274,7 +2869,7 @@ export async function resolvePlaylistToCrate({
       kind: parsedTracks.length === 1 ? 'track' : 'playlist',
       title:
         parsedTracks.length === 1
-          ? `${enrichedTracks[0].artist} — ${enrichedTracks[0].title}`
+          ? `${enrichedTracks[0].artist} - ${enrichedTracks[0].title}`
           : `Custom Tracklist (${enrichedTracks.length} tracks)`,
       creator: null,
       artworkUrl: enrichedTracks[0]?.artworkUrl || null,
@@ -2282,6 +2877,7 @@ export async function resolvePlaylistToCrate({
       extractionMethod: 'manual-text',
       bandcampRelease: null,
       bandcampSearchRestricted: runtimeState.bandcampChallenged,
+      deepEnrichedCount: Math.min(enrichedTracks.length, 12),
       trackCount: enrichedTracks.length,
       tracks: enrichedTracks,
       storesCatalog: STORE_CATALOG,
@@ -2304,6 +2900,10 @@ export async function resolvePlaylistToCrate({
     extracted = await extractAppleMusicPlaylist(parsed);
   } else if (parsed.platform === 'soundcloud') {
     extracted = await extractSoundCloudPlaylist(parsed);
+  } else if (parsed.platform === 'youtube') {
+    extracted = await extractYouTubePlaylist(parsed);
+  } else if (parsed.platform === 'discogs') {
+    extracted = await extractDiscogsRelease(parsed);
   } else {
     throw new Error('Unsupported streaming platform.');
   }
@@ -2330,6 +2930,7 @@ export async function resolvePlaylistToCrate({
     ...extracted,
     bandcampRelease,
     bandcampSearchRestricted: runtimeState.bandcampChallenged,
+    deepEnrichedCount: Math.min(enrichedTracks.length, 12),
     trackCount: enrichedTracks.length,
     tracks: enrichedTracks,
     storesCatalog: STORE_CATALOG,
@@ -2556,4 +3157,211 @@ export function formatPlaylistCrateExport(tracks = [], format = 'csv', preferred
       return `${idx + 1}. ${track.artist || 'Unknown'} - ${track.title || 'Untitled'}${storeLabel}`;
     })
     .join('\n');
+}
+
+/**
+ * Returns Bandcamp Friday timing info (first Friday of the month) so buyers know when
+ * Bandcamp typically waives its revenue share (~93% to artists & labels).
+ */
+export function getBandcampFridayInfo(referenceDate = new Date()) {
+  const now = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const todayUtc = Date.UTC(year, month, now.getDate());
+
+  const firstFridayOfMonth = (y, m) => {
+    const first = new Date(Date.UTC(y, m, 1));
+    const offset = (5 - first.getUTCDay() + 7) % 7;
+    return Date.UTC(y, m, 1 + offset);
+  };
+
+  let targetUtc = firstFridayOfMonth(year, month);
+  if (targetUtc < todayUtc) {
+    targetUtc = firstFridayOfMonth(month === 11 ? year + 1 : year, (month + 1) % 12);
+  }
+
+  const daysUntil = Math.round((targetUtc - todayUtc) / (24 * 60 * 60 * 1000));
+  const targetDate = new Date(targetUtc);
+  const formattedDate = targetDate.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+
+  return {
+    isToday: daysUntil === 0,
+    isSoon: daysUntil > 0 && daysUntil <= 7,
+    daysUntil,
+    formattedDate,
+    checkUrl: 'https://isitbandcampfriday.com',
+  };
+}
+
+/**
+ * Detects albums/EPs/releases that appear on 2+ tracks in a crate so buyers can purchase
+ * the full release on Bandcamp instead of paying per track.
+ */
+export function groupTracksByRelease(tracks = []) {
+  const groups = new Map();
+
+  for (const track of Array.isArray(tracks) ? tracks : []) {
+    const bc = (track.stores || []).find((s) => s.storeId === 'bandcamp');
+    const albumTitle = (bc?.releaseTitle || track.album || '').trim();
+    if (!albumTitle) continue;
+
+    const artistName = (track.searchArtist || track.artist || '').trim();
+    const releaseUrl =
+      bc?.releaseUrl ||
+      (bc?.verified && bc?.matchType === 'album' ? bc.url : null);
+    const key = `album:${normalizeForMatch(albumTitle)}::${normalizeForMatch(artistName)}`;
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        title: albumTitle,
+        artist: artistName || 'Various Artists',
+        trackIds: [],
+        trackTitles: [],
+        bandcampUrl:
+          releaseUrl ||
+          `https://bandcamp.com/search?q=${encodeURIComponent(`${artistName} ${albumTitle}`.trim())}&item_type=a`,
+        verified: Boolean(releaseUrl),
+      });
+    }
+
+    const entry = groups.get(key);
+    entry.trackIds.push(track.id);
+    entry.trackTitles.push(track.title);
+    if (releaseUrl && !entry.verified) {
+      entry.bandcampUrl = releaseUrl;
+      entry.verified = true;
+    }
+  }
+
+  return Array.from(groups.values())
+    .filter((g) => g.trackIds.length >= 2)
+    .sort((a, b) => b.trackIds.length - a.trackIds.length);
+}
+
+/**
+ * Groups crate tracks by Artist & Record Label with Bandcamp storefront links so buyers
+ * can discover catalogs and follow independent artists & labels directly.
+ */
+export function groupTracksByCreator(tracks = []) {
+  const artists = new Map();
+  const labels = new Map();
+
+  for (const track of Array.isArray(tracks) ? tracks : []) {
+    const bc = (track.stores || []).find((s) => s.storeId === 'bandcamp');
+    const onBandcamp = Boolean(bc?.verified);
+    const artistName = (track.searchArtist || track.artist || 'Unknown Artist').trim();
+    const artistKey = normalizeForMatch(artistName) || artistName.toLowerCase();
+
+    const artistStorefrontUrl =
+      track.bandcampArtistUrl ||
+      bc?.artistStorefrontUrl ||
+      (onBandcamp && bc?.matchType === 'artist' ? bc.url : null) ||
+      null;
+
+    if (!artists.has(artistKey)) {
+      artists.set(artistKey, {
+        key: artistKey,
+        name: artistName,
+        kind: 'artist',
+        tracks: [],
+        bandcampCount: 0,
+        storefrontUrl: artistStorefrontUrl,
+        searchUrl: `https://bandcamp.com/search?q=${encodeURIComponent(artistName)}&item_type=b`,
+      });
+    }
+    const aEntry = artists.get(artistKey);
+    aEntry.tracks.push(track);
+    if (onBandcamp) aEntry.bandcampCount += 1;
+    if (!aEntry.storefrontUrl && artistStorefrontUrl) {
+      aEntry.storefrontUrl = artistStorefrontUrl;
+    }
+
+    const labelName = typeof track.label === 'string' ? track.label.trim() : '';
+    if (labelName) {
+      const labelKey = normalizeForMatch(labelName) || labelName.toLowerCase();
+      const labelStorefrontUrl =
+        track.bandcampLabelUrl ||
+        bc?.labelStorefrontUrl ||
+        (onBandcamp && bc?.matchType === 'label' ? bc.url : null) ||
+        null;
+
+      if (!labels.has(labelKey)) {
+        labels.set(labelKey, {
+          key: labelKey,
+          name: labelName,
+          kind: 'label',
+          tracks: [],
+          bandcampCount: 0,
+          storefrontUrl: labelStorefrontUrl,
+          searchUrl: `https://bandcamp.com/search?q=${encodeURIComponent(labelName)}&item_type=b`,
+        });
+      }
+      const lEntry = labels.get(labelKey);
+      lEntry.tracks.push(track);
+      if (onBandcamp) lEntry.bandcampCount += 1;
+      if (!lEntry.storefrontUrl && labelStorefrontUrl) {
+        lEntry.storefrontUrl = labelStorefrontUrl;
+      }
+    }
+  }
+
+  const sortGroups = (map) =>
+    Array.from(map.values()).sort(
+      (a, b) =>
+        b.bandcampCount - a.bandcampCount ||
+        b.tracks.length - a.tracks.length ||
+        a.name.localeCompare(b.name)
+    );
+
+  return {
+    artists: sortGroups(artists),
+    labels: sortGroups(labels),
+  };
+}
+
+/**
+ * Estimates direct artist & label payout impact for tracks matched on Bandcamp vs. streaming.
+ */
+export function estimateDirectSupportImpact(tracks = [], options = {}) {
+  const { isBandcampFriday = false } = options;
+  const list = Array.isArray(tracks) ? tracks : [];
+  let bandcampCount = 0;
+  let estimatedSpend = 0;
+
+  for (const track of list) {
+    const bc = (track.stores || []).find((s) => s.storeId === 'bandcamp' && s.verified);
+    if (!bc) continue;
+    bandcampCount += 1;
+    estimatedSpend += typeof bc.price === 'number' && bc.price > 0 ? bc.price : 1.5;
+  }
+
+  const shareRate = isBandcampFriday ? 0.93 : 0.84;
+  const artistPayout = Number((estimatedSpend * shareRate).toFixed(2));
+  // ~$0.0035 avg streaming payout per play => rough streaming-equivalent plays
+  const equivalentStreams = artistPayout > 0 ? Math.round(artistPayout / 0.0035) : 0;
+
+  return {
+    bandcampCount,
+    estimatedSpend: Number(estimatedSpend.toFixed(2)),
+    sharePercent: isBandcampFriday ? '93%' : '82–85%',
+    artistPayout,
+    equivalentStreams,
+  };
+}
+
+/**
+ * Builds a MusicBrainz search link so artists, labels, or fans can add a missing Bandcamp
+ * URL relation to the open music database.
+ */
+export function buildMusicBrainzSubmitUrl(track = {}) {
+  const query = [track.searchArtist || track.artist, track.searchTitle || track.title]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  return `https://musicbrainz.org/search?query=${encodeURIComponent(query)}&type=release&method=indexed`;
 }
