@@ -59,6 +59,8 @@ export default function PlaylistToCrateTool() {
   const [purchasedIds, setPurchasedIds] = useState(new Set());
   const [filterText, setFilterText] = useState('');
   const [hidePurchased, setHidePurchased] = useState(false);
+  const [showSearchLinks, setShowSearchLinks] = useState(false);
+  const [expandedSearchTracks, setExpandedSearchTracks] = useState(new Set());
 
   // Batch tab queue cursor
   const [tabQueueCursor, setTabQueueCursor] = useState(0);
@@ -295,8 +297,21 @@ export default function PlaylistToCrateTool() {
   const handleBatchOpenTabs = () => {
     if (selectedTracks.length === 0) return;
 
-    const start = tabQueueCursor >= selectedTracks.length ? 0 : tabQueueCursor;
-    const batch = selectedTracks.slice(start, start + BATCH_TAB_SIZE);
+    const queue = showSearchLinks
+      ? selectedTracks
+      : selectedTracks.filter((track) =>
+          (track.stores || []).some((s) => s.storeId === activeStoreId && s.verified)
+        );
+
+    if (queue.length === 0) {
+      setTabQueueNotice(
+        `None of the selected tracks have a verified direct listing on ${activeStore.name}. Check "Show unverified search links" to batch-open search pages instead.`
+      );
+      return;
+    }
+
+    const start = tabQueueCursor >= queue.length ? 0 : tabQueueCursor;
+    const batch = queue.slice(start, start + BATCH_TAB_SIZE);
     let opened = 0;
 
     for (const track of batch) {
@@ -310,19 +325,19 @@ export default function PlaylistToCrateTool() {
     }
 
     const nextCursor = start + batch.length;
-    setTabQueueCursor(nextCursor >= selectedTracks.length ? 0 : nextCursor);
+    setTabQueueCursor(nextCursor >= queue.length ? 0 : nextCursor);
 
     if (opened < batch.length) {
       setTabQueueNotice(
         `Opened ${opened} of ${batch.length} ${activeStore.name} tabs. If your browser blocked popups, allow popups for this site and click again.`
       );
-    } else if (nextCursor >= selectedTracks.length) {
+    } else if (nextCursor >= queue.length) {
       setTabQueueNotice(
-        `Opened the final ${batch.length} ${activeStore.name} tabs (${selectedTracks.length}/${selectedTracks.length} queued).`
+        `Opened the final ${batch.length} ${activeStore.name} tabs (${queue.length}/${queue.length} queued).`
       );
     } else {
       setTabQueueNotice(
-        `Opened tracks ${start + 1}–${nextCursor} of ${selectedTracks.length} in ${activeStore.name}. Click again for the next batch.`
+        `Opened tracks ${start + 1}–${nextCursor} of ${queue.length} in ${activeStore.name}. Click again for the next batch.`
       );
     }
 
@@ -492,7 +507,7 @@ export default function PlaylistToCrateTool() {
     let count = 0;
     let total = 0;
     for (const t of crate.tracks) {
-      const priced = (t.stores || []).find((s) => typeof s.price === 'number');
+      const priced = (t.stores || []).find((s) => s.verified && typeof s.price === 'number');
       if (priced) {
         count += 1;
         total += priced.price;
@@ -500,6 +515,40 @@ export default function PlaylistToCrateTool() {
     }
     return { count, total };
   }, [crate]);
+
+  const verifiedCountsByStore = useMemo(() => {
+    const counts = {};
+    if (!crate?.tracks) return counts;
+    for (const t of crate.tracks) {
+      for (const s of t.stores || []) {
+        if (s.verified) {
+          counts[s.storeId] = (counts[s.storeId] || 0) + 1;
+        }
+      }
+    }
+    return counts;
+  }, [crate]);
+
+  const verifiedSummary = useMemo(() => {
+    if (!crate?.tracks) return { matchedTracks: 0, totalLinks: 0 };
+    let matchedTracks = 0;
+    let totalLinks = 0;
+    for (const t of crate.tracks) {
+      const count = (t.stores || []).filter((s) => s.verified).length;
+      if (count > 0) matchedTracks += 1;
+      totalLinks += count;
+    }
+    return { matchedTracks, totalLinks };
+  }, [crate]);
+
+  const toggleTrackSearchLinks = (trackId) => {
+    setExpandedSearchTracks((prev) => {
+      const next = new Set(prev);
+      if (next.has(trackId)) next.delete(trackId);
+      else next.add(trackId);
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -662,6 +711,9 @@ export default function PlaylistToCrateTool() {
                     <span className="text-xs font-mono theme-muted">
                       {crate.trackCount} track{crate.trackCount === 1 ? '' : 's'}
                     </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                      {verifiedSummary.totalLinks} verified link{verifiedSummary.totalLinks === 1 ? '' : 's'} ({verifiedSummary.matchedTracks}/{crate.trackCount} tracks)
+                    </span>
                     {purchasedCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                         {purchasedCount}/{crate.trackCount} bought
@@ -726,6 +778,7 @@ export default function PlaylistToCrateTool() {
               <div className="flex flex-wrap gap-2">
                 {STORE_CATALOG.map((store) => {
                   const isActive = store.id === activeStoreId;
+                  const verifiedCount = verifiedCountsByStore[store.id] || 0;
                   return (
                     <button
                       key={store.id}
@@ -742,8 +795,13 @@ export default function PlaylistToCrateTool() {
                       }`}
                     >
                       <span>{store.name}</span>
-                      {store.supportsApiCart && (
+                      {verifiedCount > 0 && (
                         <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                          {verifiedCount}✓
+                        </span>
+                      )}
+                      {store.supportsApiCart && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-800 dark:text-cyan-200">
                           API Cart
                         </span>
                       )}
@@ -923,6 +981,15 @@ export default function PlaylistToCrateTool() {
                   />
                   Hide bought
                 </label>
+                <label className="inline-flex items-center gap-1.5 text-xs theme-muted ml-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showSearchLinks}
+                    onChange={(e) => setShowSearchLinks(e.target.checked)}
+                    className="rounded border-slate-400"
+                  />
+                  Show unverified search links
+                </label>
               </div>
 
               <div className="sm:w-64">
@@ -954,11 +1021,18 @@ export default function PlaylistToCrateTool() {
                 const isPlaying = playingTrackId === track.id;
                 const bpStatus = beatportTrackStatuses[track.id];
                 const durationLabel = formatDurationMs(track.durationMs);
-                const primaryStoreOption =
-                  (track.stores || []).find((s) => s.storeId === activeStoreId) ||
-                  track.stores?.[0];
-                const otherStores = (track.stores || []).filter(
-                  (s) => s.storeId !== activeStoreId
+                const allStores = track.stores || [];
+                const verifiedStores = allStores.filter((s) => s.verified);
+                const unverifiedStores = allStores.filter((s) => !s.verified);
+                const isSearchExpanded = showSearchLinks || expandedSearchTracks.has(track.id);
+
+                // Primary CTA prefers verified active store, then any verified store.
+                const primaryVerifiedStore =
+                  verifiedStores.find((s) => s.storeId === activeStoreId) ||
+                  verifiedStores[0] ||
+                  null;
+                const otherVerifiedStores = verifiedStores.filter(
+                  (s) => !primaryVerifiedStore || s.storeId !== primaryVerifiedStore.storeId
                 );
 
                 return (
@@ -1058,28 +1132,30 @@ export default function PlaylistToCrateTool() {
                         </div>
                       </div>
 
-                      {/* Right: Primary Store Buy CTA + Bought Toggle */}
+                      {/* Right: Primary Verified Buy CTA + Bought Toggle */}
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {primaryStoreOption && (
+                        {primaryVerifiedStore ? (
                           <a
-                            href={primaryStoreOption.url}
+                            href={primaryVerifiedStore.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm transition-colors"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors"
                           >
                             <span>
-                              Buy on {primaryStoreOption.name}
-                              {primaryStoreOption.price
-                                ? ` (${formatPrice(primaryStoreOption.price, primaryStoreOption.currency)})`
+                              Buy on {primaryVerifiedStore.name}
+                              {primaryVerifiedStore.price
+                                ? ` (${formatPrice(primaryVerifiedStore.price, primaryVerifiedStore.currency)})`
                                 : ''}
                             </span>
-                            {primaryStoreOption.verified && (
-                              <span title="Verified direct store match" aria-label="Verified">
-                                ✓
-                              </span>
-                            )}
+                            <span title="Verified direct store listing" aria-label="Verified">
+                              ✓
+                            </span>
                             <span aria-hidden="true">↗</span>
                           </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold theme-card-subtle theme-muted border border-dashed border-slate-900/15 dark:border-white/15">
+                            No verified listing
+                          </span>
                         )}
 
                         <button
@@ -1096,32 +1172,76 @@ export default function PlaylistToCrateTool() {
                       </div>
                     </div>
 
-                    {/* All Store Buy Links Row */}
-                    <div className="mt-3 pt-3 border-t border-slate-900/8 dark:border-white/8 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-semibold theme-muted mr-1">
-                        Also buy MP3/Lossless:
-                      </span>
-                      {otherStores.map((store) => (
-                        <a
-                          key={store.storeId}
-                          href={store.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-opacity hover:opacity-85 ${
-                            store.verified
-                              ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-800 dark:text-emerald-200'
-                              : 'theme-card-subtle border-slate-900/10 dark:border-white/10 theme-body'
-                          }`}
-                        >
-                          <span>{store.name}</span>
-                          {store.price && (
-                            <span className="font-mono">
-                              {formatPrice(store.price, store.currency)}
+                    {/* Verified Store Buy Links + Optional Manual Search Row */}
+                    <div className="mt-3 pt-3 border-t border-slate-900/8 dark:border-white/8 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {otherVerifiedStores.length > 0 ? (
+                            <>
+                              <span className="text-[11px] font-semibold theme-muted mr-1">
+                                Also verified on:
+                              </span>
+                              {otherVerifiedStores.map((store) => (
+                                <a
+                                  key={store.storeId}
+                                  href={store.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-emerald-500/12 border-emerald-500/35 text-emerald-800 dark:text-emerald-200 transition-opacity hover:opacity-85"
+                                >
+                                  <span>{store.name}</span>
+                                  {store.price && (
+                                    <span className="font-mono">
+                                      {formatPrice(store.price, store.currency)}
+                                    </span>
+                                  )}
+                                  <span aria-hidden="true">✓</span>
+                                </a>
+                              ))}
+                            </>
+                          ) : primaryVerifiedStore ? (
+                            <span className="text-[11px] theme-muted">
+                              Verified direct listing found on {primaryVerifiedStore.name}.
+                            </span>
+                          ) : (
+                            <span className="text-[11px] theme-muted">
+                              Not automatically confirmed on Bandcamp, Traxsource, Beatport, iTunes, or Qobuz.
                             </span>
                           )}
-                          {store.verified && <span aria-hidden="true">✓</span>}
-                        </a>
-                      ))}
+                        </div>
+
+                        {unverifiedStores.length > 0 && !showSearchLinks && (
+                          <button
+                            type="button"
+                            onClick={() => toggleTrackSearchLinks(track.id)}
+                            className="text-[11px] font-semibold theme-muted hover:theme-heading underline cursor-pointer shrink-0"
+                          >
+                            {isSearchExpanded
+                              ? 'Hide manual search links'
+                              : `Search ${unverifiedStores.length} other store${unverifiedStores.length === 1 ? '' : 's'} manually`}
+                          </button>
+                        )}
+                      </div>
+
+                      {isSearchExpanded && unverifiedStores.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <span className="text-[11px] font-semibold theme-muted mr-1">
+                            Manual store search:
+                          </span>
+                          {unverifiedStores.map((store) => (
+                            <a
+                              key={store.storeId}
+                              href={store.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border border-dashed border-slate-900/20 dark:border-white/20 theme-muted hover:theme-heading transition-colors"
+                            >
+                              <span>Search {store.name}</span>
+                              <span aria-hidden="true">↗</span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
