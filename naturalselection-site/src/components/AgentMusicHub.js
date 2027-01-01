@@ -1,0 +1,454 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import Link from 'next/link';
+import { UNIFIED_MCP_TOOLS } from '@/lib/musicDiscoveryMcp';
+
+const CLIENT_TABS = [
+  { id: 'antigravity', label: 'Antigravity / Cursor' },
+  { id: 'claude', label: 'Claude Desktop' },
+  { id: 'codex', label: 'Codex / Generic HTTP' },
+  { id: 'curl', label: 'cURL (JSON-RPC)' },
+];
+
+const EXAMPLE_PROMPTS = [
+  'Take this Spotify playlist URL, find every track on Bandcamp, group by record label, and tell me how much goes directly to independent artists.',
+  'Dig "Glue" by Bicep: uncover the record label, BPM mix window, producer credits, and direct Bandcamp purchase link.',
+  'Look up Ninja Tune and Warp Records in the Bandcamp directory and tell me when the next Bandcamp Friday is.',
+  'Convert this pasted DJ mix tracklist into a Bandcamp-first buy list and highlight any multi-track albums where buying the full release saves money.',
+];
+
+const PLAYGROUND_TOOLS = [
+  {
+    name: 'dig_and_find_on_bandcamp',
+    label: 'dig_and_find_on_bandcamp (Composite)',
+    defaultArgs: { title: 'Glue', artist: 'Bicep', enrich: true },
+  },
+  {
+    name: 'find_on_bandcamp',
+    label: 'find_on_bandcamp',
+    defaultArgs: { tracklistText: 'Bicep - Glue\nKerri Chandler - Rain', enrich: true },
+  },
+  {
+    name: 'lookup_bandcamp_directory',
+    label: 'lookup_bandcamp_directory',
+    defaultArgs: { query: 'Ninja Tune' },
+  },
+  {
+    name: 'get_bandcamp_friday_info',
+    label: 'get_bandcamp_friday_info',
+    defaultArgs: {},
+  },
+  {
+    name: 'build_crate_links',
+    label: 'build_crate_links',
+    defaultArgs: { title: 'Glue', artist: 'Bicep', label: 'Ninja Tune' },
+  },
+];
+
+const SKILL_CARDS = [
+  {
+    title: 'Unified Music Discovery Skill',
+    badge: 'Recommended',
+    description:
+      'Combines Dig This lineage digging, Find on Bandcamp purchasing, and the verified artist/label directory behind one MCP server.',
+    endpoint: '/api/mcp/music-discovery',
+    skillHref: '/dj-tools/agents/skill.md?download=1',
+    viewHref: '/dj-tools/agents/skill.md',
+  },
+  {
+    title: 'Find on Bandcamp Skill',
+    badge: 'Direct Artist Support',
+    description:
+      'Focused on converting Spotify, Apple Music, SoundCloud, YouTube, Discogs links and tracklists into Bandcamp-first buy lists.',
+    endpoint: '/api/mcp/find-on-bandcamp',
+    skillHref: '/dj-tools/find-on-bandcamp/skill.md?download=1',
+    viewHref: '/dj-tools/find-on-bandcamp/skill.md',
+  },
+  {
+    title: 'Dig This Crate Skill',
+    badge: 'DJ Lineage',
+    description:
+      'Focused on deep crate digging: record labels, catalog numbers, BPM mix windows, producer/remixer credits, and artist aliases.',
+    endpoint: '/api/mcp/dig-this',
+    skillHref: '/dj-tools/dig-this/skill.md?download=1',
+    viewHref: '/dj-tools/dig-this/skill.md',
+  },
+];
+
+export default function AgentMusicHub() {
+  const [activeClient, setActiveClient] = useState('antigravity');
+  const [copiedKey, setCopiedKey] = useState('');
+
+  // Live MCP Playground state
+  const [selectedTool, setSelectedTool] = useState(PLAYGROUND_TOOLS[2].name);
+  const [argsJson, setArgsJson] = useState(
+    JSON.stringify(PLAYGROUND_TOOLS[2].defaultArgs, null, 2)
+  );
+  const [playgroundBusy, setPlaygroundBusy] = useState(false);
+  const [playgroundError, setPlaygroundError] = useState('');
+  const [playgroundResult, setPlaygroundResult] = useState('');
+
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://naturalselectionmusic.com';
+
+  const unifiedEndpoint = `${origin}/api/mcp/music-discovery`;
+
+  const configSnippet = useMemo(() => {
+    if (activeClient === 'curl') {
+      return `curl -X POST ${unifiedEndpoint} \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "dig_and_find_on_bandcamp",
+      "arguments": { "title": "Glue", "artist": "Bicep" }
+    }
+  }'`;
+    }
+    if (activeClient === 'claude') {
+      return JSON.stringify(
+        {
+          mcpServers: {
+            'natural-selection-music-discovery': {
+              command: 'npx',
+              args: ['-y', 'mcp-remote', unifiedEndpoint],
+            },
+          },
+        },
+        null,
+        2
+      );
+    }
+    return JSON.stringify(
+      {
+        mcpServers: {
+          'natural-selection-music-discovery': {
+            url: unifiedEndpoint,
+          },
+        },
+      },
+      null,
+      2
+    );
+  }, [activeClient, unifiedEndpoint]);
+
+  const handleCopy = async (text, key) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(''), 2000);
+    } catch {
+      setCopiedKey('');
+    }
+  };
+
+  const handleToolChange = (toolName) => {
+    setSelectedTool(toolName);
+    const found = PLAYGROUND_TOOLS.find((t) => t.name === toolName);
+    if (found) {
+      setArgsJson(JSON.stringify(found.defaultArgs, null, 2));
+    }
+    setPlaygroundError('');
+    setPlaygroundResult('');
+  };
+
+  const handleRunPlayground = async (e) => {
+    e.preventDefault();
+    setPlaygroundError('');
+    setPlaygroundResult('');
+
+    let parsedArgs;
+    try {
+      parsedArgs = argsJson.trim() ? JSON.parse(argsJson) : {};
+    } catch {
+      setPlaygroundError('Arguments must be valid JSON.');
+      return;
+    }
+
+    setPlaygroundBusy(true);
+    try {
+      const res = await fetch('/api/mcp/music-discovery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: {
+            name: selectedTool,
+            arguments: parsedArgs,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data?.error) {
+        setPlaygroundError(data?.error?.message || `Request failed (HTTP ${res.status}).`);
+        return;
+      }
+      const structured = data?.result?.structuredContent ?? data?.result ?? data;
+      setPlaygroundResult(JSON.stringify(structured, null, 2));
+    } catch {
+      setPlaygroundError('Network error calling /api/mcp/music-discovery.');
+    } finally {
+      setPlaygroundBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Auto-Discovery Links Strip */}
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-extrabold uppercase tracking-wider theme-heading">
+              Machine-Readable Discovery Endpoints
+            </h2>
+            <p className="text-xs theme-muted mt-1">
+              Open, zero-API-key endpoints built for AI agents, MCP clients, LLM crawlers, and music apps.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/llms.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85"
+            >
+              /llms.txt ↗
+            </a>
+            <a
+              href="/llms-full.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85"
+            >
+              /llms-full.txt ↗
+            </a>
+            <a
+              href="/.well-known/mcp.json"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/35 hover:opacity-85"
+            >
+              /.well-known/mcp.json ↗
+            </a>
+            <a
+              href="/api/mcp/music-discovery"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold theme-card-subtle theme-heading hover:opacity-85"
+            >
+              /api/mcp/music-discovery ↗
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Connect MCP Config */}
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-7 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold theme-heading">
+              1. Connect Your AI Agent (Streamable HTTP MCP)
+            </h2>
+            <p className="text-xs sm:text-sm theme-muted mt-0.5">
+              Add one config entry to give your agent all {UNIFIED_MCP_TOOLS.length} Natural Selection music discovery and Bandcamp tools.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleCopy(configSnippet, 'config')}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer shrink-0"
+          >
+            {copiedKey === 'config' ? 'Copied Config!' : 'Copy Config'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {CLIENT_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveClient(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                activeClient === tab.id
+                  ? 'bg-cyan-500/20 border-cyan-500/60 theme-heading'
+                  : 'theme-card-subtle border-slate-900/10 dark:border-white/10 theme-muted hover:theme-heading'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <pre className="p-4 rounded-xl bg-slate-950/5 dark:bg-black/45 border border-slate-900/10 dark:border-white/10 text-xs font-mono theme-body overflow-x-auto">
+          {configSnippet}
+        </pre>
+      </div>
+
+      {/* Downloadable Agent Skills */}
+      <div className="space-y-3">
+        <h2 className="text-base sm:text-lg font-extrabold theme-heading px-1">
+          2. Downloadable Agent Skills (SKILL.md)
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {SKILL_CARDS.map((card) => (
+            <div
+              key={card.title}
+              className="theme-card-glass rounded-2xl p-5 flex flex-col justify-between gap-4"
+            >
+              <div className="space-y-2">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
+                  {card.badge}
+                </span>
+                <h3 className="text-sm sm:text-base font-extrabold theme-heading">
+                  {card.title}
+                </h3>
+                <p className="text-xs theme-body leading-relaxed">{card.description}</p>
+                <p className="text-[11px] font-mono theme-muted break-all">{card.endpoint}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-900/8 dark:border-white/8">
+                <a
+                  href={card.skillHref}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white"
+                >
+                  Download SKILL.md ↓
+                </a>
+                <a
+                  href={card.viewHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold theme-card-subtle theme-heading hover:opacity-85"
+                >
+                  View ↗
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Live In-Browser MCP Playground */}
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-7 space-y-4">
+        <div>
+          <h2 className="text-base sm:text-lg font-extrabold theme-heading">
+            3. Live MCP Tool Playground
+          </h2>
+          <p className="text-xs sm:text-sm theme-muted mt-0.5">
+            Run a real JSON-RPC 2.0 request against <code className="font-mono">/api/mcp/music-discovery</code> right from your browser.
+          </p>
+        </div>
+
+        <form onSubmit={handleRunPlayground} className="space-y-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex-1">
+              <label htmlFor="mcp-tool-select" className="block text-[11px] font-bold uppercase tracking-wider theme-muted mb-1">
+                MCP Tool
+              </label>
+              <select
+                id="mcp-tool-select"
+                value={selectedTool}
+                onChange={(e) => handleToolChange(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs sm:text-sm theme-heading"
+              >
+                {PLAYGROUND_TOOLS.map((tool) => (
+                  <option key={tool.name} value={tool.name}>
+                    {tool.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={playgroundBusy}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl brand-btn-glass font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+              >
+                {playgroundBusy ? 'Running MCP Tool...' : 'Run Live MCP Tool'}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="mcp-args-input" className="block text-[11px] font-bold uppercase tracking-wider theme-muted mb-1">
+              Tool Arguments (JSON)
+            </label>
+            <textarea
+              id="mcp-args-input"
+              rows={4}
+              value={argsJson}
+              onChange={(e) => setArgsJson(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white/85 dark:bg-black/40 border border-slate-900/15 dark:border-white/15 text-xs font-mono theme-heading focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+            />
+          </div>
+        </form>
+
+        {playgroundError && (
+          <div role="alert" className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 font-medium">
+            {playgroundError}
+          </div>
+        )}
+
+        {playgroundResult && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                JSON-RPC 2.0 Structured Response
+              </span>
+              <button
+                type="button"
+                onClick={() => handleCopy(playgroundResult, 'result')}
+                className="text-xs font-semibold theme-muted hover:theme-heading underline cursor-pointer"
+              >
+                {copiedKey === 'result' ? 'Copied JSON!' : 'Copy JSON'}
+              </button>
+            </div>
+            <pre className="p-4 rounded-xl bg-slate-950/5 dark:bg-black/45 border border-slate-900/10 dark:border-white/10 text-[11px] font-mono theme-body max-h-96 overflow-auto">
+              {playgroundResult}
+            </pre>
+          </div>
+        )}
+      </div>
+
+      {/* Example Prompts */}
+      <div className="theme-card-glass rounded-2xl p-5 sm:p-7 space-y-3">
+        <h2 className="text-base sm:text-lg font-extrabold theme-heading">
+          4. Example Prompts to Try With Your Agent
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {EXAMPLE_PROMPTS.map((prompt, idx) => (
+            <div
+              key={idx}
+              className="theme-card-subtle rounded-xl p-4 flex flex-col justify-between gap-3"
+            >
+              <p className="text-xs theme-body leading-relaxed">&ldquo;{prompt}&rdquo;</p>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleCopy(prompt, `prompt-${idx}`)}
+                  className="text-[11px] font-bold text-cyan-700 dark:text-cyan-300 hover:underline cursor-pointer"
+                >
+                  {copiedKey === `prompt-${idx}` ? 'Copied!' : 'Copy Prompt'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 flex flex-wrap items-center gap-3 text-xs">
+          <span className="theme-muted">Prefer the interactive web tools?</span>
+          <Link href="/dj-tools/find-on-bandcamp" className="font-bold text-cyan-700 dark:text-cyan-300 hover:underline">
+            Open Find on Bandcamp →
+          </Link>
+          <Link href="/dj-tools/dig-this" className="font-bold text-cyan-700 dark:text-cyan-300 hover:underline">
+            Open Dig This →
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
