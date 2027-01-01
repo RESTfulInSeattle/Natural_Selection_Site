@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getDJEventPhotos } from "@/lib/djGallery";
 import DJServicesTabs from "@/components/DJServicesTabs";
+import YelpReviewsGallery from "@/components/YelpReviewsGallery";
 
 export const metadata = {
   title: "DJ Services | Natural Selection",
@@ -58,37 +59,8 @@ export default function DJServices() {
           {/* Primary Tabbed Showcase: Image Gallery, Sample DJ Mixes, Equipment */}
           <DJServicesTabs eventCategories={eventCategories} />
 
-          {/* Service Description & Yelp Link */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-            <div className="md:col-span-2 theme-card-glass rounded-2xl p-6 sm:p-8 flex flex-col justify-center">
-              <h2 className="text-xl font-bold mb-3 theme-heading">Professional DJ Services</h2>
-              <p className="theme-body leading-relaxed">
-                No event and crowd are the same. You need a seasoned professional to both keep the event on schedule,
-                and the crowd entertained with music that speaks to them.
-              </p>
-            </div>
-
-            <div className="theme-card-glass rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider theme-muted mb-2">
-                Client Reviews
-              </p>
-              <a
-                href="http://yelp.com/biz/natural-selection-seattle"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center theme-heading hover:opacity-75 font-semibold transition-opacity"
-              >
-                Check out Natural Selection on Yelp
-                <svg className="w-4 h-4 ml-1.5 shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                  <path
-                    fillRule="evenodd"
-                    d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </a>
-            </div>
-          </div>
+          {/* Browsable Yelp Client Reviews Gallery */}
+          <YelpReviewsGallery />
 
           {/* Call to Action */}
           <div className="theme-cta rounded-2xl p-6 sm:p-10 text-center border shadow-xl">

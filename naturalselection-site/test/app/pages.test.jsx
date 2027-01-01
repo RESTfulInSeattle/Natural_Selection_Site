@@ -117,7 +117,12 @@ describe('App Router Pages and Layout', () => {
           <DJServices />
         </AudioProvider>
       );
-      expect(screen.getByText(/Professional DJ Services/i)).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /Professional DJ Services/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Natural Selection on Yelp/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /View on Yelp/i })).toHaveAttribute(
+        'href',
+        'https://www.yelp.com/biz/natural-selection-seattle'
+      );
 
       // Default tab is Image Gallery
       expect(screen.getByRole('tab', { name: 'Image Gallery' })).toHaveAttribute('aria-selected', 'true');
