@@ -5,7 +5,7 @@ import Image from 'next/image';
 
 const AUTOPLAY_INTERVAL_MS = 4500;
 
-export default function TabbedEventGallery({ categories = {} }) {
+export default function TabbedEventGallery({ categories = {}, className = 'mb-14' }) {
   const categoryKeys = Object.keys(categories);
   const [activeTab, setActiveTab] = useState(categoryKeys[0] || 'weddings');
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -110,7 +110,7 @@ export default function TabbedEventGallery({ categories = {} }) {
   };
 
   return (
-    <div className="mb-14">
+    <div className={className}>
       {/* Category Tabs */}
       <div
         className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-6"

@@ -14,7 +14,7 @@ const TAB_LABELS = {
   'natural-selection-top-40': 'Top 40',
 };
 
-export default function DJServicesMixes() {
+export default function DJServicesMixes({ className = 'mb-10' }) {
   const { playCollection, addToQueue, registerPageTracks, customTracks = [] } = useAudio();
 
   const mergedDjServicesMixes = useMemo(() => {
@@ -41,7 +41,10 @@ export default function DJServicesMixes() {
   const activeEntry = mixTabs.find((tab) => tab.key === activeTab) || mixTabs[0];
 
   return (
-    <div id="sample-mixes" className="theme-card-glass rounded-2xl p-4 sm:p-8 mb-10 overflow-hidden">
+    <div
+      id="sample-mixes"
+      className={`theme-card-glass rounded-2xl p-4 sm:p-8 overflow-hidden ${className}`.trim()}
+    >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 pb-4 border-b border-slate-200/80 dark:border-white/10">
         <div>
           <h2 className="text-2xl font-bold theme-heading">Sample DJ Mixes</h2>
