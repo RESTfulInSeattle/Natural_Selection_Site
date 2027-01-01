@@ -111,7 +111,7 @@ While the initial rollout serves media directly from `https://natural-selection-
 ---
 
 ## 8. Find on Bandcamp (`/dj-tools/find-on-bandcamp`)
-*(Renamed and refocused from "Playlist to Crate"; `/dj-tools/playlist-to-crate` redirects cleanly to `/dj-tools/find-on-bandcamp` preserving `?url=`.)*
+*(Renamed and refocused from "Playlist to Crate"; `/dj-tools/playlist-to-crate` redirects cleanly to `/dj-tools/find-on-bandcamp` preserving `?url=`. See [`docs/FIND_ON_BANDCAMP_ROADMAP.md`](./FIND_ON_BANDCAMP_ROADMAP.md) for the full 3-phase roadmap.)*
 
 - [x] **Streaming Input Support (Playlists, Albums & Single Songs)**:
   - Accepts public Spotify playlists, albums, and tracks (`open.spotify.com/playlist|album|track/...`, `spotify:playlist|album|track:...`), Apple Music playlists, albums, and songs (`music.apple.com/.../playlist|album|song/...` and `?i=<songId>`), SoundCloud sets and tracks, plus direct manual song/tracklist entry.
