@@ -288,6 +288,17 @@ export function normalizeCustomTrack(input) {
     ...(isVideoInput ? { videoUrl, mp3Url: mp3Url || '' } : { mp3Url }),
     artworkUrl,
     downloadUrl: String(input.downloadUrl || primaryMediaUrl).trim(),
+    ...(input.downloadFilename ? { downloadFilename: String(input.downloadFilename).trim() } : {}),
+    ...(input.waveformUrl && /^https?:\/\//i.test(String(input.waveformUrl).trim())
+      ? { waveformUrl: String(input.waveformUrl).trim() }
+      : {}),
+    ...(Array.isArray(input.waveformPeaks) && input.waveformPeaks.length > 0
+      ? { waveformPeaks: input.waveformPeaks }
+      : {}),
+    ...(Array.isArray(input.cuePoints) && input.cuePoints.length > 0
+      ? { cuePoints: input.cuePoints }
+      : {}),
+    ...(input.tracklist ? { tracklist: input.tracklist } : {}),
     ...(input.s3Bucket ? { s3Bucket: String(input.s3Bucket).trim() } : {}),
     ...(input.mp3Key ? { mp3Key: String(input.mp3Key).trim() } : {}),
     ...(input.videoKey ? { videoKey: String(input.videoKey).trim() } : {}),

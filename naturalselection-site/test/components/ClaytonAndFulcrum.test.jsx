@@ -79,7 +79,12 @@ describe('Clayton & Fulcrum data and components', () => {
     expect(ep1a.artworkUrl).toBe(
       `${CLAYTON_FULCRUM_MIXES_BASE_URL}/clayton-and-fulctrum-ns-ep-1/C%26F%20%20-%20Natural%20Selection%20-%20Episode%201%20Side%20A.jpeg`
     );
-    expect(ep1a.downloadUrl).toBe(ep1a.mp3Url);
+    expect(ep1a.downloadFilename).toBe(
+      'Clayton and Fulcrum - Natural Selection - Episode 1 Side A.mp3'
+    );
+    expect(ep1a.downloadUrl).toBe(
+      `${ep1a.mp3Url}?download=1&filename=${encodeURIComponent(ep1a.downloadFilename)}`
+    );
 
     const customUrls = buildClaytonFulcrumMixUrls('custom-folder', 'Live Set', {
       mp3Prefix: 'Clayton & Fulcrum',

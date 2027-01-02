@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import { useAudioOptional } from '@/context/AudioContext';
-import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
+import { getTrackDownloadProps } from '@/data/mediaConfig';
 
 export default function VideoPlayerCard({ video }) {
   const audioCtx = useAudioOptional();
@@ -11,10 +11,7 @@ export default function VideoPlayerCard({ video }) {
 
   if (!video || !video.videoUrl) return null;
 
-  const downloadHref = buildEdgeDownloadUrl(
-    video.downloadUrl || video.videoUrl,
-    `${video.mixTitle || 'video'}.mp4`
-  );
+  const downloadProps = getTrackDownloadProps(video);
 
   const handleVideoPlay = () => {
     // Pause background audio mix automatically when a video starts playing
@@ -49,15 +46,15 @@ export default function VideoPlayerCard({ video }) {
           )}
         </div>
 
-        {video.downloadable !== false && downloadHref && (
+        {downloadProps.available && (
           <a
-            href={downloadHref}
+            href={downloadProps.href}
             onClick={() => trackDownload?.(video.id || video.videoUrl)}
-            download={`${video.mixTitle}.mp4`}
+            download={downloadProps.download}
             target="_blank"
             rel="noopener noreferrer"
             className="px-3.5 py-2 rounded-xl text-xs font-semibold brand-btn-glass shrink-0 self-start"
-            title="Free HD Video Download"
+            title={`Download ${downloadProps.filename}`}
           >
             ⬇ Download Video
           </a>

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAudioOptional } from '@/context/AudioContext';
 import { publishingTracks, buildLicensingMailto, PUBLISHER_INFO } from '@/data/publishingTracks';
 import { mergeCatalogTracks } from '@/data/mediaCatalog';
-import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
+import { getTrackDownloadProps } from '@/data/mediaConfig';
 import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
 
 const EMPTY_LIST = [];
@@ -233,10 +233,7 @@ export default function PublishingCatalog() {
               .split(',')
               .map((tag) => tag.trim())
               .filter(Boolean);
-            const downloadHref = buildEdgeDownloadUrl(
-              track.downloadUrl || track.mp3Url,
-              `${title}.mp3`
-            );
+            const downloadProps = getTrackDownloadProps(track, { includeTrackNumber: false });
             const analyticsId = getTrackAnalyticsId(track);
             const playCount = getPlayCount
               ? getPlayCount(track)
@@ -327,15 +324,15 @@ export default function PublishingCatalog() {
                       + Queue
                     </button>
 
-                    {downloadHref && (
+                    {downloadProps.available && (
                       <a
-                        href={downloadHref}
+                        href={downloadProps.href}
                         onClick={() => trackDownload?.(track)}
-                        download={`${title}.mp3`}
+                        download={downloadProps.download}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold theme-card border border-slate-200/80 dark:border-white/10 theme-heading hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors"
-                        title={`Download ${title} (MP3)`}
+                        title={`Download ${downloadProps.filename}`}
                         aria-label={`Download ${title}`}
                       >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

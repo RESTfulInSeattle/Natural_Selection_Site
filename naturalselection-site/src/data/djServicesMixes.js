@@ -16,7 +16,9 @@ export const djServicesMixes = [
     sourceRoute: '/dj-services#sample-mixes',
     mediaType: 'event-mix',
     downloadable: true,
-    ...buildCanonicalMediaUrls('dj-services/natural-selection-disco'),
+    ...buildCanonicalMediaUrls('dj-services/natural-selection-disco', {
+      downloadFilename: 'Natural Selection Disco.mp3',
+    }),
   },
   {
     id: 'natural-selection-80s',
@@ -30,7 +32,9 @@ export const djServicesMixes = [
     sourceRoute: '/dj-services#sample-mixes',
     mediaType: 'event-mix',
     downloadable: true,
-    ...buildCanonicalMediaUrls('dj-services/natural-selection-80s'),
+    ...buildCanonicalMediaUrls('dj-services/natural-selection-80s', {
+      downloadFilename: 'Natural Selection 80s.mp3',
+    }),
   },
   {
     id: 'natural-selection-90s',
@@ -44,7 +48,9 @@ export const djServicesMixes = [
     sourceRoute: '/dj-services#sample-mixes',
     mediaType: 'event-mix',
     downloadable: true,
-    ...buildCanonicalMediaUrls('dj-services/natural-selection-90s'),
+    ...buildCanonicalMediaUrls('dj-services/natural-selection-90s', {
+      downloadFilename: 'Natural Selection 90s.mp3',
+    }),
   },
   {
     id: 'natural-selection-top-40',
@@ -58,6 +64,8 @@ export const djServicesMixes = [
     sourceRoute: '/dj-services#sample-mixes',
     mediaType: 'event-mix',
     downloadable: true,
-    ...buildCanonicalMediaUrls('dj-services/natural-selection-top-40'),
+    ...buildCanonicalMediaUrls('dj-services/natural-selection-top-40', {
+      downloadFilename: 'Natural Selection Top 40.mp3',
+    }),
   },
 ];

@@ -56,6 +56,7 @@ export function AudioProvider({ children }) {
   const countedTrackKeyRef = useRef(null);
   const isListenerActiveRef = useRef(false);
   const isMountedRef = useRef(true);
+  const pendingSeekRef = useRef(null);
 
   // Keep latest state accessible inside native audio event listeners without re-binding
   const latestRef = useRef({});
@@ -454,11 +455,56 @@ export function AudioProvider({ children }) {
   }, [currentTrack, isPlaying, pauseTrack]);
 
   const seek = useCallback((timeInSeconds) => {
-    if (!audioRef.current || !duration) return;
-    const clampedTime = Math.max(0, Math.min(timeInSeconds, duration));
-    audioRef.current.currentTime = clampedTime;
+    const audio = audioRef.current;
+    if (!audio || typeof timeInSeconds !== 'number' || !Number.isFinite(timeInSeconds)) return;
+    const effectiveDuration =
+      duration || (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0);
+    if (!effectiveDuration) return;
+    const clampedTime = Math.max(0, Math.min(timeInSeconds, effectiveDuration));
+    audio.currentTime = clampedTime;
     setCurrentTime(clampedTime);
   }, [duration]);
+
+  const seekToCue = useCallback((track, timeInSeconds, contextTracks = null) => {
+    const audio = audioRef.current;
+    if (!audio || !track) return;
+    const targetTime =
+      typeof timeInSeconds === 'number' && Number.isFinite(timeInSeconds)
+        ? Math.max(0, timeInSeconds)
+        : 0;
+
+    if (isSameTrack(currentTrack, track)) {
+      const effectiveDuration =
+        duration || (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0);
+      if (effectiveDuration > 0) {
+        const clamped = Math.max(0, Math.min(targetTime, effectiveDuration));
+        audio.currentTime = clamped;
+        setCurrentTime(clamped);
+        pendingSeekRef.current = null;
+      } else {
+        pendingSeekRef.current = {
+          id: track.id,
+          mp3Url: track.mp3Url,
+          time: targetTime,
+        };
+      }
+      if (!isPlaying) {
+        setIsLoading(true);
+        audio.play().catch(() => {
+          setIsLoading(false);
+          setAudioError(true);
+        });
+      }
+      return;
+    }
+
+    pendingSeekRef.current = {
+      id: track.id,
+      mp3Url: track.mp3Url,
+      time: targetTime,
+    };
+    playTrack(track, contextTracks);
+  }, [currentTrack, duration, isPlaying, playTrack]);
 
   const skip = useCallback((deltaSeconds) => {
     if (!audioRef.current || !duration) return;
@@ -501,6 +547,7 @@ export function AudioProvider({ children }) {
   const closePlayer = useCallback(() => {
     reportLeave();
     countedTrackKeyRef.current = null;
+    pendingSeekRef.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.removeAttribute('src');
@@ -534,9 +581,24 @@ export function AudioProvider({ children }) {
     if (!audio) return;
 
     const handleLoadedMetadata = () => {
-      setDuration(audio.duration || 0);
+      const loadedDuration = audio.duration || 0;
+      setDuration(loadedDuration);
       setIsLoading(false);
       setAudioError(false);
+
+      const pending = pendingSeekRef.current;
+      const activeTrack = latestRef.current.currentTrack;
+      if (
+        pending &&
+        activeTrack &&
+        isSameTrack(activeTrack, pending) &&
+        loadedDuration > 0
+      ) {
+        const clamped = Math.max(0, Math.min(pending.time, loadedDuration));
+        audio.currentTime = clamped;
+        setCurrentTime(clamped);
+        pendingSeekRef.current = null;
+      }
     };
 
     const handleTimeUpdate = () => {
@@ -735,6 +797,7 @@ export function AudioProvider({ children }) {
     pauseTrack,
     togglePlayPause,
     seek,
+    seekToCue,
     skip,
     setVolume,
     toggleMute,
