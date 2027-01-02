@@ -1,0 +1,185 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  lookupDirectoryBandcamp,
+  registerBandcampDirectoryEntry,
+  searchBandcampDirectory,
+  validateBandcampSubmission,
+  clearRuntimeBandcampDirectory,
+} from '@/data/bandcampDirectory';
+import { buildEmbedSnippets } from '@/lib/playlistToCrate';
+import {
+  GET as directoryGet,
+  POST as directoryPost,
+} from '@/app/api/dj-tools/find-on-bandcamp/directory/route';
+import {
+  GET as mcpGet,
+  POST as mcpPost,
+  OPTIONS as mcpOptions,
+} from '@/app/api/mcp/find-on-bandcamp/route';
+import { GET as skillGet } from '@/app/dj-tools/find-on-bandcamp/skill.md/route';
+
+describe('Find on Bandcamp Phase 3: Directory, Embeds, MCP & Agent Skill', () => {
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    clearRuntimeBandcampDirectory();
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('looks up curated artists/labels, validates custom domains, and rejects private URLs', () => {
+    const curated = lookupDirectoryBandcamp({ artist: 'Clayton The Chemist', label: 'Ninja Tune' });
+    expect(curated.artistUrl).toBe('https://claytonthechemist.bandcamp.com');
+    expect(curated.labelUrl).toBe('https://ninjatune.bandcamp.com');
+
+    expect(
+      validateBandcampSubmission({ kind: 'artist', name: 'A', bandcampUrl: 'https://a.bandcamp.com' }).valid
+    ).toBe(false);
+    expect(
+      validateBandcampSubmission({ kind: 'artist', name: 'Test', bandcampUrl: 'http://localhost:3000' }).valid
+    ).toBe(false);
+    expect(
+      validateBandcampSubmission({ kind: 'artist', name: 'Test', bandcampUrl: 'http://127.0.0.1/bc' }).valid
+    ).toBe(false);
+
+    const added = registerBandcampDirectoryEntry({
+      kind: 'label',
+      name: 'Indie Custom Label',
+      bandcampUrl: 'https://music.indiecustomlabel.org/',
+    });
+    expect(added.valid).toBe(true);
+    expect(added.entry.isCustomDomain).toBe(true);
+    expect(lookupDirectoryBandcamp({ label: 'Indie Custom Label' }).labelUrl).toBe(
+      'https://music.indiecustomlabel.org'
+    );
+    expect(searchBandcampDirectory('Indie Custom Label')).toHaveLength(1);
+  });
+
+  it('serves GET and POST /api/dj-tools/find-on-bandcamp/directory', async () => {
+    const badRes = await directoryPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/directory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'artist', name: '', bandcampUrl: '' }),
+      })
+    );
+    expect(badRes.status).toBe(400);
+
+    const okPost = await directoryPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/directory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'artist',
+          name: 'Seattle Dub Collective',
+          bandcampUrl: 'https://seattledub.bandcamp.com',
+        }),
+      })
+    );
+    expect(okPost.status).toBe(201);
+    const postData = await okPost.json();
+    expect(postData.ok).toBe(true);
+    expect(postData.entry.bandcampUrl).toBe('https://seattledub.bandcamp.com');
+
+    const getRes = await directoryGet(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/directory?q=Seattle+Dub')
+    );
+    expect(getRes.status).toBe(200);
+    const getData = await getRes.json();
+    expect(getData.count).toBe(1);
+    expect(getData.entries[0].name).toBe('Seattle Dub Collective');
+  });
+
+  it('builds copy-pasteable HTML badge, Markdown badge, and direct share URL', () => {
+    const snippets = buildEmbedSnippets({
+      origin: 'https://naturalselectiondeejaying.com',
+      sourceUrl: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
+      title: 'Friday House Set',
+      bandcampCount: 8,
+      trackCount: 10,
+    });
+    expect(snippets.shareUrl).toContain('/dj-tools/find-on-bandcamp?url=https%3A%2F%2Fopen.spotify.com');
+    expect(snippets.htmlBadge).toContain('Find on Bandcamp: Friday House Set (8/10 on Bandcamp)');
+    expect(snippets.markdownBadge).toContain('[Buy "Friday House Set" on Bandcamp (8/10 on Bandcamp)]');
+  });
+
+  it('serves Streamable HTTP MCP endpoints and downloadable SKILL.md', async () => {
+    const optRes = await mcpOptions();
+    expect(optRes.status).toBe(204);
+
+    const metaRes = await mcpGet(new Request('http://localhost:3000/api/mcp/find-on-bandcamp'));
+    expect(metaRes.status).toBe(200);
+    const meta = await metaRes.json();
+    expect(meta.serverInfo.name).toBe('natural-selection-find-on-bandcamp');
+    expect(meta.tools.map((t) => t.name)).toEqual([
+      'find_on_bandcamp',
+      'lookup_bandcamp_directory',
+      'get_bandcamp_friday_info',
+    ]);
+
+    // initialize + tools/list + tools/call (directory + bandcamp friday)
+    const batchRes = await mcpPost(
+      new Request('http://localhost:3000/api/mcp/find-on-bandcamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([
+          { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+          { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+          {
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'tools/call',
+            params: { name: 'lookup_bandcamp_directory', arguments: { query: 'Ninja Tune' } },
+          },
+          {
+            jsonrpc: '2.0',
+            id: 4,
+            method: 'tools/call',
+            params: { name: 'get_bandcamp_friday_info', arguments: {} },
+          },
+        ]),
+      })
+    );
+    expect(batchRes.status).toBe(200);
+    const batch = await batchRes.json();
+    expect(batch).toHaveLength(4);
+    expect(batch[0].result.serverInfo.name).toBe('natural-selection-find-on-bandcamp');
+    expect(batch[2].result.structuredContent.entries[0].bandcampUrl).toBe(
+      'https://ninjatune.bandcamp.com'
+    );
+    expect(batch[3].result.structuredContent.checkUrl).toBe('https://isitbandcampfriday.com');
+
+    // find_on_bandcamp tool call with manual tracklist (enrich=false for fast deterministic test)
+    const findRes = await mcpPost(
+      new Request('http://localhost:3000/api/mcp/find-on-bandcamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 5,
+          method: 'tools/call',
+          params: {
+            name: 'find_on_bandcamp',
+            arguments: { tracklistText: 'Bicep - Glue', enrich: false },
+          },
+        }),
+      })
+    );
+    expect(findRes.status).toBe(200);
+    const findData = await findRes.json();
+    expect(findData.result.structuredContent.trackCount).toBe(1);
+
+    // SKILL.md inline and download mode
+    const skillRes = await skillGet(
+      new Request('http://localhost:3000/dj-tools/find-on-bandcamp/skill.md?download=1')
+    );
+    expect(skillRes.status).toBe(200);
+    expect(skillRes.headers.get('Content-Disposition')).toContain('SKILL.md');
+    const md = await skillRes.text();
+    expect(md).toContain('name: find-on-bandcamp');
+    expect(md).toContain('/api/mcp/find-on-bandcamp');
+  });
+});

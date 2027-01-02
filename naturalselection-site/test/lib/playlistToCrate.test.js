@@ -3,12 +3,16 @@ import {
   parsePlaylistUrl,
   cleanTrackForStoreSearch,
   parseManualTracklist,
+  parseImportedTracklistFile,
   formatDurationMs,
   isTrackMatch,
   buildStoreOptionsForTrack,
   extractSpotifyPlaylist,
   extractAppleMusicPlaylist,
   extractSoundCloudPlaylist,
+  extractYouTubePlaylist,
+  extractDiscogsRelease,
+  enrichTracksDeepBatch,
   lookupTrackOnItunes,
   lookupTrackOnBandcamp,
   lookupReleaseOnBandcamp,
@@ -16,6 +20,7 @@ import {
   lookupTrackOnQobuz,
   lookupTrackOnBleep,
   lookupTrackOn7digital,
+  lookupTrackOnOdesli,
   lookupTrackStoreLinksOnMusicBrainz,
   lookupTrackOnAmazonPaApi,
   lookupTrackOnBeatport,
@@ -23,6 +28,11 @@ import {
   fetchBeatportCarts,
   batchAddTracksToBeatportCart,
   formatPlaylistCrateExport,
+  getBandcampFridayInfo,
+  groupTracksByRelease,
+  groupTracksByCreator,
+  estimateDirectSupportImpact,
+  buildMusicBrainzSubmitUrl,
   clearPlaylistToCrateCache,
 } from '@/lib/playlistToCrate';
 
@@ -1573,6 +1583,405 @@ describe('playlistToCrate library', () => {
       const amMinimal = await extractAppleMusicPlaylist(parsePlaylistUrl('https://music.apple.com/us/album/solo/1'));
       expect(amMinimal.tracks).toHaveLength(1);
       expect(amMinimal.tracks[0].artist).toBe('Solo Artist');
+    });
+  });
+
+  describe('Phase 1: Odesli resolution, MusicBrainz label storefronts & buyer/artist helpers', () => {
+    it('resolves direct Bandcamp, iTunes, and Amazon URLs via Odesli and short-circuits on 429', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          linksByPlatform: {
+            bandcamp: { url: 'https://ninjatune.bandcamp.com/track/glue' },
+            itunes: { url: 'https://music.apple.com/us/album/glue/123' },
+            amazonStore: { url: 'https://www.amazon.com/dp/B07TEST123' },
+          },
+        }),
+      });
+
+      const match = await lookupTrackOnOdesli({
+        sourceUrl: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+      });
+      expect(match).toEqual({
+        bandcampUrl: 'https://ninjatune.bandcamp.com/track/glue',
+        bandcampItemType: 'track',
+        itunesUrl: 'https://music.apple.com/us/album/glue/123',
+        amazonUrl: 'https://www.amazon.com/dp/B07TEST123',
+      });
+
+      // Unsupported host returns null without fetching
+      expect(await lookupTrackOnOdesli({ sourceUrl: 'https://example.com/song' })).toBeNull();
+
+      // 429 sets runtimeState.odesliBlocked and skips subsequent calls
+      const runtimeState = { odesliBlocked: false };
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 429 });
+      expect(
+        await lookupTrackOnOdesli(
+          { sourceUrl: 'https://open.spotify.com/track/another1234567' },
+          runtimeState
+        )
+      ).toBeNull();
+      expect(runtimeState.odesliBlocked).toBe(true);
+      expect(
+        await lookupTrackOnOdesli(
+          { sourceUrl: 'https://open.spotify.com/track/third123456789' },
+          runtimeState
+        )
+      ).toBeNull();
+    });
+
+    it('discovers record label Bandcamp storefronts and custom Bandcamp domains in MusicBrainz', async () => {
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const s = String(url);
+        if (s.includes('/ws/2/recording')) {
+          return {
+            ok: true,
+            json: async () => ({
+              recordings: [
+                {
+                  title: 'Glue',
+                  'artist-credit': [{ name: 'Bicep', artist: { id: 'artist-1' } }],
+                  releases: [{ id: 'rel-label-test' }],
+                },
+              ],
+            }),
+          };
+        }
+        if (s.includes('/ws/2/release/rel-label-test')) {
+          return {
+            ok: true,
+            json: async () => ({
+              'label-info': [{ label: { id: 'lbl-1', name: 'Ninja Tune' } }],
+              relations: [],
+            }),
+          };
+        }
+        if (s.includes('/ws/2/label/lbl-1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              relations: [
+                { type: 'bandcamp', url: { resource: 'https://shop.ninjatune.net' } },
+              ],
+            }),
+          };
+        }
+        if (s.includes('/ws/2/artist/artist-1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              relations: [
+                { url: { resource: 'https://bicep.bandcamp.com' } },
+              ],
+            }),
+          };
+        }
+        return { ok: false };
+      });
+
+      const mbUrls = await lookupTrackStoreLinksOnMusicBrainz({
+        title: 'Glue',
+        artist: 'Bicep',
+        searchTitle: 'Glue',
+        searchArtist: 'Bicep',
+      });
+      expect(mbUrls).toEqual({
+        labelName: 'Ninja Tune',
+        bandcampLabel: 'https://shop.ninjatune.net',
+        bandcampArtist: 'https://bicep.bandcamp.com',
+      });
+
+      const stores = buildStoreOptionsForTrack(
+        { title: 'Glue', artist: 'Bicep', searchQuery: 'Bicep Glue' },
+        { musicbrainz: mbUrls }
+      );
+      expect(stores[0]).toMatchObject({
+        storeId: 'bandcamp',
+        verified: true,
+        url: 'https://shop.ninjatune.net',
+        matchType: 'label',
+        labelStorefrontUrl: 'https://shop.ninjatune.net',
+        artistStorefrontUrl: 'https://bicep.bandcamp.com',
+      });
+    });
+
+    it('computes Bandcamp Friday info, multi-track release groups, creator groups, support impact, and MusicBrainz submit links', () => {
+      // Jan 1, 2027 is a Friday (First Friday of Jan 2027)
+      const friday = getBandcampFridayInfo(new Date(2027, 0, 1));
+      expect(friday.isToday).toBe(true);
+      expect(friday.daysUntil).toBe(0);
+
+      // Dec 29, 2026 is 3 days before Jan 1, 2027
+      const soon = getBandcampFridayInfo(new Date(2026, 11, 29));
+      expect(soon.isToday).toBe(false);
+      expect(soon.isSoon).toBe(true);
+      expect(soon.daysUntil).toBe(3);
+
+      const tracks = [
+        {
+          id: 't1',
+          title: 'Glue',
+          artist: 'Bicep',
+          searchArtist: 'Bicep',
+          album: 'Bicep',
+          label: 'Ninja Tune',
+          bandcampLabelUrl: 'https://ninjatune.bandcamp.com',
+          stores: [
+            {
+              storeId: 'bandcamp',
+              verified: true,
+              url: 'https://bicep.bandcamp.com/album/bicep',
+              matchType: 'album',
+              releaseTitle: 'Bicep',
+              releaseUrl: 'https://bicep.bandcamp.com/album/bicep',
+              price: 2.0,
+            },
+          ],
+        },
+        {
+          id: 't2',
+          title: 'Aura',
+          artist: 'Bicep',
+          searchArtist: 'Bicep',
+          album: 'Bicep',
+          label: 'Ninja Tune',
+          bandcampLabelUrl: 'https://ninjatune.bandcamp.com',
+          stores: [
+            {
+              storeId: 'bandcamp',
+              verified: true,
+              url: 'https://bicep.bandcamp.com/album/bicep',
+              matchType: 'album',
+              releaseTitle: 'Bicep',
+              releaseUrl: 'https://bicep.bandcamp.com/album/bicep',
+              price: null,
+            },
+          ],
+        },
+      ];
+
+      const releases = groupTracksByRelease(tracks);
+      expect(releases).toHaveLength(1);
+      expect(releases[0]).toMatchObject({
+        title: 'Bicep',
+        artist: 'Bicep',
+        verified: true,
+      });
+      expect(releases[0].trackIds).toEqual(['t1', 't2']);
+
+      const creators = groupTracksByCreator(tracks);
+      expect(creators.labels).toHaveLength(1);
+      expect(creators.labels[0]).toMatchObject({
+        name: 'Ninja Tune',
+        bandcampCount: 2,
+        storefrontUrl: 'https://ninjatune.bandcamp.com',
+      });
+      expect(creators.artists).toHaveLength(1);
+      expect(creators.artists[0].name).toBe('Bicep');
+
+      const impact = estimateDirectSupportImpact(tracks, { isBandcampFriday: true });
+      expect(impact.bandcampCount).toBe(2);
+      expect(impact.estimatedSpend).toBe(3.5);
+      expect(impact.sharePercent).toBe('93%');
+      expect(impact.equivalentStreams).toBeGreaterThan(500);
+
+      expect(buildMusicBrainzSubmitUrl({ artist: 'Bicep', title: 'Glue' })).toContain(
+        'musicbrainz.org/search?query=Bicep%20Glue'
+      );
+    });
+  });
+
+  describe('Phase 2: YouTube, Discogs, File Imports (.m3u/.csv/.tsv) & Deep Batch Enrichment', () => {
+    it('parses YouTube, YouTube Music, and Discogs URLs', () => {
+      expect(
+        parsePlaylistUrl('https://www.youtube.com/playlist?list=PL1234567890abcdef')
+      ).toMatchObject({
+        valid: true,
+        platform: 'youtube',
+        kind: 'playlist',
+        id: 'PL1234567890abcdef',
+      });
+
+      expect(
+        parsePlaylistUrl('https://music.youtube.com/watch?v=dQw4w9WgXcQ')
+      ).toMatchObject({
+        valid: true,
+        platform: 'youtube',
+        kind: 'track',
+        id: 'dQw4w9WgXcQ',
+      });
+
+      expect(parsePlaylistUrl('https://youtu.be/dQw4w9WgXcQ')).toMatchObject({
+        valid: true,
+        platform: 'youtube',
+        kind: 'track',
+        id: 'dQw4w9WgXcQ',
+      });
+
+      expect(
+        parsePlaylistUrl('https://www.discogs.com/release/10801234-Bicep-Bicep')
+      ).toEqual({
+        valid: true,
+        platform: 'discogs',
+        kind: 'album',
+        resourceType: 'release',
+        id: '10801234',
+        normalizedUrl: 'https://www.discogs.com/release/10801234',
+      });
+
+      expect(
+        parsePlaylistUrl('https://www.discogs.com/master/1234567')
+      ).toMatchObject({
+        valid: true,
+        platform: 'discogs',
+        resourceType: 'master',
+        id: '1234567',
+      });
+    });
+
+    it('extracts YouTube single video (oEmbed), YouTube playlist (ytInitialData), and Discogs release', async () => {
+      // YouTube single video
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          title: 'Bicep - Glue (Official Video)',
+          author_name: 'Bicep - Topic',
+          thumbnail_url: 'https://i.ytimg.com/vi/abc/hqdefault.jpg',
+        }),
+      });
+      const ytTrack = await extractYouTubePlaylist(
+        parsePlaylistUrl('https://www.youtube.com/watch?v=abc12345678')
+      );
+      expect(ytTrack.platform).toBe('youtube');
+      expect(ytTrack.tracks[0]).toMatchObject({
+        artist: 'Bicep',
+        title: 'Glue',
+      });
+
+      // YouTube playlist
+      const ytInitialData = {
+        metadata: { playlistMetadataRenderer: { title: 'Deep House Crate' } },
+        contents: {
+          items: [
+            {
+              playlistVideoRenderer: {
+                videoId: 'vid11111111',
+                title: { runs: [{ text: 'Kerri Chandler - Rain' }] },
+                shortBylineText: { runs: [{ text: 'Kerri Chandler - Topic' }] },
+                lengthSeconds: '365',
+              },
+            },
+            {
+              playlistVideoRenderer: {
+                videoId: 'vid22222222',
+                title: { simpleText: '[Deleted video]' },
+              },
+            },
+          ],
+        },
+      };
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        text: async () => `<html><script>var ytInitialData = ${JSON.stringify(ytInitialData)};</script></html>`,
+      });
+      const ytList = await extractYouTubePlaylist(
+        parsePlaylistUrl('https://www.youtube.com/playlist?list=PLabcdef123456')
+      );
+      expect(ytList.title).toBe('Deep House Crate');
+      expect(ytList.tracks).toHaveLength(1);
+      expect(ytList.tracks[0]).toMatchObject({
+        artist: 'Kerri Chandler',
+        title: 'Rain',
+        durationMs: 365000,
+      });
+
+      // Discogs release
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          title: 'Bicep',
+          year: 2017,
+          artists: [{ name: 'Bicep (2)' }],
+          labels: [{ name: 'Ninja Tune (3)' }],
+          thumb: 'https://i.discogs.com/thumb.jpg',
+          tracklist: [
+            { type_: 'heading', title: 'Side A' },
+            { type_: 'track', title: 'Orca', duration: '4:31' },
+            { type_: 'track', title: 'Glue', duration: '4:29' },
+          ],
+        }),
+      });
+      const dg = await extractDiscogsRelease(
+        parsePlaylistUrl('https://www.discogs.com/release/10801234')
+      );
+      expect(dg).toMatchObject({
+        platform: 'discogs',
+        title: 'Bicep',
+        creator: 'Bicep',
+      });
+      expect(dg.tracks).toHaveLength(2);
+      expect(dg.tracks[1]).toMatchObject({
+        artist: 'Bicep',
+        title: 'Glue',
+        label: 'Ninja Tune',
+        durationMs: 269000,
+      });
+    });
+
+    it('parses M3U, Shazam CSV, Rekordbox TSV, and plain text files via parseImportedTracklistFile', () => {
+      const m3u = '#EXTM3U\n#EXTINF:245,Inner City - Good Life\n/music/good-life.mp3\n#EXTINF:300,Bicep - Glue\n/music/glue.flac';
+      expect(parseImportedTracklistFile(m3u, 'friday.m3u')).toEqual([
+        'Inner City - Good Life',
+        'Bicep - Glue',
+      ]);
+
+      const shazamCsv = 'Shazam Library\nIndex,TagTime,Title,Artist,URL\n1,2026-01-01,"Rain","Kerri Chandler",https://shazam.com/1\n2,2026-01-02,"Glue","Bicep",https://shazam.com/2';
+      expect(parseImportedTracklistFile(shazamCsv, 'shazamlibrary.csv')).toEqual([
+        'Kerri Chandler - Rain',
+        'Bicep - Glue',
+      ]);
+
+      const rekordboxTsv = '#\tTrack Title\tArtist\tBPM\n1\tGood Life\tInner City\t124';
+      expect(parseImportedTracklistFile(rekordboxTsv, 'history.txt')).toEqual([
+        'Inner City - Good Life',
+      ]);
+    });
+
+    it('runs enrichTracksDeepBatch for progressive background enrichment', async () => {
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        if (String(url).includes('api.song.link')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              linksByPlatform: {
+                bandcamp: { url: 'https://bicep.bandcamp.com/track/glue' },
+              },
+            }),
+          };
+        }
+        return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+      });
+
+      const res = await enrichTracksDeepBatch([
+        {
+          id: 't13',
+          index: 13,
+          title: 'Glue',
+          artist: 'Bicep',
+          searchTitle: 'Glue',
+          searchArtist: 'Bicep',
+          searchQuery: 'Bicep Glue',
+          sourceUrl: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+        },
+      ]);
+      expect(res.tracks).toHaveLength(1);
+      expect(res.tracks[0].stores[0]).toMatchObject({
+        storeId: 'bandcamp',
+        verified: true,
+        url: 'https://bicep.bandcamp.com/track/glue',
+      });
     });
   });
 });

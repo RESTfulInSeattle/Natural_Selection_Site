@@ -133,6 +133,13 @@ When working on tasks in this repository, follow these specifications:
 
 ---
 
+## Content & Copywriting Guidelines
+
+* **No Em Dashes in Site Copy**: Do not use em dashes (`—` or `&mdash;`) in user-facing copy, page titles, metadata descriptions, headings, UI labels, or Markdown content (`content/pages/`, `content/blog/`). Use commas, periods, colons, parentheses, or standard hyphens (` - `) instead. (Parsing regexes that match external data containing dashes, such as `[-–—]`, are acceptable in code.)
+* **Preserve User Copy Edits**: Before modifying user-facing copy in pages or components, read the current file contents and preserve any custom wording or edits the user has already made unless explicitly asked to rewrite them.
+
+---
+
 ## Development Commands
 
 Development commands can be run from the repository root or within `naturalselection-site/`:

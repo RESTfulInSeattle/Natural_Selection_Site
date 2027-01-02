@@ -235,6 +235,31 @@ export default function DJToolsPage() {
               ))}
             </div>
           </div>
+
+          {/* Featured Tool 04: Agentic Music Discovery Hub */}
+          <div className="theme-card-glass rounded-2xl p-6 sm:p-10">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 mb-2">
+                  <span className="text-xs font-mono theme-muted">MCP Servers, Agent Skills &amp; Live Playground</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-extrabold theme-heading">
+                  Agentic Music Discovery Hub
+                </h2>
+                <p className="text-sm sm:text-base theme-body mt-1.5 max-w-2xl">
+                  Connect Antigravity, Claude, Cursor, Codex, or custom music apps to Natural Selection&apos;s unified Streamable HTTP MCP server, downloadable SKILL.md files, and llms.txt endpoints.
+                </p>
+              </div>
+
+              <Link
+                href="/dj-tools/agents"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl brand-btn-glass font-bold text-sm shrink-0 self-start md:self-center"
+              >
+                <span>Open Agent Hub</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </div>

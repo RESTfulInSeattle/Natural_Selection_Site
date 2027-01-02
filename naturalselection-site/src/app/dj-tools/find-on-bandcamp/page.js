@@ -3,9 +3,9 @@ import Image from 'next/image';
 import PlaylistToCrateTool from '@/components/PlaylistToCrateTool';
 
 export const metadata = {
-  title: 'Find on Bandcamp — Support Independent Artists & Labels | Natural Selection',
+  title: 'Find on Bandcamp - Support Independent Artists & Labels | Natural Selection',
   description:
-    'Enter playlists, albums, or songs from Spotify, Apple Music, or SoundCloud to find matching tracks and releases on Bandcamp where more of your purchase supports the artists and labels—with verified fallback links to other download stores.',
+    'Enter playlists, albums, or songs from Spotify, Apple Music, SoundCloud, YouTube, or Discogs to find matching tracks and releases on Bandcamp where more of your purchase supports the artists and labels, with verified fallback links to other download stores.',
 };
 
 const CAPABILITY_PILLS = [
@@ -45,7 +45,7 @@ export default function FindOnBandcampPage() {
               Find on Bandcamp
             </h1>
             <p className="text-sm sm:text-base text-slate-200 max-w-3xl drop-shadow-md">
-              Paste a Spotify, Apple Music, or SoundCloud playlist, album, or song, or type tracks in directly to find the songs and releases on Bandcamp, where more of every purchase goes directly to the labels and artists. If a track isn&apos;t on Bandcamp, verified links on other download stores are shown right alongside it.
+              Paste a Spotify, Apple Music, SoundCloud, YouTube, or Discogs link, or drop in a tracklist file, to find the songs and releases on Bandcamp, where more of every purchase goes directly to the labels and artists. If a track isn&apos;t on Bandcamp, verified links on other download stores are shown right alongside it.
             </p>
 
           </div>

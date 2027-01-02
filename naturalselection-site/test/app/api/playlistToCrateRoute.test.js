@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { POST as playlistPost } from '@/app/api/dj-tools/find-on-bandcamp/route';
+import { POST as enrichPost } from '@/app/api/dj-tools/find-on-bandcamp/enrich/route';
 import { POST as legacyPlaylistPost } from '@/app/api/dj-tools/playlist-to-crate/route';
 import { POST as beatportCartPost } from '@/app/api/dj-tools/find-on-bandcamp/beatport-cart/route';
 import { clearPlaylistToCrateCache } from '@/lib/playlistToCrate';
@@ -164,5 +165,52 @@ describe('/api/dj-tools/playlist-to-crate routes', () => {
     expect(redirect).toHaveBeenCalledWith(
       '/dj-tools/find-on-bandcamp?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F1234567890'
     );
+  });
+
+  it('validates and executes POST /api/dj-tools/find-on-bandcamp/enrich for progressive batches', async () => {
+    const emptyRes = await enrichPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/enrich', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tracks: [] }),
+      })
+    );
+    expect(emptyRes.status).toBe(400);
+
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('api.song.link')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            linksByPlatform: {
+              bandcamp: { url: 'https://bicep.bandcamp.com/track/glue' },
+            },
+          }),
+        };
+      }
+      return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+    });
+
+    const okRes = await enrichPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/enrich', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tracks: [
+            {
+              id: 't13',
+              title: 'Glue',
+              artist: 'Bicep',
+              sourceUrl: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+            },
+          ],
+        }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    const data = await okRes.json();
+    expect(data.tracks[0].stores[0].verified).toBe(true);
+    expect(data.tracks[0].stores[0].url).toBe('https://bicep.bandcamp.com/track/glue');
   });
 });
