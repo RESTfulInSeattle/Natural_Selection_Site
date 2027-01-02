@@ -84,7 +84,9 @@ The artist portfolio for Dave Clayton (Clayton The Chemist) — DJ and producer 
 * **Component Architecture** (`src/components/`):
   * `Navigation.js`: Site navigation and responsive header.
   * `NavbarTransport.js`: Persistent viewport bottom audio transport player.
-  * `AudioPlayer.js`: Modular audio player card.
+  * `AudioPlayer.js`: Modular audio player card with interactive waveform scrubber, cue-point tracklist navigation, and standardized clean-filename downloads.
+  * `WaveformScrubber.js`: Interactive pre-computed `waveform.json` SVG waveform scrubber with clickable cue markers, keyboard navigation, and fallback timeline bar.
+  * `MixTracklist.js`: Collapsible timestamped tracklist and cue-point navigator with active-track highlighting and direct seek.
   * `MusicPlayers.js`: Streaming embeds (`MixcloudPlayer`, `SoundCloudPlayer`, `SpotifyPlayer`, `AppleMusicPlayer`).
   * `TabbedDJMixes.js`: Tabbed genre browser for DJ mixes.
   * `TabbedEventGallery.js`: Interactive tabbed event photo gallery and accessible fullscreen lightbox with touch swipe and keyboard navigation.
@@ -94,6 +96,7 @@ The artist portfolio for Dave Clayton (Clayton The Chemist) — DJ and producer 
 * **Libraries & Data Utilities** (`src/lib/` & `src/data/`):
   * `src/lib/content.js`: Markdown content and blog parsing engine.
   * `src/lib/djGallery.js`: Dynamic filesystem loader scanning and categorizing event photography.
+  * `src/lib/mixPlayerUtils.js`: Cue-point/tracklist parser, active-cue resolution, and cached `waveform.json` peak loader/normalizer.
   * `src/data/djMixes.js`: Centralized DJ mix metadata and stream definitions.
   * `src/data/claytonPhotos.js`: Artist photography catalog and Google Drive integration.
 * **Architecture Docs**: For in-depth technical documentation, refer to:
@@ -111,9 +114,9 @@ The artist portfolio for Dave Clayton (Clayton The Chemist) — DJ and producer 
 
 When working on tasks in this repository, follow these specifications:
 
-### 1. AWS S3 DJ Mix Player Enhancements
-- Build upon existing AWS S3 streaming architecture (`clayton-the-chemist-dj-mixes` bucket in `us-west-2`).
-- Add support for tracklists, cue markers, waveforms, and direct download actions.
+### 1. AWS S3 DJ Mix Player Enhancements *(Completed)*
+- Built upon the AWS S3 + CloudFront streaming architecture (`natural-selection-media` / `media.naturalselectionmusic.com`).
+- Supports timestamped tracklists and interactive cue markers (`MixTracklist.js`, `AudioContext.seekToCue`), pre-computed `waveform.json` visualization (`WaveformScrubber.js`, `scripts/generate-waveform.mjs`), and standardized clean-filename direct downloads (`getTrackDownloadProps` in `src/data/mediaConfig.js`).
 
 ### 2. Slideshow Components
 - **Event Photos Slideshow** (`naturalselectiondeejaying.com`): **Completed** via `TabbedEventGallery.js` and `src/lib/djGallery.js` with category tabs (Weddings, Corporate Events, Nightclubs, Races & Festivals), dynamic image resolution, touch swipe gestures, and keyboard navigation.

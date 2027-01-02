@@ -42,7 +42,9 @@ An application-wide React Context that wraps the entire tree in `src/app/layout.
 - Synchronizes the current active track with both the in-page cards and the persistent `NavbarTransport`.
 
 ### 3. Audio UI Components
-- **`AudioPlayer.js`**: Card-level player showing cover art, playback progress, track info, and play/pause controls.
+- **`AudioPlayer.js`**: Card-level player showing cover art, interactive waveform/timeline scrubber (`WaveformScrubber.js`), collapsible timestamped tracklist and cue points (`MixTracklist.js`), standardized clean-filename download triggers, and play/pause/speed/volume controls.
+- **`WaveformScrubber.js`**: Interactive SVG waveform renderer backed by pre-computed `waveform.json` peak data (cached in memory via `src/lib/mixPlayerUtils.js`), featuring clickable cue-point pins, hover timestamp/cue tooltips, keyboard scrubbing (`ArrowLeft`/`ArrowRight`/`Home`/`End`), and automatic fallback to a sleek progress bar when `waveform.json` is unavailable.
+- **`MixTracklist.js`**: Collapsible timestamped tracklist and cue-point navigator with active-track highlighting, `‹ Cue` / `Cue ›` quick-jump controls, and one-click direct seek (via `AudioContext.seekToCue`, including automatic pending seek when starting an inactive mix).
 - **`NavbarTransport.js`**: Top-navigation persistent audio transport bar with seek scrubber, track details, and mute controls.
 - **`TabbedDJMixes.js`**: Tabbed genre browser (`House`, `Drum & Bass`, `Funk & Soul`) rendering sets of mixes.
 - **`MusicPlayers.js`**: Third-party embed components:
@@ -101,16 +103,16 @@ The unified music player tracks:
 
 ---
 
-## Next-Gen Audio Player Features (Roadmap)
+## Next-Gen Mix Player Capabilities (Implemented)
 
-With AWS S3 delivering stable audio streaming, upcoming player development expands into a site-wide unified music player and media catalog. See the complete architectural plan and S3 storage guide:
+With AWS S3 + CloudFront (`media.naturalselectionmusic.com`) delivering stable audio streaming, the unified player supports full next-gen mix navigation and standardized downloads across every catalog surface (`AudioPlayer.js`, `AggregatedMusicPlayer.js`, `AlbumPlayerCard.js`, `TopLibraryDrawer.js`, `PublishingCatalog.js`, and `VideoPlayerCard.js`). See the supporting architecture and operations guides:
 - **[Full-Featured Music Player Plan](./MUSIC_PLAYER_PLAN.md)**: Top-bar transport & library controls, queue/shuffle/repeat engine, page-by-page S3 contributions (`/dj-services`, `/music`, `/clayton-the-chemist`, `/publishing`), Amazon Music integration, and the aggregated `/music-player` page.
 - **[AWS S3 Bucket Organization & Operations Guide](./S3_BUCKET_GUIDE.md)**: Best-practice `natural-selection-media` + CloudFront (`media.naturalselectionmusic.com`) architecture, migration from `clayton-the-chemist-dj-mixes`, canonical key hierarchy, naming/encoding standards, pre-computed waveforms, and CORS/OAC security.
 - **[Media Catalog Inventory & Placeholders](./MEDIA_INVENTORY.md)**: Complete inventory of existing track/album/mix/ASCAP IDs and `[TBD]` placeholders for S3 files, tracklists, artwork, and Amazon Music links.
 
-Key upcoming capabilities:
-- **Top-Bar Transport & Library Drawer**: Always-available top-bar launcher/transport with queue management and catalog browsing.
-- **Aggregated `/music-player` Hub**: Unified player page linked from the `Music` navigation dropdown aggregating albums, releases, DJ mixes, and event sets.
-- **Tracklist & Interactive Cue Points**: Time-coded tracklists where clicking any individual track seeks directly to that timestamp in the mix.
-- **Waveform Visualization**: Pre-computed `waveform.json` peak data providing instant visual cues for breakdowns, drops, and transitions.
-- **Enhanced Queue & Playlist Controls**: Continuous playback queue across genres, albums, and collections with forward/back skip, shuffle, and repeat.
+Implemented capabilities:
+- **Top-Bar Transport & Library Drawer**: Always-available top-bar launcher/transport with queue management, shuffle, repeat (`off`/`all`/`one`), and catalog browsing.
+- **Aggregated `/music-player` Hub**: Unified player page linked from the `Music` navigation dropdown aggregating albums, releases, DJ mixes, event sets, and HD videos.
+- **Tracklist & Interactive Cue Points (`MixTracklist.js` & `src/lib/mixPlayerUtils.js`)**: Accepts structured `cuePoints` arrays (`{ time, title, artist, recordLabel }`) or raw timestamped tracklist text (`"00:00 Artist - Title [Label]"`). Clicking any track row or timeline cue marker invokes `AudioContext.seekToCue()` to jump directly to that timestamp (even when starting playback on a non-active mix).
+- **Pre-Computed Waveform Visualization (`WaveformScrubber.js` & `scripts/generate-waveform.mjs`)**: Loads lightweight `waveform.json` peak payloads (`{ version: 1, duration, bins, peaks }`) with in-memory caching and renders an interactive SVG bar waveform with played/hover states, cue pins, and graceful fallback when `waveform.json` is not present. Generate `waveform.json` locally with `node scripts/generate-waveform.mjs <input.mp3> [output/waveform.json]`.
+- **Standardized Clean-Filename Direct Downloads (`src/data/mediaConfig.js`)**: All S3-hosted audio and video download links use `getTrackDownloadProps()`, `buildCleanDownloadFilename()`, `sanitizeDownloadFilename()`, and idempotent `buildEdgeDownloadUrl()` to deliver clean, human-readable filenames via CloudFront `?download=1&filename=...` headers and `<a download>` attributes.
