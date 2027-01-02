@@ -17,6 +17,8 @@ import {
   OPTIONS as mcpOptions,
 } from '@/app/api/mcp/find-on-bandcamp/route';
 import { GET as skillGet } from '@/app/dj-tools/find-on-bandcamp/skill.md/route';
+import { POST as enrichPost } from '@/app/api/dj-tools/find-on-bandcamp/enrich/route';
+import { handleFindOnBandcampMcp } from '@/lib/findOnBandcampMcp';
 
 describe('Find on Bandcamp Phase 3: Directory, Embeds, MCP & Agent Skill', () => {
   const originalFetch = global.fetch;
@@ -181,5 +183,177 @@ describe('Find on Bandcamp Phase 3: Directory, Embeds, MCP & Agent Skill', () =>
     const md = await skillRes.text();
     expect(md).toContain('name: find-on-bandcamp');
     expect(md).toContain('/api/mcp/find-on-bandcamp');
+
+    // Inline SKILL.md (no download param)
+    const inlineSkill = await skillGet(
+      new Request('http://localhost:3000/dj-tools/find-on-bandcamp/skill.md')
+    );
+    expect(inlineSkill.status).toBe(200);
+    expect(inlineSkill.headers.get('Content-Disposition')).toBeNull();
+  });
+
+  it('handles Find on Bandcamp MCP protocol edge cases, directory validation, and /enrich API route', async () => {
+    // Directory validation & lookup edge cases
+    expect(validateBandcampSubmission({ kind: 'artist', name: 'Valid Name', bandcampUrl: '' }).valid).toBe(false);
+    expect(
+      validateBandcampSubmission({ kind: 'artist', name: 'Valid Name', bandcampUrl: 'ftp://example.com' }).valid
+    ).toBe(false);
+    expect(
+      validateBandcampSubmission({ kind: 'artist', name: 'Valid Name', bandcampUrl: 'http://mybox.local/bc' }).valid
+    ).toBe(false);
+    expect(
+      validateBandcampSubmission({ kind: 'artist', name: 'Valid Name', bandcampUrl: 'https://10.0.0.5/bc' }).valid
+    ).toBe(false);
+    expect(
+      validateBandcampSubmission({ kind: 'artist', name: 'Valid Name', bandcampUrl: 'https://[invalid' }).valid
+    ).toBe(false);
+
+    // Scheme-less URL, string genres, unknown kind defaulting to artist, and release lookup
+    const schemeLess = registerBandcampDirectoryEntry({
+      kind: 'unknown',
+      name: 'Puget Groove',
+      bandcampUrl: 'pugetgroove.bandcamp.com/',
+      genres: 'house, techno',
+    });
+    expect(schemeLess.valid).toBe(true);
+    expect(schemeLess.entry.kind).toBe('artist');
+    expect(schemeLess.entry.bandcampUrl).toBe('https://pugetgroove.bandcamp.com');
+    expect(lookupDirectoryBandcamp({ artist: 'Puget Groove' }).artistUrl).toBe(
+      'https://pugetgroove.bandcamp.com'
+    );
+
+    const relEntry = registerBandcampDirectoryEntry({
+      kind: 'release',
+      name: 'Puget Groove',
+      trackTitle: 'Soundview Dub',
+      bandcampUrl: 'https://pugetgroove.bandcamp.com/track/soundview-dub',
+    });
+    expect(relEntry.valid).toBe(true);
+    expect(
+      lookupDirectoryBandcamp({ artist: 'Puget Groove', title: 'Soundview Dub' }).releaseUrl
+    ).toBe('https://pugetgroove.bandcamp.com/track/soundview-dub');
+    expect(searchBandcampDirectory('Soundview Dub')).toHaveLength(1);
+
+    // Directory POST invalid JSON -> 400
+    const badDirRes = await directoryPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/directory', {
+        method: 'POST',
+        body: '{bad',
+      })
+    );
+    expect(badDirRes.status).toBe(400);
+
+    // MCP route parse error and notifications -> 400 / 202
+    const badMcp = await mcpPost(
+      new Request('http://localhost:3000/api/mcp/find-on-bandcamp', {
+        method: 'POST',
+        body: '{bad',
+      })
+    );
+    expect(badMcp.status).toBe(400);
+
+    const notifSingle = await mcpPost(
+      new Request('http://localhost:3000/api/mcp/find-on-bandcamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+      })
+    );
+    expect(notifSingle.status).toBe(202);
+
+    const notifBatch = await mcpPost(
+      new Request('http://localhost:3000/api/mcp/find-on-bandcamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([{ jsonrpc: '2.0', method: 'notifications/initialized' }]),
+      })
+    );
+    expect(notifBatch.status).toBe(202);
+
+    // Direct handleFindOnBandcampMcp edge cases
+    expect((await handleFindOnBandcampMcp(null)).error.code).toBe(-32600);
+    expect(await handleFindOnBandcampMcp({ jsonrpc: '2.0' })).toBeNull();
+    expect((await handleFindOnBandcampMcp({ jsonrpc: '2.0', id: 1 })).error.code).toBe(-32600);
+    expect((await handleFindOnBandcampMcp({ jsonrpc: '2.0', id: 2, method: 'ping' })).result).toEqual({});
+    expect(await handleFindOnBandcampMcp({ jsonrpc: '2.0', method: 'unknown/notif' })).toBeNull();
+    expect((await handleFindOnBandcampMcp({ jsonrpc: '2.0', id: 3, method: 'unknown/method' })).error.code).toBe(-32601);
+    expect(
+      (
+        await handleFindOnBandcampMcp({
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: { name: 'unknown_tool', arguments: {} },
+        })
+      ).error.code
+    ).toBe(-32601);
+    expect(
+      (
+        await handleFindOnBandcampMcp({
+          jsonrpc: '2.0',
+          id: 5,
+          method: 'tools/call',
+          params: { name: 'find_on_bandcamp', arguments: {} },
+        })
+      ).error.code
+    ).toBe(-32602);
+
+    // /api/dj-tools/find-on-bandcamp/enrich route validation and execution
+    const badEnrich = await enrichPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/enrich', {
+        method: 'POST',
+        body: '{invalid',
+      })
+    );
+    expect(badEnrich.status).toBe(400);
+
+    const emptyEnrich = await enrichPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/enrich', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tracks: [] }),
+      })
+    );
+    expect(emptyEnrich.status).toBe(400);
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      text: async () => '',
+      json: async () => ({}),
+    });
+
+    const okEnrich = await enrichPost(
+      new Request('http://localhost:3000/api/dj-tools/find-on-bandcamp/enrich', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tracks: [
+            {
+              index: 1,
+              id: 't1',
+              title: 'Glue',
+              artist: 'Bicep',
+              album: 'Bicep',
+              label: 'Ninja Tune',
+              releaseYear: '2017',
+              durationMs: 269000,
+              artworkUrl: 'https://example.com/art.jpg',
+              previewUrl: 'https://example.com/prev.mp3',
+              sourceUrl: 'https://open.spotify.com/track/2aJDlirz6v2a4HREki98cP',
+              directPurchaseUrl: 'https://bicep.bandcamp.com',
+            },
+            {
+              title: 'Rain',
+              artist: 'Kerri Chandler',
+            },
+          ],
+          beatportToken: 'bp-test-token',
+        }),
+      })
+    );
+    expect(okEnrich.status).toBe(200);
+    const enrichData = await okEnrich.json();
+    expect(enrichData.tracks).toHaveLength(2);
   });
 });

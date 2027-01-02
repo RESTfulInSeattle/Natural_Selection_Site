@@ -9,13 +9,22 @@ import {
 } from '@/app/api/mcp/music-discovery/route';
 import { GET as unifiedSkillGet } from '@/app/dj-tools/agents/skill.md/route';
 import { GET as pluginJsonGet } from '@/app/dj-tools/agents/plugin.json/route';
-import { parseTimestampedMixTracklist } from '@/lib/musicDiscoveryMcp';
+import {
+  parseTimestampedMixTracklist,
+  handleUnifiedMusicMcp,
+} from '@/lib/musicDiscoveryMcp';
 import {
   GET as openDataDirectoryGet,
   OPTIONS as openDataDirectoryOptions,
 } from '@/app/api/open-data/bandcamp-directory.json/route';
 import { clearRuntimeBandcampDirectory } from '@/data/bandcampDirectory';
-import { resetBandcampDirectoryStoreCache } from '@/lib/bandcampDirectoryStore';
+import {
+  resetBandcampDirectoryStoreCache,
+  loadPersistedBandcampEntries,
+  persistBandcampSubmission,
+  buildOpenBandcampDirectoryFeed,
+} from '@/lib/bandcampDirectoryStore';
+import * as s3Client from '@/lib/s3Client';
 
 describe('Agentic Music Discovery Phase 1: llms.txt, .well-known/mcp.json, Unified MCP & SKILL.md', () => {
   const originalFetch = global.fetch;
@@ -258,5 +267,239 @@ describe('Agentic Music Discovery Phase 1: llms.txt, .well-known/mcp.json, Unifi
     expect(plugin.tools).toContain('extract_mix_tracklist');
     expect(plugin.tools).toContain('explore_label_tree');
     expect(plugin.tools).toContain('build_set_crate');
+
+    // Inline (non-download) skill.md and plugin.json responses
+    const inlineSkill = await unifiedSkillGet(
+      new Request('https://naturalselectionmusic.com/dj-tools/agents/skill.md')
+    );
+    expect(inlineSkill.status).toBe(200);
+    expect(inlineSkill.headers.get('Content-Disposition')).toBeNull();
+
+    const inlinePlugin = await pluginJsonGet(
+      new Request('https://naturalselectionmusic.com/dj-tools/agents/plugin.json')
+    );
+    expect(inlinePlugin.status).toBe(200);
+    expect(inlinePlugin.headers.get('Content-Disposition')).toBeNull();
+  });
+
+  it('handles JSON-RPC 2.0 protocol edge cases, notifications, and composite tool enrichment/errors', async () => {
+    // Parse error on malformed JSON
+    const badJsonRes = await unifiedMcpPost(
+      new Request('http://localhost:3000/api/mcp/music-discovery', {
+        method: 'POST',
+        body: '{not-valid-json',
+      })
+    );
+    expect(badJsonRes.status).toBe(400);
+    expect((await badJsonRes.json()).error.code).toBe(-32700);
+
+    // Single notification -> 202 empty
+    const notifRes = await unifiedMcpPost(
+      new Request('http://localhost:3000/api/mcp/music-discovery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+      })
+    );
+    expect(notifRes.status).toBe(202);
+
+    // Batch of only notifications -> 202 empty
+    const batchNotifRes = await unifiedMcpPost(
+      new Request('http://localhost:3000/api/mcp/music-discovery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([{ jsonrpc: '2.0', method: 'notifications/initialized' }]),
+      })
+    );
+    expect(batchNotifRes.status).toBe(202);
+
+    // Direct protocol edge cases via handleUnifiedMusicMcp
+    expect((await handleUnifiedMusicMcp(null)).error.code).toBe(-32600);
+    expect(await handleUnifiedMusicMcp({ jsonrpc: '2.0' })).toBeNull();
+    expect((await handleUnifiedMusicMcp({ jsonrpc: '2.0', id: 1 })).error.code).toBe(-32600);
+    expect((await handleUnifiedMusicMcp({ jsonrpc: '2.0', id: 2, method: 'ping' })).result).toEqual({});
+    expect(await handleUnifiedMusicMcp({ jsonrpc: '2.0', method: 'unknown/notification' })).toBeNull();
+    expect((await handleUnifiedMusicMcp({ jsonrpc: '2.0', id: 3, method: 'unknown/method' })).error.code).toBe(-32601);
+    expect(
+      (
+        await handleUnifiedMusicMcp({
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: { name: 'no_such_tool', arguments: {} },
+        })
+      ).error.code
+    ).toBe(-32601);
+
+    // Validation errors for extract_mix_tracklist, explore_label_tree, and build_set_crate
+    expect(
+      (
+        await handleUnifiedMusicMcp({
+          jsonrpc: '2.0',
+          id: 5,
+          method: 'tools/call',
+          params: { name: 'extract_mix_tracklist', arguments: { mixText: '' } },
+        })
+      ).error.code
+    ).toBe(-32602);
+    expect(
+      (
+        await handleUnifiedMusicMcp({
+          jsonrpc: '2.0',
+          id: 6,
+          method: 'tools/call',
+          params: { name: 'extract_mix_tracklist', arguments: { mixText: '00:00 ID - ID\n01. x' } },
+        })
+      ).error.code
+    ).toBe(-32602);
+    expect(
+      (
+        await handleUnifiedMusicMcp({
+          jsonrpc: '2.0',
+          id: 7,
+          method: 'tools/call',
+          params: { name: 'explore_label_tree', arguments: { label: '' } },
+        })
+      ).error.code
+    ).toBe(-32602);
+    expect(
+      (
+        await handleUnifiedMusicMcp({
+          jsonrpc: '2.0',
+          id: 8,
+          method: 'tools/call',
+          params: { name: 'build_set_crate', arguments: { title: '' } },
+        })
+      ).error.code
+    ).toBe(-32602);
+
+    // Enriched composite paths with mocked fetchImpl (including graceful dig failure fallback)
+    const failingFetch = vi.fn().mockRejectedValue(new Error('upstream down'));
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      text: async () => '',
+      json: async () => ({}),
+    });
+
+    const digFallbackRes = await handleUnifiedMusicMcp(
+      {
+        jsonrpc: '2.0',
+        id: 20,
+        method: 'tools/call',
+        params: {
+          name: 'dig_and_find_on_bandcamp',
+          arguments: { title: 'Glue', enrich: true },
+        },
+      },
+      { fetchImpl: failingFetch }
+    );
+    expect(digFallbackRes.result.structuredContent.crate.trackCount).toBe(1);
+
+    const unknownLabelRes = await handleUnifiedMusicMcp(
+      {
+        jsonrpc: '2.0',
+        id: 21,
+        method: 'tools/call',
+        params: {
+          name: 'explore_label_tree',
+          arguments: { label: 'Completely Unknown Micro Imprint', enrich: true },
+        },
+      },
+      { fetchImpl: failingFetch }
+    );
+    expect(unknownLabelRes.result.structuredContent.relatedIndependentLabels).toEqual([]);
+    expect(unknownLabelRes.result.structuredContent.catalog.releases).toEqual([]);
+
+    const buildSetFallbackRes = await handleUnifiedMusicMcp(
+      {
+        jsonrpc: '2.0',
+        id: 22,
+        method: 'tools/call',
+        params: {
+          name: 'build_set_crate',
+          arguments: { title: 'Glue', enrich: true },
+        },
+      },
+      { fetchImpl: failingFetch }
+    );
+    expect(buildSetFallbackRes.result.structuredContent.bpmWindow).toBeNull();
+    expect(buildSetFallbackRes.result.structuredContent.crate.trackCount).toBe(1);
+
+    // Numbered tracklist & parenthesis timestamp parsing
+    const numbered = parseTimestampedMixTracklist('(04:15) 01. Bicep - Apricots [Feel My Bicep]');
+    expect(numbered).toEqual([
+      { index: 1, timestamp: '04:15', label: 'Feel My Bicep', rawLine: 'Bicep - Apricots' },
+    ]);
+  });
+
+  it('persists and loads Bandcamp directory entries via S3 and builds community release feeds', async () => {
+    clearRuntimeBandcampDirectory();
+    resetBandcampDirectoryStoreCache();
+
+    vi.spyOn(s3Client, 'getS3Config').mockReturnValue({ configured: true, bucket: 'test-bucket' });
+    const getS3Spy = vi.spyOn(s3Client, 'getS3Json').mockResolvedValue({
+      entries: [
+        {
+          kind: 'release',
+          name: 'Bicep',
+          trackTitle: 'Glue',
+          bandcampUrl: 'https://bicep.bandcamp.com/track/glue',
+          genres: ['house', 'breakbeat'],
+        },
+      ],
+    });
+    const putS3Spy = vi.spyOn(s3Client, 'putS3Json').mockResolvedValue(undefined);
+
+    // First load hydrates from S3; second load within TTL hits cache
+    const loaded = await loadPersistedBandcampEntries();
+    expect(loaded).toHaveLength(1);
+    expect(getS3Spy).toHaveBeenCalledTimes(1);
+
+    await loadPersistedBandcampEntries();
+    expect(getS3Spy).toHaveBeenCalledTimes(1);
+
+    // Persist valid submission to S3
+    const saved = await persistBandcampSubmission({
+      kind: 'artist',
+      name: 'Emerald City Sound',
+      bandcampUrl: 'https://emeraldcitysound.bandcamp.com',
+      genres: 'deep house, dub',
+    });
+    expect(saved.valid).toBe(true);
+    expect(saved.persistedTo).toBe('s3');
+    expect(putS3Spy).toHaveBeenCalledTimes(1);
+
+    // Invalid submission returns error without writing
+    const invalid = await persistBandcampSubmission({ kind: 'artist', name: 'X', bandcampUrl: '' });
+    expect(invalid.valid).toBe(false);
+
+    // S3 write failure falls back to memory gracefully
+    putS3Spy.mockRejectedValueOnce(new Error('S3 write denied'));
+    const memFallback = await persistBandcampSubmission({
+      kind: 'label',
+      name: 'Rain City Wax',
+      bandcampUrl: 'https://raincitywax.bandcamp.com',
+    });
+    expect(memFallback.valid).toBe(true);
+    expect(memFallback.persistedTo).toBe('memory');
+
+    // Open-data feed includes release trackTitle and community source
+    const releaseFeed = await buildOpenBandcampDirectoryFeed({
+      origin: 'https://naturalselectionmusic.com/',
+      kind: 'release',
+    });
+    expect(releaseFeed.count).toBe(1);
+    expect(releaseFeed.entries[0]).toMatchObject({
+      kind: 'release',
+      name: 'Bicep',
+      trackTitle: 'Glue',
+      source: 'community',
+    });
+
+    // S3 load error falls back gracefully when forced
+    getS3Spy.mockRejectedValueOnce(new Error('S3 timeout'));
+    const forced = await loadPersistedBandcampEntries({ force: true });
+    expect(forced.length).toBeGreaterThanOrEqual(1);
   });
 });

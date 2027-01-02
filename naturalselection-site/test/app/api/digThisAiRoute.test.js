@@ -93,4 +93,73 @@ describe('POST /api/dj-tools/dig-this/ai', () => {
       })
     );
   });
+
+  it('rejects malformed JSON, unsupported provider/mode, missing track/prompt, and handles provider errors/timeouts', async () => {
+    const badJson = await POST(
+      new Request('http://localhost/api/dj-tools/dig-this/ai', {
+        method: 'POST',
+        headers: { 'x-llm-api-key': 'sk-test' },
+        body: '{invalid',
+      })
+    );
+    expect(badJson.status).toBe(400);
+
+    const badProvider = await POST(
+      new Request('http://localhost/api/dj-tools/dig-this/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-llm-api-key': 'sk-test' },
+        body: JSON.stringify({ provider: 'unsupported-llm', mode: 'vibe', prompt: 'House' }),
+      })
+    );
+    expect(badProvider.status).toBe(400);
+
+    const badMode = await POST(
+      new Request('http://localhost/api/dj-tools/dig-this/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-llm-api-key': 'sk-test' },
+        body: JSON.stringify({ provider: 'openai', mode: 'invalid-mode' }),
+      })
+    );
+    expect(badMode.status).toBe(400);
+
+    const missingTrack = await POST(
+      new Request('http://localhost/api/dj-tools/dig-this/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-llm-api-key': 'sk-test' },
+        body: JSON.stringify({ provider: 'openai', mode: 'transitions' }),
+      })
+    );
+    expect(missingTrack.status).toBe(400);
+
+    const abortErr = new Error('aborted');
+    abortErr.name = 'AbortError';
+    runDigThisAi.mockRejectedValueOnce(abortErr);
+    const timeoutRes = await POST(
+      new Request('http://localhost/api/dj-tools/dig-this/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-llm-api-key': 'sk-test' },
+        body: JSON.stringify({
+          provider: 'openai',
+          mode: 'transitions',
+          track: { title: 'Glue', artist: 'Bicep' },
+          labels: ['Ninja Tune'],
+          tags: ['house'],
+          credits: [{ name: 'Bicep' }],
+        }),
+      })
+    );
+    expect(timeoutRes.status).toBe(502);
+    expect((await timeoutRes.json()).error).toMatch(/timed out/i);
+
+    runDigThisAi.mockRejectedValueOnce(new Error('Provider 401 unauthorized'));
+    const errRes = await POST(
+      new Request('http://localhost/api/dj-tools/dig-this/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-llm-api-key': 'sk-test' },
+        body: JSON.stringify({ provider: 'openai', mode: 'liner-notes', prompt: 'Warp Records' }),
+      })
+    );
+    expect(errRes.status).toBe(502);
+    expect((await errRes.json()).error).toContain('Provider 401');
+  });
 });

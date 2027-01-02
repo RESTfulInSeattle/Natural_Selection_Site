@@ -1,164 +1,139 @@
-# Natural Selection — AI-First Web Platform & Legacy Migration
+# Natural Selection - Web Platform & AI-First SDLC
 
-A modern web application ecosystem powering three distinct web properties for Dave Clayton's **Natural Selection** brand, engineered from the ground up using an **AI-First Software Development Life Cycle (AI-First SDLC)**.
+A unified Next.js 16, React 19, and Tailwind CSS v4 web platform powering three distinct web properties for Dave Clayton's **Natural Selection** brand, built and maintained with an **AI-First Software Development Life Cycle (AI-First SDLC)**.
 
-This project transitions a 20+ year legacy web presence (originally founded in October 2003 with static HTML, transitioning to WordPress, and then a Hugo static site baseline) into a cutting-edge Next.js 16, React 19, and Tailwind CSS v4 platform.
-
----
-
-## 🌐 The Three Target Web Properties
-
-A unified Next.js codebase serves three distinct target domains under Dave Clayton's umbrella:
-
-### 1. `naturalselectionmusic.com` — Music Label, Audio Engineering and Mastering, Acoustic Consultation
-- **Music Releases** (`/music`): Catalog showcase with embedded streaming players (SoundCloud, Spotify, Apple Music).
-- **Audio Mastering** (`/mastering`): Professional mastering service descriptions across multiple high-resolution delivery formats (MP3, WAV, FLAC, Apple Lossless, Redbook-compliant CD).
-- **Publishing & Licensing** (`/publishing`): Catalog representation, sync licensing contact pathways, and rights management.
-- **Acoustics & Sound Engineering** (`/acoustics` — *In Active Roadmap*):
-  - *Room Acoustics*: Studio acoustic design, measurement, and treatment consultation.
-  - *Event Sound Acoustics*: Venue audio optimization, coverage analysis, and system tuning.
-  - *PA Speaker & Subwoofer Design*: Custom enclosure engineering (ported, tapped horn, bandpass), driver specifications, and acoustic measurement case studies.
-
-### 2. `naturalselectiondeejaying.com` — Event & Venue DJ Services
-- **DJ Services & Equipment** (`/dj-services`): Comprehensive services covering 8+ event types (weddings, corporate galas, nightclubs, fundraisers, lounges, casinos, private events).
-- **Hero Presentation**: High-impact ballroom visual experience (`dj-ballroom-hero.jpg` overlooking the ballroom and Puget Sound) with ambient contrast scrims and instant quote requests.
-- **Scalable Sound & Lighting**: Multi-zone audio distribution, wireless microphones, subwoofer reinforcement, venue acoustic digital signal processing, and sound-activated/programmable lighting.
-- **Client DJ Mixes**: Mixcloud embedded players showcasing genre-specific promotional sets (Disco, 80s/90s, Top 40, Lounge).
-- **Event Experience & Visual Gallery**: Dynamic tabbed photo gallery and slideshow (`TabbedEventGallery.js`) with responsive categories (Weddings, Corporate Events, Nightclubs, Races & Festivals), dynamic image resolution via `src/lib/djGallery.js`, mobile touch-swipe support, and fullscreen lightbox modal.
-- **Social Proof** (*Upcoming*): Client thank-you card visual gallery and verified Yelp review integrations ([Natural Selection on Yelp](http://yelp.com/biz/natural-selection-seattle)).
-
-### 3. `claytonthechemist.com` — Artist Identity (Dave Clayton / Clayton The Chemist)
-- **Artist Bio & Philosophy** (`/clayton-the-chemist`): Producer/DJ specializing in House, Bass Music, Drum & Bass, Nu Funk, Nu Jazz, and Nu Soul. Notable performance history (opening for De La Soul, Massive Attack, LTJ Bukem, DJ Krush).
-- **Audio Streaming & Mix Player**: Custom streaming audio player powered by AWS S3 with persistent viewport audio transport bar, cue markers, tracklists, and download triggers.
-- **Archival Galleries** (*Upcoming*): Performance photography slideshows, vintage DJ gig flyers, event posters, and music release artwork.
+This repository transitions a 20+ year web presence (founded October 2003 as static HTML, later WordPress, then Hugo) into a tested, CloudFront/S3-backed modern web application with interactive audio streaming, DJ tools, and open agentic music discovery endpoints.
 
 ---
 
-## 🤖 The AI-First SDLC Philosophy
+## The Three Web Properties
 
-This repository is engineered specifically to maximize the velocity, accuracy, and autonomy of **AI coding agents** (e.g., Antigravity, Claude Code, Cursor) collaborating with a human architect and product owner.
+### 1. `naturalselectionmusic.com` - Label, Mastering, Publishing & Acoustics
+- **Music Releases (`/music`)**: Catalog showcase (*The Soul Purpose*, *Songs From The Soul City*) with S3/CloudFront streaming via `AlbumPlayerCard` and DSP links (SoundCloud, Spotify, Apple Music, Amazon Music).
+- **Audio Mastering (`/mastering`)**: Mastering services, analog/digital chain details, delivery specs (MP3, WAV, FLAC, Apple Lossless, Redbook CD), and technical deep-dive articles (`/mastering/streaming-loudness-normalization`).
+- **Publishing & Licensing (`/publishing`)**: Interactive sync licensing catalog (`PublishingCatalog`) with ASCAP IDs, inline streaming, downloads, and pre-populated licensing request emails.
+- **Acoustics & Sound Engineering (`/acoustics`)**: Room acoustics, studio monitor placement (`/acoustics/apartment-monitor-placement`), event sound tuning, and custom PA/subwoofer engineering case studies (`/acoustics/subwoofer-design-study`).
+- **Aggregated Music Player (`/music-player`)**: Unified site-wide catalog player with source filters, search, collections, queue management, shuffle, and repeat.
+- **Admin Media Studio (`/musicadmin`)**: Authenticated upload and analytics dashboard (restricted to `naturalselectionmusic.com`) with direct-to-S3 audio/video uploads and listening/DJ tool stats.
 
-```
-       ┌────────────────────────────────────────────────────────┐
-       │             Human Architect & Product Owner            │
-       │    (Creative Direction, Acoustics Science, Review)    │
-       └───────────────────────────┬────────────────────────────┘
-                                   │ Strategic Intent & Approval
-                                   ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Context Engineering Layer                       │
-│  • AGENTS.md (Component contracts, domain rules, active roadmap)       │
-│  • Modular Content Specs (Structured Markdown, frontmatter schemas)    │
-│  • Comprehensive Documentation Hub (/docs)                             │
-└──────────────────────────────────┬─────────────────────────────────────┘
-                                   │ Context & Constraints
-                                   ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Autonomous Agent Execution                      │
-│  • Research & Analysis  ──►  Implementation Plan  ──►  Code Generation │
-└──────────────────────────────────┬─────────────────────────────────────┘
-                                   │ Build, Lint & Test Loops
-                                   ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Automated Verification                          │
-│  • ESLint 9 Flat Config  • Next.js / Turbopack Build   • CI Gates     │
-│  (Self-diagnosis, automatic syntax correction, zero-warning standards) │
-└────────────────────────────────────────────────────────────────────────┘
-```
+### 2. `naturalselectiondeejaying.com` - Event DJ Services & DJ Tools
+- **DJ Services (`/dj-services`)**: Tabbed experience covering Image Gallery (`TabbedEventGallery` backed by dynamic filesystem discovery in `src/lib/djGallery.js`), S3-hosted Sample DJ Mixes (`DJServicesMixes`), Equipment specs, Event Planner, and verified Yelp reviews (`YelpReviewsGallery`).
+- **DJ Tools Hub (`/dj-tools`)**:
+  - **Dig This (`/dj-tools/dig-this`)**: Crate discovery engine aggregating MusicBrainz, iTunes, and Deezer (labels, catalog numbers, BPM mix windows, credits, aliases, Crate Bag exports, BYOK AI Crate Partner, and MCP server).
+  - **BPM Counter (`/dj-tools/bpm-counter`)**: Tap-tempo BPM counter (default focus on Tap Beat with instant Spacebar tapping), turntable/CDJ pitch calculator, virtual pitch fader, Beat FX delay timings, Web Audio click audition, and crate scratchpad.
+  - **Find on Bandcamp (`/dj-tools/find-on-bandcamp`)**: Bandcamp-first discovery tool converting Spotify, Apple Music, SoundCloud, YouTube, Discogs links, or `.m3u`/`.csv`/`.txt` tracklists into direct-to-artist buy lists with release grouping, direct payout impact, verified fallback stores, and community directory submissions.
+  - **Agentic Music Discovery Hub (`/dj-tools/agents`)**: Unified Streamable HTTP MCP server (`/api/mcp/music-discovery`), live JSON-RPC 2.0 playground, downloadable `SKILL.md` skills, `plugin.json`, `/.well-known/mcp.json`, `/llms.txt`, and CC0 open Bandcamp directory feed.
+
+### 3. `claytonthechemist.com` - Artist Portfolios
+- **Clayton The Chemist (`/clayton-the-chemist`)**: Tabbed artist portfolio with genre-tabbed S3/CloudFront DJ mixes (`TabbedDJMixes`), HD video sets (`VideoPlayerCard`), releases, performance photo slideshow (`PhotoSlideshow`), and EPK.
+- **Clayton & Fulcrum (`/clayton-and-fulcrum`)**: Dedicated duo archive with Episode 1-4 S3 mixes, releases, photo gallery, and press profile.
 
 ---
 
-## 🏗️ Repository Architecture
+## Repository Structure
 
 ```
-Natural_Selction_Site/
+Natural_Selection_Site/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml               # GitHub Actions CI quality gate (lint + test:coverage + build)
-├── docs/                        # Comprehensive architectural documentation
-│   ├── ARCHITECTURE.md          # System design & component contracts
-│   ├── AUDIO_STREAMING.md       # Audio streaming engine, S3 architecture & player enhancements
-│   ├── CONTENT_GUIDE.md         # Content management & Markdown schema guide
-│   ├── DEVELOPMENT_GUIDE.md     # Local development, scripts & conventions
-│   ├── ROADMAP.md               # Upcoming feature specifications & roadmap
-│   └── MIGRATION_HISTORY.md     # 2003–Present migration history & deprecations
-├── legacy/                      # Archived WordPress & Hugo assets (isolated from runtime)
-│   ├── wordpress/
-│   │   ├── wp_global_styles/    # Historical theme styling presets
-│   │   ├── wp_navigation/       # Historical navigation configurations
-│   │   └── wp_content/          # Deprecated nested date content structure
-│   └── README.md                # Legacy archive explanation
-├── naturalselection-site/       # Active Next.js 16 Web Application
-│   ├── content/                 # Clean Markdown CMS
-│   │   ├── blog/                # Technical articles & acoustic case studies
-│   │   └── pages/               # Primary site page content
-│   ├── public/                  # Public web assets
-│   │   ├── documents/           # Downloadable PDFs (EPK, tech riders)
-│   │   └── images/              # Clean slugs for pages and blog posts
-│   │       ├── blog/            # Blog illustrations & acoustic diagrams
-│   │       └── pages/           # Page imagery (home, dj-services categories, etc.)
+│       └── ci.yml                 # CI Quality Gate (ESLint + Vitest coverage + Next.js build)
+├── docs/                          # Single source of truth for all technical documentation
+│   ├── ARCHITECTURE.md            # System architecture, routing, APIs & subsystems
+│   ├── TESTING_STRATEGY.md        # Testing standards, Vitest gates & best practices
+│   ├── DEVELOPMENT_GUIDE.md       # Local setup, scripts, ESLint/Tailwind conventions
+│   ├── CONTENT_GUIDE.md           # Markdown CMS frontmatter & image conventions
+│   ├── AUDIO_STREAMING.md         # AudioContext engine, S3/CloudFront streaming & player UX
+│   ├── AWS_SECURE_MEDIA_PLATFORM.md # CloudFront OAC, WAF & FinOps security architecture
+│   ├── ADMIN_UPLOAD_AND_STATS.md  # /musicadmin auth, presigned uploads & analytics
+│   ├── MUSIC_PLAYER_PLAN.md       # Site-wide music player & transport design
+│   ├── S3_BUCKET_GUIDE.md         # S3 bucket structure, CORS & CloudFront cutover
+│   ├── MEDIA_INVENTORY.md         # Media catalog inventory & metadata reference
+│   ├── DIG_THIS_ROADMAP.md        # Dig This crate discovery roadmap & MCP specs
+│   ├── FIND_ON_BANDCAMP_ROADMAP.md # Find on Bandcamp 3-phase roadmap
+│   ├── AGENTIC_MUSIC_DISCOVERY_ROADMAP.md # Unified MCP, llms.txt & open data roadmap
+│   ├── ROADMAP.md                 # Cross-property active roadmap
+│   └── MIGRATION_HISTORY.md       # 2003-present migration timeline
+├── legacy/                        # Archived WordPress & Hugo assets (isolated from runtime)
+├── naturalselection-site/         # Active Next.js 16 application package
+│   ├── content/                   # Markdown CMS (pages/ and blog/)
+│   ├── public/                    # Static assets (images/, documents/, favicons)
 │   ├── src/
-│   │   ├── app/                 # Next.js App Router (pages & layouts)
-│   │   ├── components/          # Reusable React components (AudioPlayer, TabbedEventGallery, etc.)
-│   │   ├── context/             # Global React contexts (AudioContext)
-│   │   ├── data/                # Static data stores (djMixes.js, claytonPhotos.js)
-│   │   └── lib/                 # Content parsing & gallery engines (content.js, djGallery.js)
-│   ├── eslint.config.mjs        # Native ESLint 9 Flat Configuration
-│   ├── next.config.mjs          # Next.js runtime configuration
-│   ├── package.json             # App package dependencies & scripts
-│   └── postcss.config.mjs       # Tailwind CSS v4 PostCSS configuration
-├── .editorconfig                # Universal indentation and charset conventions
-├── .gitignore                   # Tailored Git ignore rules
-├── AGENTS.md                    # Core AI coding agent instructions & ground truth
-├── CONTRIBUTING.md               # Contribution, AI-First SDLC & commit guidelines
-├── package.json                 # Root script proxy (dev, lint, test, build)
-└── README.md                    # Project overview & quickstart (this file)
+│   │   ├── app/                   # Next.js App Router pages, API routes & MCP endpoints
+│   │   ├── components/            # Reusable React 19 UI components
+│   │   ├── context/               # Global React contexts (AudioContext)
+│   │   ├── data/                  # Media catalogs, mixes, directory & review data
+│   │   └── lib/                   # Core logic, stores, S3 client, auth & MCP servers
+│   ├── test/                      # Vitest + Testing Library unit, API & component suites
+│   ├── eslint.config.mjs          # ESLint 9 flat configuration
+│   ├── next.config.mjs            # Next.js configuration
+│   └── vitest.config.mjs          # Vitest & V8 coverage threshold configuration
+├── agents.md                      # AI coding agent instructions & copywriting rules
+├── CONTRIBUTING.md                # Contribution workflow, commit standards & PR checklist
+├── package.json                   # Root script proxy (dev, lint, test, verify, build)
+└── README.md                      # Project overview (this file)
 ```
 
 ---
 
-## 📚 Documentation Index
+## Quickstart & Verification
 
-For in-depth guides, specifications, and workflows, please see:
+Prerequisites: **Node.js 24.x** (`>= 22.22.2`) and **npm 10+**.
 
-- [**Technical Architecture (`docs/ARCHITECTURE.md`)**](./docs/ARCHITECTURE.md): System layout, technology choices, routing, and design tokens.
-- [**Audio Streaming Engine (`docs/AUDIO_STREAMING.md`)**](./docs/AUDIO_STREAMING.md): S3 streaming architecture, AudioContext state machine, and player feature roadmap.
-- [**Content Management Guide (`docs/CONTENT_GUIDE.md`)**](./docs/CONTENT_GUIDE.md): Markdown frontmatter schemas, image asset conventions, and `content.js` API methods.
-- [**Developer Workflows (`docs/DEVELOPMENT_GUIDE.md`)**](./docs/DEVELOPMENT_GUIDE.md): Environment setup, linting rules, and Turbopack commands.
-- [**Active Roadmap (`docs/ROADMAP.md`)**](./docs/ROADMAP.md): Track active progress on upcoming slideshows, Yelp reviews, and acoustics sections.
-- [**Migration History (`docs/MIGRATION_HISTORY.md`)**](./docs/MIGRATION_HISTORY.md): Detailed 20+ year evolution of Natural Selection web assets.
-- [**Agent Guidelines (`AGENTS.md`)**](./agents.md): Specifications and ground-truth rules for autonomous coding agents.
-- [**Contributing Guidelines (`CONTRIBUTING.md`)**](./CONTRIBUTING.md): AI and human collaboration norms, branch naming, and commit standards.
-
----
-
-## 🚀 Quickstart & Development
-
-Commands can be run from the **repository root** or from inside the `naturalselection-site/` directory:
+All scripts can be run from the **repository root** (or inside `naturalselection-site/`):
 
 ```bash
+# Install dependencies (inside naturalselection-site/)
+npm --prefix naturalselection-site install
+
 # Start local development server with Turbopack (http://localhost:3000)
 npm run dev
 
-# Run ESLint quality checks (ESLint 9 Flat Config)
+# Run ESLint (ESLint 9 Flat Config)
 npm run lint
-
-# Auto-fix linting issues where possible
 npm run lint:fix
 
-# Run unit & component tests with coverage
+# Run Vitest unit, API, and component tests
+npm test
+npm run test:watch
 npm run test:coverage
 
-# Compile production build
-npm run build
+# Run full CI quality gate locally (lint + test:coverage + production build)
+npm run verify
 
-# Start production server
+# Build and run production bundle
+npm run build
 npm start
 ```
 
 ---
 
-## 📄 License & Attribution
+## Documentation Index
 
-All music, audio mastering materials, acoustical designs, and branding are © 2003–Present Dave Clayton / Natural Selection. All rights reserved.
-Codebase engineered for modern web standards and AI-driven development.
+### Core Engineering & Operations
+- [Technical Architecture (`docs/ARCHITECTURE.md`)](./docs/ARCHITECTURE.md)
+- [Testing Standards & Strategy (`docs/TESTING_STRATEGY.md`)](./docs/TESTING_STRATEGY.md)
+- [Developer Guide & Workflows (`docs/DEVELOPMENT_GUIDE.md`)](./docs/DEVELOPMENT_GUIDE.md)
+- [Content Management Guide (`docs/CONTENT_GUIDE.md`)](./docs/CONTENT_GUIDE.md)
+- [Contributing & PR Checklist (`CONTRIBUTING.md`)](./CONTRIBUTING.md)
+- [AI Agent Guidelines (`agents.md`)](./agents.md)
+
+### Media, Cloud & Analytics
+- [Audio Streaming Architecture (`docs/AUDIO_STREAMING.md`)](./docs/AUDIO_STREAMING.md)
+- [AWS Secure Media Platform (`docs/AWS_SECURE_MEDIA_PLATFORM.md`)](./docs/AWS_SECURE_MEDIA_PLATFORM.md)
+- [Admin Upload & Listening Stats (`docs/ADMIN_UPLOAD_AND_STATS.md`)](./docs/ADMIN_UPLOAD_AND_STATS.md)
+- [S3 Bucket & CloudFront Guide (`docs/S3_BUCKET_GUIDE.md`)](./docs/S3_BUCKET_GUIDE.md)
+- [Music Player Plan (`docs/MUSIC_PLAYER_PLAN.md`)](./docs/MUSIC_PLAYER_PLAN.md)
+- [Media Inventory (`docs/MEDIA_INVENTORY.md`)](./docs/MEDIA_INVENTORY.md)
+
+### Feature Roadmaps & History
+- [Active Development Roadmap (`docs/ROADMAP.md`)](./docs/ROADMAP.md)
+- [Dig This Roadmap (`docs/DIG_THIS_ROADMAP.md`)](./docs/DIG_THIS_ROADMAP.md)
+- [Find on Bandcamp Roadmap (`docs/FIND_ON_BANDCAMP_ROADMAP.md`)](./docs/FIND_ON_BANDCAMP_ROADMAP.md)
+- [Agentic Music Discovery Roadmap (`docs/AGENTIC_MUSIC_DISCOVERY_ROADMAP.md`)](./docs/AGENTIC_MUSIC_DISCOVERY_ROADMAP.md)
+- [Migration History (`docs/MIGRATION_HISTORY.md`)](./docs/MIGRATION_HISTORY.md)
+
+---
+
+## License & Attribution
+
+All music, audio mastering materials, acoustical designs, and branding are © 2003-Present Dave Clayton / Natural Selection. All rights reserved.

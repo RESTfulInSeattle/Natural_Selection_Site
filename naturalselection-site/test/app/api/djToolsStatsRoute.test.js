@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { POST } from '@/app/api/dj-tools/stats/route';
 import { getStatsSnapshot, resetStatsStore } from '@/lib/audioStatsStore';
+import { trackDjToolUsage, DJ_TOOLS_STATS_ENDPOINT } from '@/lib/djToolsStats';
 
 describe('/api/dj-tools/stats route', () => {
   let tempDir;
@@ -76,5 +77,36 @@ describe('/api/dj-tools/stats route', () => {
     expect(snapshot.djTools.usage['bpm-counter:log-bpm']).toBe(1);
     expect(snapshot.djTools.recentEvents).toHaveLength(2);
     expect(snapshot.djTools.recentEvents[0].label).toBe('124 BPM (House Crate)');
+
+    // Event without optional label
+    const req3 = new Request('http://localhost:3000/api/dj-tools/stats', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ toolId: 'dig-this', action: 'search' }),
+    });
+    expect((await POST(req3)).status).toBe(200);
+  });
+
+  it('tracks client usage fire-and-forget and swallows network/runtime errors', () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({ ok: true })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => {
+        throw new Error('sync throw');
+      });
+
+    trackDjToolUsage('bpm-counter', 'tap-session', '120 BPM');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      DJ_TOOLS_STATS_ENDPOINT,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ toolId: 'bpm-counter', action: 'tap-session', label: '120 BPM' }),
+      })
+    );
+
+    trackDjToolUsage('dig-this', 'search');
+    trackDjToolUsage('find-on-bandcamp', 'resolve');
+    fetchSpy.mockRestore();
   });
 });

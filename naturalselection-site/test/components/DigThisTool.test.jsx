@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import DJToolsPage from '@/app/dj-tools/page';
 import DigThisPage from '@/app/dj-tools/dig-this/page';
 import DigThisTool from '@/components/DigThisTool';
@@ -543,7 +543,11 @@ describe('DJ Tools Pages & DigThisTool Component', () => {
     expect(screen.getByText('Good Life')).toBeInTheDocument();
 
     const copyBtn = screen.queryByRole('button', { name: /Copy Tracklist/i });
-    if (copyBtn) fireEvent.click(copyBtn);
+    if (copyBtn) {
+      await act(async () => {
+        fireEvent.click(copyBtn);
+      });
+    }
     const csvBtn = screen.queryByRole('button', { name: /CSV/i });
     if (csvBtn) fireEvent.click(csvBtn);
     const m3uBtn = screen.queryByRole('button', { name: /M3U/i });

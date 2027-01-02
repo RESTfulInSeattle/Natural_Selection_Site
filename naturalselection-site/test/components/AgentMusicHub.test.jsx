@@ -95,5 +95,56 @@ describe('Agentic Music Discovery Hub (/dj-tools/agents)', () => {
     await waitFor(() => {
       expect(screen.getByText(/Added Seattle Bass Lab/i)).toBeInTheDocument();
     });
+
+    // Switch to cURL client tab, change MCP tool in playground, copy JSON & example prompt
+    fireEvent.click(screen.getByRole('button', { name: 'cURL (JSON-RPC)' }));
+    expect(screen.getByText(/curl -X POST/i)).toBeInTheDocument();
+
+    const toolSelect = screen.getByLabelText('MCP Tool');
+    fireEvent.change(toolSelect, { target: { value: 'dig_and_find_on_bandcamp' } });
+    expect(argsBox.value).toContain('Bicep');
+
+    // Playground JSON-RPC error response
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { message: 'Missing required argument' } }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run Live MCP Tool' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Missing required argument/i);
+    });
+
+    // Playground network error
+    global.fetch = vi.fn().mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Live MCP Tool' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Network error calling/i);
+    });
+
+    // Copy example prompt
+    const copyPromptBtns = screen.getAllByRole('button', { name: 'Copy Prompt' });
+    fireEvent.click(copyPromptBtns[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Copied!')).toBeInTheDocument();
+    });
+
+    // Switch Profile Type to label and test error + network error on onboarding form
+    fireEvent.change(screen.getByLabelText('Profile Type'), { target: { value: 'label' } });
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: 'Invalid Bandcamp domain' }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Index My Bandcamp Storefront' }));
+    await waitFor(() => {
+      expect(screen.getByText('Invalid Bandcamp domain')).toBeInTheDocument();
+    });
+
+    global.fetch = vi.fn().mockRejectedValueOnce(new Error('network down'));
+    fireEvent.click(screen.getByRole('button', { name: 'Index My Bandcamp Storefront' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Network error while submitting/i)).toBeInTheDocument();
+    });
   });
 });

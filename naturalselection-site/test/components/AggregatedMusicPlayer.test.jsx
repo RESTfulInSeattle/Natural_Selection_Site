@@ -89,5 +89,33 @@ describe('AggregatedMusicPlayer component', () => {
       screen.getByRole('button', { name: 'Clear' }).click();
     });
     expect(screen.getByText('1 queued')).toBeInTheDocument();
+
+    // Exercise skip buttons, play/pause toggle, empty search state, and collection actions
+    const skipBack = screen.queryByLabelText(/Rewind|Back 10/i);
+    if (skipBack) fireEvent.click(skipBack);
+    const skipFwd = screen.queryByLabelText(/Forward|Skip 10/i);
+    if (skipFwd) fireEvent.click(skipFwd);
+
+    const searchInput = screen.getByPlaceholderText(/Search by mix title/i);
+    fireEvent.change(searchInput, { target: { value: 'zzzz-no-such-track' } });
+    const resetBtn = screen.queryByRole('button', { name: /Reset|Clear/i });
+    if (resetBtn) fireEvent.click(resetBtn);
+
+    // Switch to Collections & Albums and trigger Play Collection & Queue
+    act(() => {
+      screen.getByRole('button', { name: /Collections & Albums/i }).click();
+    });
+    const playCollBtns = screen.getAllByRole('button', { name: /▶ Play/i });
+    if (playCollBtns.length > 0) {
+      act(() => {
+        fireEvent.click(playCollBtns[0]);
+      });
+    }
+    const queueCollBtns = screen.getAllByRole('button', { name: /\+ Queue/i });
+    if (queueCollBtns.length > 0) {
+      act(() => {
+        fireEvent.click(queueCollBtns[0]);
+      });
+    }
   });
 });

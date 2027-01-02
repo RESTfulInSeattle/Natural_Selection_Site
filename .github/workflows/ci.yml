@@ -2,9 +2,9 @@ name: CI Quality Gate
 
 on:
   push:
-    branches: [ "main", "Antigravity_Agentic_Coding" ]
+    branches: [ "main", "Antigravity_Mac_Coding", "Antigravity_Agentic_Coding" ]
   pull_request:
-    branches: [ "main", "Antigravity_Agentic_Coding" ]
+    branches: [ "main", "Antigravity_Mac_Coding", "Antigravity_Agentic_Coding" ]
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Lint & Build Validation
+    name: Lint, Test Coverage & Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -45,6 +45,15 @@ jobs:
 
       - name: Run Tests with Coverage
         run: npm run test:coverage
+
+      - name: Upload Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: naturalselection-site/coverage/
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Run Next.js Build
         run: npm run build

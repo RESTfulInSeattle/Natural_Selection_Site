@@ -37,7 +37,7 @@ export default defineConfig({
     include: ['src/**/*.test.{js,jsx}', 'test/**/*.test.{js,jsx}'],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html', 'json-summary'],
+      reporter: ['text', 'html', 'json-summary', 'lcov'],
       include: ['src/**/*.{js,jsx}'],
       exclude: [
         'src/**/*.test.{js,jsx}',

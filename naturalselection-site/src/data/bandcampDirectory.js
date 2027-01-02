@@ -92,7 +92,8 @@ export function validateBandcampSubmission({
 
   let parsed;
   try {
-    parsed = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+    const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(rawUrl);
+    parsed = new URL(hasScheme ? rawUrl : `https://${rawUrl}`);
   } catch {
     return { valid: false, error: 'That does not look like a valid URL.' };
   }
