@@ -1983,5 +1983,122 @@ describe('playlistToCrate library', () => {
         url: 'https://bicep.bandcamp.com/track/glue',
       });
     });
+
+    it('covers YouTube/Discogs error branches, Bandcamp Friday dates, file import fallbacks, and resolvePlaylistToCrate for YouTube/Discogs', async () => {
+      // Bandcamp Friday date calculations: on Friday itself, before Friday, and December rollover
+      const onFriday = getBandcampFridayInfo(new Date('2026-05-01T12:00:00Z')); // May 1, 2026 is Friday
+      expect(onFriday.isToday).toBe(true);
+      expect(onFriday.daysUntil).toBe(0);
+
+      const decAfter = getBandcampFridayInfo(new Date('2026-12-10T12:00:00Z'));
+      expect(decAfter.isToday).toBe(false);
+      expect(decAfter.daysUntil).toBeGreaterThan(0);
+
+      // Direct support impact: regular day & empty tracks
+      const regularImpact = estimateDirectSupportImpact([], { isBandcampFriday: false });
+      expect(regularImpact.bandcampCount).toBe(0);
+      expect(regularImpact.sharePercent).toBe('82–85%');
+
+      // File import edge cases: empty, plain text, M3U filename fallback
+      expect(parseImportedTracklistFile('', 'empty.txt')).toEqual([]);
+      expect(parseImportedTracklistFile('Bicep - Glue\nKerri Chandler - Rain', 'notes.txt')).toEqual([
+        'Bicep - Glue',
+        'Kerri Chandler - Rain',
+      ]);
+      expect(parseImportedTracklistFile('#EXTM3U\n/Users/dj/Bicep - Glue.flac', 'bare.m3u')).toEqual([
+        'Bicep - Glue',
+      ]);
+
+      // YouTube error paths
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 404 });
+      await expect(
+        extractYouTubePlaylist(parsePlaylistUrl('https://www.youtube.com/watch?v=abc12345678'))
+      ).rejects.toThrow();
+
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 404, text: async () => '' });
+      await expect(
+        extractYouTubePlaylist(parsePlaylistUrl('https://www.youtube.com/playlist?list=PLabcdef123456'))
+      ).rejects.toThrow();
+
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: true, text: async () => '<html>no data</html>' });
+      await expect(
+        extractYouTubePlaylist(parsePlaylistUrl('https://www.youtube.com/playlist?list=PLabcdef123456'))
+      ).rejects.toThrow();
+
+      // Discogs master endpoint, per-track artists, and 404 / empty tracklist errors
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          title: 'Various Comp',
+          year: 1995,
+          artists: [{ name: 'Various' }],
+          images: [{ uri150: 'https://i.discogs.com/150.jpg' }],
+          tracklist: [
+            {
+              type_: 'track',
+              title: 'Inner Groove',
+              artists: [{ name: 'Larry Heard' }],
+              duration: '5:10',
+            },
+          ],
+        }),
+      });
+      const dgMaster = await extractDiscogsRelease(
+        parsePlaylistUrl('https://www.discogs.com/master/99999')
+      );
+      expect(dgMaster.tracks[0]).toMatchObject({
+        artist: 'Larry Heard',
+        title: 'Inner Groove',
+        durationMs: 310000,
+      });
+
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
+      await expect(
+        extractDiscogsRelease(parsePlaylistUrl('https://www.discogs.com/release/999'))
+      ).rejects.toThrow();
+
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ title: 'Empty', tracklist: [] }),
+      });
+      await expect(
+        extractDiscogsRelease(parsePlaylistUrl('https://www.discogs.com/release/999'))
+      ).rejects.toThrow();
+
+      // resolvePlaylistToCrate for YouTube & Discogs
+      clearPlaylistToCrateCache();
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        if (String(url).includes('youtube.com/oembed')) {
+          return {
+            ok: true,
+            json: async () => ({ title: 'Bicep - Glue', author_name: 'Bicep' }),
+          };
+        }
+        if (String(url).includes('api.discogs.com/releases/')) {
+          return {
+            ok: true,
+            json: async () => ({
+              title: 'Bicep',
+              artists: [{ name: 'Bicep' }],
+              labels: [{ name: 'Ninja Tune' }],
+              tracklist: [{ type_: 'track', title: 'Glue', duration: '4:29' }],
+            }),
+          };
+        }
+        return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+      });
+
+      const ytResolved = await resolvePlaylistToCrate({
+        url: 'https://youtu.be/abc12345678',
+        enrich: false,
+      });
+      expect(ytResolved.platform).toBe('youtube');
+
+      const dgResolved = await resolvePlaylistToCrate({
+        url: 'https://www.discogs.com/release/10801234',
+        enrich: false,
+      });
+      expect(dgResolved.platform).toBe('discogs');
+    });
   });
 });

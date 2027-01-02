@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PublishingCatalog from '@/components/PublishingCatalog';
 import { AudioProvider } from '@/context/AudioContext';
-import { publishingTracks } from '@/data/publishingTracks';
+import { publishingTracks, buildLicensingMailto } from '@/data/publishingTracks';
 
 describe('PublishingCatalog', () => {
   beforeEach(() => {
@@ -74,9 +74,7 @@ describe('PublishingCatalog', () => {
       </AudioProvider>
     );
 
-    const playSpy = vi
-      .spyOn(window.HTMLMediaElement.prototype, 'play')
-      .mockImplementation(() => Promise.resolve());
+    const playSpy = vi.spyOn(window.HTMLMediaElement.prototype, 'play');
 
     const listenBtn = screen.getByRole('button', {
       name: 'Listen to No Reason Why ft Moqita',
@@ -96,10 +94,28 @@ describe('PublishingCatalog', () => {
       screen.getByTitle('Natural Selection Publishing Versions on SoundCloud')
     ).toBeInTheDocument();
 
-    // Play All, Queue All, and seek slider keyboard/click interaction
+    // Play All, Queue All, pause toggle, download click, and seek slider interaction
     fireEvent.click(screen.getByRole('button', { name: /Play All/i }));
     fireEvent.click(screen.getByRole('button', { name: /\+ Queue All/i }));
+
+    // Clicking active track's button toggles pause/play
+    const pauseBtn = screen.getByRole('button', { name: /Pause No Reason Why ft Moqita/i });
+    fireEvent.click(pauseBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Listen to No Reason Why ft Moqita/i }));
+
     const slider = screen.getByRole('slider', { name: 'Seek No Reason Why ft Moqita' });
-    fireEvent.click(slider);
+    fireEvent.click(slider, { clientX: 50 });
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+
+    // Mood filter pills & fallback buildLicensingMailto coverage
+    fireEvent.click(screen.getByRole('button', { name: 'Uplifting & Warm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Soulful & Groove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ambient & Creative' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All Tracks' }));
+
+    const fallbackMailto = buildLicensingMailto({ mixTitle: 'Untitled Cue' });
+    expect(fallbackMailto).toContain(encodeURIComponent('Untitled Cue'));
+    expect(buildLicensingMailto({})).toContain(encodeURIComponent('Natural Selection Track'));
   });
 });

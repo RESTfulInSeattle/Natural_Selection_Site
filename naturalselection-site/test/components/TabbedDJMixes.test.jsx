@@ -62,7 +62,7 @@ describe('TabbedDJMixes & DJMixGrid components', () => {
       expect(screen.getByRole('button', { name: /Breaks/i })).toBeInTheDocument();
     });
 
-    act(() => {
+    await act(async () => {
       screen.getByRole('button', { name: /Play Drum & Bass Sets/i }).click();
       screen.getByRole('button', { name: /\+ Queue Drum & Bass/i }).click();
     });

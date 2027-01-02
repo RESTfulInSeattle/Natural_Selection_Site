@@ -531,4 +531,115 @@ describe('AudioContext & AudioProvider', () => {
 
     fetchSpy.mockRestore();
   });
+
+  it('handles shuffle navigation, repeat-all wraparound, prevTrack restart > 3s, play rejection, and queue edge cases', async () => {
+    function EdgeTester() {
+      const {
+        currentTrack,
+        queue,
+        queueIndex,
+        audioError,
+        playCollection,
+        nextTrack,
+        prevTrack,
+        toggleShuffle,
+        cycleRepeatMode,
+        moveQueueItem,
+        removeFromQueue,
+        playTrack,
+      } = useAudio();
+      const tracks = [
+        { id: 'e1', mixTitle: 'One', mp3Url: 'https://test.com/e1.mp3' },
+        { id: 'e2', mixTitle: 'Two', mp3Url: 'https://test.com/e2.mp3' },
+        { id: 'e3', mixTitle: 'Three', mp3Url: 'https://test.com/e3.mp3' },
+      ];
+      return (
+        <div>
+          <span data-testid="e-title">{currentTrack?.mixTitle || 'none'}</span>
+          <span data-testid="e-len">{queue.length}</span>
+          <span data-testid="e-idx">{queueIndex}</span>
+          <span data-testid="e-err">{audioError ? 'err' : 'ok'}</span>
+          <button onClick={() => playCollection(tracks, 0)}>Load 3</button>
+          <button onClick={() => playCollection([], 0)}>Load Empty</button>
+          <button onClick={() => nextTrack(true)}>Auto Next</button>
+          <button onClick={() => nextTrack(false)}>Manual Next</button>
+          <button onClick={() => prevTrack()}>Prev</button>
+          <button onClick={toggleShuffle}>Shuffle</button>
+          <button onClick={cycleRepeatMode}>Repeat</button>
+          <button onClick={() => moveQueueItem(-1, 5)}>Bad Move</button>
+          <button onClick={() => moveQueueItem(0, 2)}>Move Current</button>
+          <button onClick={() => removeFromQueue(0)}>Remove First</button>
+          <button onClick={() => playTrack(tracks[0])}>Play Direct</button>
+        </div>
+      );
+    }
+
+    const { container } = render(
+      <AudioProvider>
+        <EdgeTester />
+      </AudioProvider>
+    );
+    const audio = container.querySelector('audio');
+
+    // Empty collection & next/prev on empty queue are safe no-ops
+    act(() => {
+      screen.getByText('Load Empty').click();
+      screen.getByText('Manual Next').click();
+      screen.getByText('Prev').click();
+      screen.getByText('Bad Move').click();
+    });
+    expect(screen.getByTestId('e-len').textContent).toBe('0');
+
+    // Load 3 tracks, test prevTrack when currentTime > 3 restarts track instead of moving back
+    act(() => {
+      screen.getByText('Load 3').click();
+    });
+    Object.defineProperty(audio, 'currentTime', { value: 12, writable: true, configurable: true });
+    act(() => {
+      screen.getByText('Prev').click();
+    });
+    expect(screen.getByTestId('e-title').textContent).toBe('One');
+    expect(audio.currentTime).toBe(0);
+
+    // Enable repeat-all and wrap backwards from index 0 -> index 2, then forwards to 0
+    act(() => {
+      screen.getByText('Repeat').click(); // all
+    });
+    act(() => {
+      screen.getByText('Prev').click();
+    });
+    expect(screen.getByTestId('e-title').textContent).toBe('Three');
+
+    act(() => {
+      screen.getByText('Auto Next').click();
+    });
+    expect(screen.getByTestId('e-title').textContent).toBe('One');
+
+    // Shuffle nextTrack picks another index
+    act(() => {
+      screen.getByText('Shuffle').click();
+      screen.getByText('Manual Next').click();
+    });
+    expect(screen.getByTestId('e-len').textContent).toBe('3');
+
+    // Move current item & remove item
+    act(() => {
+      screen.getByText('Move Current').click();
+      screen.getByText('Remove First').click();
+    });
+    expect(screen.getByTestId('e-len').textContent).toBe('2');
+
+    // Rejected play() sets audioError gracefully
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const playSpy = vi
+      .spyOn(window.HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(new Error('NotAllowedError'));
+    await act(async () => {
+      screen.getByText('Play Direct').click();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('e-err').textContent).toBe('err');
+    playSpy.mockRestore();
+    errSpy.mockRestore();
+  });
 });

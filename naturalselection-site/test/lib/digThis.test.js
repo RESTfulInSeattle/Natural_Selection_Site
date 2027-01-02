@@ -668,5 +668,108 @@ describe('digThis library', () => {
       });
       expect(allVerifiedLinks.stores.some((s) => s.verified)).toBe(true);
     });
+
+    it('resolves digTrack by title+artist lookup without MBIDs, deduplicates labels, and falls back to Deezer media', async () => {
+      clearDigThisCache();
+      const mockFetch = vi.fn(async (url) => {
+        if (url.includes('/ws/2/recording/?query=')) {
+          return {
+            ok: true,
+            json: async () => ({
+              recordings: [
+                {
+                  id: 'rec-lookup-1',
+                  'artist-credit': [{ artist: { id: 'art-lookup-1' } }],
+                  releases: [{ id: 'rel-lookup-1', title: 'Looked Up EP' }],
+                  tags: [{ name: 'uk garage', count: 5 }],
+                },
+              ],
+            }),
+          };
+        }
+        if (url.includes('/ws/2/release/rel-lookup-1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              id: 'rel-lookup-1',
+              date: '2020-05-01',
+              'label-info': [
+                { label: { id: 'no-lbl', name: '[no label]' } },
+                { 'catalog-number': 'CAT01', label: { id: 'lbl-lookup-1', name: 'Hessle Audio' } },
+                { 'catalog-number': 'CAT01-DUP', label: { id: 'lbl-lookup-1', name: 'Hessle Audio' } },
+              ],
+              relations: [],
+            }),
+          };
+        }
+        if (url.includes('/ws/2/artist/art-lookup-1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              id: 'art-lookup-1',
+              name: 'Pearson Sound',
+              tags: [{ name: 'bass', count: 8 }, { name: 'techno', count: 4 }],
+              'release-groups': [
+                { id: 'rg-1', title: 'Wad', 'primary-type': 'Single', 'first-release-date': '2009' },
+              ],
+              aliases: [],
+              relations: [],
+            }),
+          };
+        }
+        if (url.includes('/ws/2/label/lbl-lookup-1')) {
+          return {
+            ok: true,
+            json: async () => ({
+              id: 'lbl-lookup-1',
+              name: 'Hessle Audio',
+              country: 'GB',
+              type: 'Original Production',
+              tags: [{ name: 'uk bass', count: 6 }],
+              releases: [
+                { id: 'r1', title: 'HES001', date: '2007-01-01', country: 'GB' },
+                { id: 'r2', title: 'HES001', date: '2007-01-01', country: 'GB' },
+                { id: '', title: '' },
+              ],
+              relations: [],
+            }),
+          };
+        }
+        if (url.includes('api.deezer.com/search')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: [
+                {
+                  id: 500,
+                  preview: 'https://cdn-preview.dzcdn.net/500.mp3',
+                  album: { cover_big: 'https://cdn-images.dzcdn.net/500.jpg' },
+                  artist: { id: 88, name: 'Pearson Sound' },
+                },
+              ],
+            }),
+          };
+        }
+        if (url.includes('api.deezer.com/track/500')) {
+          return { ok: true, json: async () => ({ id: 500, bpm: 132 }) };
+        }
+        if (url.includes('api.deezer.com/artist/88/related')) {
+          return { ok: true, json: async () => ({ data: [{ id: 89, name: 'Pangaea' }] }) };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      });
+
+      const res = await digTrack({ title: 'Wad', artist: 'Pearson Sound', fetchImpl: mockFetch });
+      expect(res.labels).toHaveLength(1);
+      expect(res.labels[0].name).toBe('Hessle Audio');
+      expect(res.labels[0].releases).toHaveLength(1);
+      expect(res.track.artworkUrl).toBe('https://cdn-images.dzcdn.net/500.jpg');
+      expect(res.track.previewUrl).toBe('https://cdn-preview.dzcdn.net/500.mp3');
+      expect(res.track.bpm).toBe(132);
+
+      // Title-only digTrack (no artist) exercises title-only MusicBrainz query branch
+      const titleOnly = await digTrack({ title: 'Wad', fetchImpl: mockFetch });
+      expect(titleOnly.track.title).toBe('Wad');
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import ClaytonAndFulcrumTabs from '@/components/ClaytonAndFulcrumTabs';
 import {
   CLAYTON_FULCRUM_MIXES_BASE_URL,
@@ -60,8 +60,10 @@ describe('Clayton & Fulcrum data and components', () => {
       expect(screen.getByText('Natural Selection - Episode 1 Bonus')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Play Episode 1 Sets/i }));
-    fireEvent.click(screen.getByRole('button', { name: /\+ Queue Episode 1/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Play Episode 1 Sets/i }));
+      fireEvent.click(screen.getByRole('button', { name: /\+ Queue Episode 1/i }));
+    });
   });
 
   it('builds properly encoded S3 URLs matching exact clayton-and-fulcrum-dj-mixes keys', () => {

@@ -48,4 +48,17 @@ describe('getDJEventPhotos library', () => {
     expect(gallery['weddings'].images).toEqual([]);
     expect(errorSpy).toHaveBeenCalled();
   });
+
+  it('skips non-image files and handles missing directories cleanly', () => {
+    vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+    const missing = getDJEventPhotos();
+    expect(missing.weddings.images).toEqual([]);
+    vi.restoreAllMocks();
+
+    vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    vi.spyOn(fs, 'readdirSync').mockReturnValue(['.DS_Store', 'notes.txt', 'dance-floor_01.WEBP']);
+    const filtered = getDJEventPhotos();
+    expect(filtered.weddings.images).toHaveLength(1);
+    expect(filtered.weddings.images[0].title).toBe('dance floor 01');
+  });
 });

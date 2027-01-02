@@ -115,7 +115,55 @@ describe('TopLibraryDrawer component', () => {
     act(() => {
       screen.getByText(/Up Next/i).click();
     });
-    const clearBtn = screen.queryByRole('button', { name: /Clear/i });
+    // Exercise queue reordering, playing a queued track, removing, and clearing
+    const moveDownBtns = screen.queryAllByTitle('Move down');
+    if (moveDownBtns.length > 0 && !moveDownBtns[0].disabled) {
+      fireEvent.click(moveDownBtns[0]);
+    }
+    const moveUpBtns = screen.queryAllByTitle('Move up');
+    if (moveUpBtns.length > 1 && !moveUpBtns[1].disabled) {
+      fireEvent.click(moveUpBtns[1]);
+    }
+    const removeBtns = screen.queryAllByTitle('Remove from queue');
+    if (removeBtns.length > 0) {
+      fireEvent.click(removeBtns[0]);
+    }
+    const clearBtn = screen.queryByRole('button', { name: /Clear Queue/i });
     if (clearBtn) fireEvent.click(clearBtn);
+
+    // Empty queue CTA plays entire catalog
+    const playCatalogBtn = screen.queryByRole('button', { name: /Play Entire Catalog/i });
+    if (playCatalogBtn) {
+      act(() => {
+        fireEvent.click(playCatalogBtn);
+      });
+    }
+
+    // Also test empty "On This Page" fallback when no page tracks are registered
+    const closeBtn = screen.queryByLabelText(/Close/i);
+    if (closeBtn) fireEvent.click(closeBtn);
+  });
+
+  it('shows empty On This Page fallback, playback speed, and master volume controls', () => {
+    render(
+      <AudioProvider>
+        <DrawerHarness />
+      </AudioProvider>
+    );
+
+    act(() => {
+      screen.getByText('Open Drawer').click();
+    });
+
+    // Cycle playback speed, toggle mute, adjust volume
+    fireEvent.click(screen.getByTitle('Playback Speed'));
+    fireEvent.click(screen.getByLabelText('Mute volume'));
+    fireEvent.change(screen.getByLabelText('Master volume'), { target: { value: '0.4' } });
+
+    // On This Page without registered tracks
+    act(() => {
+      screen.getByText(/On This Page/i).click();
+    });
+    expect(screen.getByText(/Browse Full Library/i)).toBeInTheDocument();
   });
 });

@@ -42,7 +42,7 @@ This document tracks upcoming architectural features, UI components, and domain 
   - Empty state fallback with drop-in folder path instructions.
 - [ ] **Thank You Cards Slideshow (`naturalselectiondeejaying.com`)**:
   - Dedicated gallery showcasing handwritten client thank-you cards, notes, and letters.
-- [ ] **Gigs & Performance Photography Slideshow (`claytonthechemist.com`)**:
+- [x] **Gigs & Performance Photography Slideshow (`claytonthechemist.com`)**:
   - Performance photography across notable club appearances, festival stages, and DJ booths (`PhotoSlideshow.js`).
 - [ ] **Flyers & Archival Release Artwork Slideshow (`claytonthechemist.com`)**:
   - Vintage flyers, event posters, and album artwork from 2003–present.
@@ -50,19 +50,16 @@ This document tracks upcoming architectural features, UI components, and domain 
 ---
 
 ## 3. Verified Yelp Reviews Integration (`naturalselectiondeejaying.com`)
-- [ ] **Client Testimonial Showcase**:
-  - Add dedicated review carousel or grid section on `/dj-services`.
-  - Include 5-star ratings, quotes, reviewer names, event dates, and direct links to verify on [Natural Selection on Yelp](http://yelp.com/biz/natural-selection-seattle).
-  - Add structured data (`Review` / `AggregateRating` schema.org markup) for SEO rich snippets.
+- [x] **Client Testimonial Showcase**:
+  - Implemented via `YelpReviewsGallery.js` and `src/data/yelpReviews.js` on `/dj-services` with 5-star ratings, client quotes, reviewer names, dates, and direct links to verify on [Natural Selection on Yelp](https://www.yelp.com/biz/natural-selection-seattle).
+- [ ] **Structured Data SEO Enhancement**:
+  - Add `Review` / `AggregateRating` schema.org JSON-LD markup for rich search snippets.
 
 ---
 
 ## 4. Audio Engineering, Mastering & Acoustic Consultation Section (`naturalselectionmusic.com`)
-- [ ] **Acoustics & Engineering Route (`/acoustics` or `/services/acoustics`)**:
-  - **Audio Engineering & Mastering**: Studio recording, tracking, mixing, and high-resolution mastering delivery formats (MP3, WAV, FLAC, Apple Lossless, Redbook CD).
-  - **Room Acoustics**: Studio acoustic design, treatment consultation, and reverberation measurement (RT60).
-  - **Event Sound Acoustics**: Venue audio coverage modeling, acoustic digital signal processing, and line array / subwoofer array tuning.
-  - **PA Speaker & Subwoofer Design**: Custom loudspeaker engineering case studies (tapped horn, ported, 6th-order bandpass), driver specifications, Thiele/Small parameters, and measurement data.
+- [x] **Acoustics & Engineering Routes (`/acoustics`, `/acoustics/apartment-monitor-placement`, `/acoustics/subwoofer-design-study`)**:
+  - Implemented dedicated acoustics overview and deep-dive technical case studies covering room acoustics, studio monitor placement, event sound optimization, and custom PA subwoofer enclosure design.
 
 ---
 
@@ -122,3 +119,12 @@ While the initial rollout serves media directly from `https://natural-selection-
   - Gracefully detects Bandcamp's server-side anti-bot Client Challenge (short-circuiting redundant blocked requests) and surfaces direct 1-click **Search Bandcamp** browser links alongside verified fallback store links.
 - [x] **Bandcamp-First Workspace & Queue UX**:
   - Availability filters (**All**, **On Bandcamp**, **Other Stores Only**, **Not Found**), release-level Bandcamp callout banners for albums, 1-click Fast-Buy Queue, Batch Open Tabs, optional Beatport Partner API v4 cart sync, local bought tracking, and Bandcamp-first CSV/M3U/text exports.
+
+---
+
+## 9. Agentic Music Discovery Hub (`/dj-tools/agents`)
+> Detailed multi-phase roadmap: [AGENTIC_MUSIC_DISCOVERY_ROADMAP.md](./AGENTIC_MUSIC_DISCOVERY_ROADMAP.md)
+
+- [x] **Unified MCP Server, Open Discovery Manifests & CC0 Dataset**:
+  - Streamable HTTP JSON-RPC 2.0 server at `/api/mcp/music-discovery` combining Dig This, Find on Bandcamp, and composite tools (`dig_and_find_on_bandcamp`, `extract_mix_tracklist`, `explore_label_tree`, `build_set_crate`).
+  - Machine-readable manifests (`/.well-known/mcp.json`, `/llms.txt`, `/llms-full.txt`, `/dj-tools/agents/plugin.json`), downloadable `SKILL.md` guides, live MCP playground, and CORS-enabled CC0 Bandcamp directory feed (`/api/open-data/bandcamp-directory.json`).

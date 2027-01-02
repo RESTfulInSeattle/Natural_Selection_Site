@@ -19,11 +19,15 @@ import { ThemeProvider } from '@/components/ThemeProvider';
 describe('App Router Pages and Layout', () => {
   describe('RootLayout', () => {
     it('renders RootLayout wrapping children in Providers', () => {
-      render(
-        <RootLayout>
-          <div data-testid="layout-child">Child Content</div>
-        </RootLayout>
-      );
+      const tree = RootLayout({
+        children: <div data-testid="layout-child">Child Content</div>,
+      });
+      expect(tree.type).toBe('html');
+      expect(tree.props.lang).toBe('en');
+      const [headEl, bodyEl] = tree.props.children;
+      expect(headEl.type).toBe('head');
+      expect(bodyEl.type).toBe('body');
+      render(bodyEl.props.children);
       expect(screen.getByTestId('layout-child')).toBeInTheDocument();
     });
   });

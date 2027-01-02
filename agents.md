@@ -98,6 +98,7 @@ The artist portfolio for Dave Clayton (Clayton The Chemist) — DJ and producer 
   * `src/data/claytonPhotos.js`: Artist photography catalog and Google Drive integration.
 * **Architecture Docs**: For in-depth technical documentation, refer to:
   * [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
+  * [`docs/TESTING_STRATEGY.md`](./docs/TESTING_STRATEGY.md)
   * [`docs/AUDIO_STREAMING.md`](./docs/AUDIO_STREAMING.md)
   * [`docs/CONTENT_GUIDE.md`](./docs/CONTENT_GUIDE.md)
   * [`docs/DEVELOPMENT_GUIDE.md`](./docs/DEVELOPMENT_GUIDE.md)
@@ -140,6 +141,14 @@ When working on tasks in this repository, follow these specifications:
 
 ---
 
+## Testing & Documentation Standards
+
+* **Coverage Gates**: All changes must pass `npm run test:coverage` (global thresholds: lines >= 90%, statements >= 85%, functions >= 80%, branches >= 80%) with 0 console/`act()` warnings. See [`docs/TESTING_STRATEGY.md`](./docs/TESTING_STRATEGY.md).
+* **Behavior-Driven Edge Cases**: Cover guard clauses, error responses, validation failures, and fallback branches alongside happy paths when adding or modifying modules.
+* **Single Source of Truth for Docs**: Keep architectural, testing, and roadmap documentation under `docs/` and linked from root `README.md` rather than duplicating guides inside `naturalselection-site/`.
+
+---
+
 ## Development Commands
 
 Development commands can be run from the repository root or within `naturalselection-site/`:
@@ -159,6 +168,9 @@ npm run test
 
 # Run tests with coverage thresholds
 npm run test:coverage
+
+# Run full CI quality gate locally (lint + test:coverage + production build)
+npm run verify
 
 # Build production bundle
 npm run build

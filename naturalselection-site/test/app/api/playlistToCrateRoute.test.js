@@ -153,6 +153,48 @@ describe('/api/dj-tools/playlist-to-crate routes', () => {
     expect(batchRes.status).toBe(200);
     const batchData = await batchRes.json();
     expect(batchData.summary.added).toBe(1);
+
+    // Invalid JSON, empty tracks, and 401/502 error propagation on Beatport cart route
+    const badJsonCart = await beatportCartPost(
+      new Request('http://localhost:3000/api/dj-tools/playlist-to-crate/beatport-cart', {
+        method: 'POST',
+        body: '{invalid',
+      })
+    );
+    expect(badJsonCart.status).toBe(400);
+
+    const emptyTracksCart = await beatportCartPost(
+      new Request('http://localhost:3000/api/dj-tools/playlist-to-crate/beatport-cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'batch-add', token: 'bp-token', tracks: [] }),
+      })
+    );
+    expect(emptyTracksCart.status).toBe(400);
+
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ detail: 'Unauthorized' }),
+    });
+    const unauthCart = await beatportCartPost(
+      new Request('http://localhost:3000/api/dj-tools/playlist-to-crate/beatport-cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'list-carts', token: 'expired-token' }),
+      })
+    );
+    expect(unauthCart.status).toBe(401);
+
+    global.fetch = vi.fn().mockRejectedValueOnce(new Error('network timeout'));
+    const errCart = await beatportCartPost(
+      new Request('http://localhost:3000/api/dj-tools/playlist-to-crate/beatport-cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'list-carts', token: 'bp-token' }),
+      })
+    );
+    expect(errCart.status).toBe(502);
   });
 
   it('redirects legacy /dj-tools/playlist-to-crate page to /dj-tools/find-on-bandcamp preserving url param', async () => {

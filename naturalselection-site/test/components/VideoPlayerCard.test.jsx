@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import VideoPlayerCard from '@/components/VideoPlayerCard';
 import ClaytonVideos from '@/components/ClaytonVideos';
 import { AudioProvider } from '@/context/AudioContext';
@@ -80,16 +80,22 @@ describe('VideoPlayerCard, ClaytonVideos & CloudFront edge download URLs', () =>
 
     const videoEl = container.querySelector('video');
     expect(videoEl).not.toBeNull();
-    fireEvent.play(videoEl);
-    fireEvent.ended(videoEl);
+    await act(async () => {
+      fireEvent.play(videoEl);
+      fireEvent.ended(videoEl);
+    });
 
     const downloadLink = screen.getByRole('link', { name: /Download Video/i });
     expect(downloadLink.getAttribute('href')).toContain('download=1');
-    fireEvent.click(downloadLink);
+    await act(async () => {
+      fireEvent.click(downloadLink);
+    });
 
-    expect(events.some((e) => e.action === 'play' && e.trackId === 'videos-live-club-set')).toBe(
-      true
-    );
+    await waitFor(() => {
+      expect(events.some((e) => e.action === 'play' && e.trackId === 'videos-live-club-set')).toBe(
+        true
+      );
+    });
 
     // Null guard check
     const { container: emptyContainer } = render(<VideoPlayerCard video={null} />);
