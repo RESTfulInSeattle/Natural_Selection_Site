@@ -156,10 +156,10 @@ describe('NavbarTransport component', () => {
 
     const { container } = render(<NavbarTransport />);
 
-    // Check title, artist, genre, live listeners
+    // Check title, artist, genre (listener count badge intentionally omitted from navbar)
     expect(screen.getByText('Long Journey Mix')).toBeInTheDocument();
     expect(screen.getByText('Drum & Bass')).toBeInTheDocument();
-    expect(screen.getByLabelText('3 listening now')).toBeInTheDocument();
+    expect(screen.queryByLabelText('3 listening now')).not.toBeInTheDocument();
 
     // Timestamp with hour format
     expect(screen.getByText('1:01:05')).toBeInTheDocument();
