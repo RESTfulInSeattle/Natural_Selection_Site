@@ -1,13 +1,13 @@
 // Centralized DJ mix data for Clayton The Chemist artist page
 // Hosted in AWS S3 bucket: natural-selection-media (us-west-2)
 
-import { MEDIA_BASE_URL } from './mediaConfig';
+import { MEDIA_BASE_URL, buildEdgeDownloadUrl, sanitizeDownloadFilename } from './mediaConfig';
 
 export const CLAYTON_MIXES_BASE_URL =
   'https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com';
 
 /**
- * Helper to build properly encoded S3 URLs for a mix's MP3 and artwork
+ * Helper to build properly encoded S3 URLs for a mix's MP3, artwork, and optional waveform
  * under `clayton-the-chemist/dj-mixes/<folder>/` (or a custom bucket/prefix).
  */
 export function buildMixUrls(folderName, mixName, options = {}) {
@@ -16,6 +16,7 @@ export function buildMixUrls(folderName, mixName, options = {}) {
   const artworkPrefix = options.artworkPrefix || 'Clayton the Chemist';
   const mp3Name = options.mp3Name || `${mp3Prefix} - ${mixName}.mp3`;
   const artworkName = options.artworkName || `${artworkPrefix} - ${mixName}.${artworkExt}`;
+  const waveformName = options.waveformName || 'waveform.json';
   const baseUrl = (options.baseUrl || MEDIA_BASE_URL).replace(/\/$/, '');
   const basePrefix = options.basePrefix !== undefined ? options.basePrefix : 'clayton-the-chemist/dj-mixes';
   const encodedPrefix = basePrefix
@@ -24,10 +25,19 @@ export function buildMixUrls(folderName, mixName, options = {}) {
   const encodedFolder = encodeURIComponent(folderName);
   const encodedMp3 = encodeURIComponent(mp3Name);
   const encodedArtwork = encodeURIComponent(artworkName);
+  const mp3Url = `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodedMp3}`;
+  const downloadFilename = sanitizeDownloadFilename(
+    options.downloadFilename || `Clayton The Chemist - ${mixName}.mp3`,
+    'mp3'
+  );
   return {
-    mp3Url: `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
+    mp3Url,
     artworkUrl: `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodedArtwork}`,
-    downloadUrl: `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodedMp3}`,
+    downloadUrl: buildEdgeDownloadUrl(mp3Url, downloadFilename),
+    downloadFilename,
+    ...(options.hasWaveform
+      ? { waveformUrl: `${baseUrl}/${encodedPrefix}${encodedFolder}/${encodeURIComponent(waveformName)}` }
+      : {}),
   };
 }
 

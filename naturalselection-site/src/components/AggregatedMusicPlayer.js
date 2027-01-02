@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
@@ -8,7 +8,10 @@ import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import VideoPlayerCard from './VideoPlayerCard';
-import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
+import WaveformScrubber from './WaveformScrubber';
+import MixTracklist from './MixTracklist';
+import { getTrackDownloadProps } from '@/data/mediaConfig';
+import { formatMixTime, normalizeCuePoints } from '@/lib/mixPlayerUtils';
 import {
   buildSourceCategories,
   allCatalogTracks,
@@ -63,6 +66,7 @@ export default function AggregatedMusicPlayer() {
     prevTrack,
     togglePlayPause,
     seek,
+    seekToCue,
     skip,
     setVolume,
     toggleMute,
@@ -90,7 +94,6 @@ export default function AggregatedMusicPlayer() {
   const [genreFilter, setGenreFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('tracks'); // 'tracks' | 'collections'
-  const progressBarRef = useRef(null);
 
   const genres = useMemo(
     () => getCatalogGenres(sourceFilter, catalogTracks),
@@ -129,23 +132,27 @@ export default function AggregatedMusicPlayer() {
     });
   }, [registerPageTracks, catalogTracks]);
 
-  const formatTime = useCallback((timeInSeconds) => {
-    if (isNaN(timeInSeconds) || timeInSeconds === null) return '0:00';
-    const hours = Math.floor(timeInSeconds / 3600);
-    const minutes = Math.floor((timeInSeconds % 3600) / 60);
-    const seconds = Math.floor(timeInSeconds % 60);
-    if (hours > 0) {
-      return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-    }
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  }, []);
+  const currentTrackCues = useMemo(
+    () => normalizeCuePoints(currentTrack?.cuePoints || currentTrack?.tracklist),
+    [currentTrack]
+  );
 
-  const handleSeek = (e) => {
-    if (!progressBarRef.current || !duration) return;
-    const rect = progressBarRef.current.getBoundingClientRect();
-    const clickX = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-    seek((clickX / rect.width) * duration);
-  };
+  const currentDownloadProps = useMemo(
+    () => getTrackDownloadProps(currentTrack),
+    [currentTrack]
+  );
+
+  const handleCurrentCueSelect = useCallback(
+    (cue) => {
+      if (!cue || !currentTrack) return;
+      if (seekToCue) {
+        seekToCue(currentTrack, cue.time);
+      } else {
+        seek(cue.time);
+      }
+    },
+    [currentTrack, seek, seekToCue]
+  );
 
   const handleShufflePlay = () => {
     if (filteredTracks.length === 0) return;
@@ -165,8 +172,6 @@ export default function AggregatedMusicPlayer() {
     const key = getTrackAnalyticsId(track);
     return key ? playCounts[key] || 0 : 0;
   }, [getPlayCount, playCounts]);
-
-  const progressPercent = duration ? (currentTime / duration) * 100 : 0;
 
   return (
     <div className="space-y-8">
@@ -233,17 +238,15 @@ export default function AggregatedMusicPlayer() {
                       View Source Page →
                     </Link>
                   )}
-                  {currentTrack.downloadUrl && (
+                  {currentDownloadProps.available && (
                     <a
-                      href={buildEdgeDownloadUrl(
-                        currentTrack.downloadUrl,
-                        `${currentTrack.mixTitle}.mp3`
-                      )}
+                      href={currentDownloadProps.href}
                       onClick={() => trackDownload?.(currentTrack)}
-                      download={`${currentTrack.mixTitle}.mp3`}
+                      download={currentDownloadProps.download}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 rounded-xl text-xs font-semibold brand-btn-glass"
+                      title={`Download ${currentDownloadProps.filename}`}
                     >
                       ⬇ Free Download
                     </a>
@@ -251,26 +254,23 @@ export default function AggregatedMusicPlayer() {
                 </div>
               </div>
 
-              {/* Scrubber */}
+              {/* Interactive Waveform / Master Scrubber */}
               <div>
-                <div
-                  ref={progressBarRef}
-                  onClick={handleSeek}
-                  className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2.5 cursor-pointer relative overflow-hidden"
-                  role="slider"
-                  aria-label="Master playback scrubber"
-                  aria-valuemin="0"
-                  aria-valuemax={duration || 0}
-                  aria-valuenow={currentTime}
-                >
-                  <div
-                    className="brand-progress-fill h-full rounded-full transition-all duration-75"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
+                <WaveformScrubber
+                  waveformUrl={currentTrack.waveformUrl}
+                  waveformPeaks={currentTrack.waveformPeaks}
+                  waveformSeed={currentTrack.id || currentTrack.mp3Url || currentTrack.mixTitle}
+                  cuePoints={currentTrackCues}
+                  currentTime={currentTime}
+                  duration={duration}
+                  isCurrent
+                  onSeek={seek}
+                  onCueSelect={handleCurrentCueSelect}
+                  ariaLabel="Master playback scrubber"
+                />
                 <div className="flex justify-between text-xs font-mono theme-muted mt-1.5">
-                  <span>{formatTime(currentTime)}</span>
-                  <span>{formatTime(duration)}</span>
+                  <span>{formatMixTime(currentTime)}</span>
+                  <span>{formatMixTime(duration)}</span>
                 </div>
               </div>
 
@@ -360,6 +360,17 @@ export default function AggregatedMusicPlayer() {
                   </div>
                 </div>
               </div>
+
+              {currentTrackCues.length > 0 && (
+                <MixTracklist
+                  cuePoints={currentTrackCues}
+                  currentTime={currentTime}
+                  isCurrent
+                  isPlaying={isPlaying}
+                  onSelectCue={handleCurrentCueSelect}
+                  defaultExpanded
+                />
+              )}
 
               {currentTrack.externalLinks && (
                 <div className="pt-2 border-t border-slate-200/70 dark:border-white/10">
@@ -590,23 +601,24 @@ export default function AggregatedMusicPlayer() {
                         >
                           + Queue
                         </button>
-                        {track.downloadUrl && (
-                          <a
-                            href={buildEdgeDownloadUrl(
-                              track.downloadUrl,
-                              `${track.mixTitle}.mp3`
-                            )}
-                            onClick={() => trackDownload?.(track)}
-                            download={`${track.mixTitle}.mp3`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 rounded-xl theme-card-subtle theme-muted hover:theme-heading"
-                            title="Free Download (MP3)"
-                            aria-label={`Download ${track.mixTitle}`}
-                          >
-                            ⬇
-                          </a>
-                        )}
+                        {(() => {
+                          const dl = getTrackDownloadProps(track);
+                          if (!dl.available) return null;
+                          return (
+                            <a
+                              href={dl.href}
+                              onClick={() => trackDownload?.(track)}
+                              download={dl.download}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded-xl theme-card-subtle theme-muted hover:theme-heading"
+                              title={`Download ${dl.filename}`}
+                              aria-label={`Download ${track.mixTitle}`}
+                            >
+                              ⬇
+                            </a>
+                          );
+                        })()}
                       </div>
                     </div>
                   );

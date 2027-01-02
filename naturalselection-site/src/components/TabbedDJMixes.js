@@ -132,6 +132,12 @@ export default function TabbedDJMixes() {
               mp3Url={mix.mp3Url}
               artworkUrl={mix.artworkUrl}
               downloadUrl={mix.downloadUrl}
+              downloadFilename={mix.downloadFilename}
+              downloadable={mix.downloadable}
+              waveformUrl={mix.waveformUrl}
+              waveformPeaks={mix.waveformPeaks}
+              cuePoints={mix.cuePoints}
+              tracklist={mix.tracklist}
               description={mix.description}
               genre={mix.genre || activeTab}
               sourceSection={mix.sourceSection}

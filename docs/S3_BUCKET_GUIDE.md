@@ -237,7 +237,22 @@ Configure this on the bucket so browsers can fetch `waveform.json`, read `Conten
 ffmpeg -i input.wav -codec:a libmp3lame -b:a 320k -ar 44100 -id3v2_version 3 output.mp3
 ```
 
-### 6.2 Migrate Legacy Mixes from `clayton-the-chemist-dj-mixes`
+### 6.2 Generate Pre-Computed Waveforms (`waveform.json`)
+Use the bundled Node.js script (requires `ffmpeg` on `PATH`) to generate a lightweight `waveform.json` matching Section 4.3 (`{ version: 1, duration, bins, peaks }`):
+
+```bash
+node scripts/generate-waveform.mjs ./audio.mp3 ./waveform.json --bins=240
+
+# Upload alongside audio.mp3 with JSON content type and caching
+aws s3 cp ./waveform.json \
+  "s3://natural-selection-media/dj-services/natural-selection-disco/waveform.json" \
+  --content-type "application/json" \
+  --cache-control "public, max-age=3600"
+```
+
+Then enable `hasWaveform: true` (or set `waveformUrl`) on the track entry in `src/data/` or custom catalog metadata so `WaveformScrubber.js` renders the interactive SVG waveform automatically.
+
+### 6.3 Migrate Legacy Mixes from `clayton-the-chemist-dj-mixes`
 Once `natural-selection-media` is created, copy and normalize the 7 existing DJ mixes into the new canonical hierarchy:
 
 ```bash
@@ -251,7 +266,7 @@ aws s3 cp "s3://clayton-the-chemist-dj-mixes/Just Do You/Clayton the Chemist - J
   --cache-control "public, max-age=31536000, immutable"
 ```
 
-### 6.3 Upload New Media with Proper Cache Headers via AWS CLI
+### 6.4 Upload New Media with Proper Cache Headers via AWS CLI
 ```bash
 # Upload an album folder
 aws s3 sync ./the-soul-purpose/ s3://natural-selection-media/music/albums/the-soul-purpose/ \
@@ -264,7 +279,7 @@ aws s3 sync ./dj-services-mixes/ s3://natural-selection-media/dj-services/sample
   --cache-control "public, max-age=86400"
 ```
 
-### 6.4 Verify HTTP 206 Byte-Range Seeking & CORS
+### 6.5 Verify HTTP 206 Byte-Range Seeking & CORS
 ```bash
 curl -I -H "Origin: https://naturalselectionmusic.com" -H "Range: bytes=0-1023" \
   "https://media.naturalselectionmusic.com/dj-services/sample-mixes/natural-selection-disco/audio.mp3"

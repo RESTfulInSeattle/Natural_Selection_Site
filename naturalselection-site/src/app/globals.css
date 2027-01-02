@@ -432,3 +432,36 @@ body {
   margin: 1rem 0;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
+
+/* Smooth scrolling marquee for overflowing track titles in the navbar player */
+@keyframes navbar-marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  85%,
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.navbar-marquee-viewport {
+  mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
+}
+
+.navbar-marquee-track {
+  animation: navbar-marquee var(--marquee-duration, 12s) linear infinite;
+  will-change: transform;
+}
+
+.group:hover .navbar-marquee-track,
+.group:focus-visible .navbar-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar-marquee-track {
+    animation: none;
+  }
+}

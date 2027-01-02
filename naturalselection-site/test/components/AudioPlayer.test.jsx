@@ -211,4 +211,46 @@ describe('AudioPlayer card component', () => {
 
     expect(screen.getByText('🎧')).toBeInTheDocument();
   });
+
+  it('renders waveform, timestamped tracklist, clean download filename, and seeks to cue points', () => {
+    const { container } = render(
+      <AudioProvider>
+        <AudioPlayer
+          {...sampleMix}
+          mp3Url="https://media.naturalselectionmusic.com/clayton-the-chemist/dj-mixes/deep-grooves/audio.mp3"
+          downloadUrl="https://media.naturalselectionmusic.com/clayton-the-chemist/dj-mixes/deep-grooves/audio.mp3"
+          downloadFilename="Clayton The Chemist - Deep Grooves.mp3"
+          waveformPeaks={{ duration: 1800, peaks: [0.2, 0.5, 0.9, 0.6, 0.3] }}
+          cuePoints={[
+            { time: 0, title: 'Warm Up' },
+            { time: 600, artist: 'Artist X', title: 'Peak Groove' },
+          ]}
+        />
+      </AudioProvider>
+    );
+
+    expect(screen.getByTestId('waveform-bars')).toBeInTheDocument();
+
+    // Standardized clean download trigger
+    const downloadLink = screen.getByRole('link', { name: 'Download Deep Grooves' });
+    expect(downloadLink).toHaveAttribute('download', 'Clayton The Chemist - Deep Grooves.mp3');
+    expect(downloadLink).toHaveAttribute(
+      'href',
+      'https://media.naturalselectionmusic.com/clayton-the-chemist/dj-mixes/deep-grooves/audio.mp3?download=1&filename=Clayton%20The%20Chemist%20-%20Deep%20Grooves.mp3'
+    );
+
+    // Expand tracklist and click cue point before track is active
+    fireEvent.click(screen.getByRole('button', { name: /Tracklist & Cue Points/i }));
+    fireEvent.click(screen.getByRole('listitem', { name: /Seek to 10:00/i }));
+
+    // Simulate metadata load so pending seek applies
+    const audio = container.querySelector('audio');
+    Object.defineProperty(audio, 'duration', { value: 1800, configurable: true });
+    act(() => {
+      audio.dispatchEvent(new Event('loadedmetadata'));
+    });
+
+    expect(audio.currentTime).toBe(600);
+    expect(screen.getByTestId('active-cue-badge')).toHaveTextContent('Peak Groove');
+  });
 });

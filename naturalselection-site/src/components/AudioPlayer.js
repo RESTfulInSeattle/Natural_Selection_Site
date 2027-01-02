@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
-import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
+import { getTrackDownloadProps } from '@/data/mediaConfig';
+import { formatMixTime, normalizeCuePoints } from '@/lib/mixPlayerUtils';
+import WaveformScrubber from './WaveformScrubber';
+import MixTracklist from './MixTracklist';
 
 export function AudioPlayer({
   id,
@@ -13,6 +16,12 @@ export function AudioPlayer({
   mp3Url,
   artworkUrl,
   downloadUrl,
+  downloadFilename,
+  downloadable = true,
+  waveformUrl,
+  waveformPeaks,
+  cuePoints,
+  tracklist,
   description,
   genre,
   sourceSection,
@@ -36,6 +45,7 @@ export function AudioPlayer({
     addToQueue,
     togglePlayPause,
     seek,
+    seekToCue,
     skip,
     setVolume,
     toggleMute,
@@ -46,9 +56,6 @@ export function AudioPlayer({
   } = useAudio();
 
   const [artworkError, setArtworkError] = useState(false);
-  const [hoverTime, setHoverTime] = useState(null);
-  const [hoverPosition, setHoverPosition] = useState(0);
-  const progressBarRef = useRef(null);
 
   // Check if this specific card represents the currently active global track
   const isCurrent = currentTrack && (currentTrack.mp3Url === mp3Url || (id && currentTrack.id === id));
@@ -58,6 +65,11 @@ export function AudioPlayer({
   const cardCurrentTime = isCurrent ? currentTime : 0;
   const cardDuration = isCurrent ? duration : 0;
 
+  const normalizedCues = useMemo(
+    () => normalizeCuePoints(cuePoints || tracklist),
+    [cuePoints, tracklist]
+  );
+
   const trackPayload = {
     id: id || mixTitle,
     mixTitle,
@@ -65,6 +77,11 @@ export function AudioPlayer({
     mp3Url,
     artworkUrl,
     downloadUrl,
+    downloadFilename,
+    downloadable,
+    waveformUrl,
+    waveformPeaks,
+    cuePoints: normalizedCues.length > 0 ? normalizedCues : undefined,
     description,
     genre,
     sourceSection,
@@ -72,6 +89,8 @@ export function AudioPlayer({
     sourceRoute,
     collectionTitle,
   };
+
+  const downloadProps = getTrackDownloadProps(trackPayload);
 
   const handlePlayToggle = () => {
     if (isCurrent) {
@@ -82,33 +101,29 @@ export function AudioPlayer({
     }
   };
 
-  const handleSeek = (e) => {
-    if (!progressBarRef.current) return;
-    const rect = progressBarRef.current.getBoundingClientRect();
-    const clickX = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-
+  const handleScrubberSeek = (seekTime) => {
     if (!isCurrent) {
-      playTrack(trackPayload, collectionTracks || null);
+      if (seekToCue) {
+        seekToCue(trackPayload, seekTime, collectionTracks || null);
+      } else {
+        playTrack(trackPayload, collectionTracks || null);
+      }
+      if (onPlay) onPlay();
       return;
     }
+    seek(seekTime);
+  };
 
-    if (duration > 0) {
-      const seekTime = (clickX / rect.width) * duration;
-      seek(seekTime);
+  const handleCueSelect = (cue) => {
+    if (!cue) return;
+    if (seekToCue) {
+      seekToCue(trackPayload, cue.time, collectionTracks || null);
+    } else if (isCurrent) {
+      seek(cue.time);
+    } else {
+      playTrack(trackPayload, collectionTracks || null);
     }
-  };
-
-  const handleMouseMove = (e) => {
-    if (!progressBarRef.current || !cardDuration) return;
-    const rect = progressBarRef.current.getBoundingClientRect();
-    const moveX = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-    const time = (moveX / rect.width) * cardDuration;
-    setHoverTime(time);
-    setHoverPosition(moveX);
-  };
-
-  const handleMouseLeave = () => {
-    setHoverTime(null);
+    if (!isCurrent && onPlay) onPlay();
   };
 
   const handleSkip = (seconds) => {
@@ -116,17 +131,6 @@ export function AudioPlayer({
       skip(seconds);
     }
   };
-
-  const formatTime = useCallback((timeInSeconds) => {
-    if (isNaN(timeInSeconds) || timeInSeconds === null) return '0:00';
-    const hours = Math.floor(timeInSeconds / 3600);
-    const minutes = Math.floor((timeInSeconds % 3600) / 60);
-    const seconds = Math.floor(timeInSeconds % 60);
-    if (hours > 0) {
-      return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-    }
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  }, []);
 
   const handleVolumeChange = (e) => {
     const newVolume = parseFloat(e.target.value);
@@ -139,7 +143,6 @@ export function AudioPlayer({
     setPlaybackRate(speeds[nextIndex]);
   };
 
-  const progressPercent = cardDuration ? (cardCurrentTime / cardDuration) * 100 : 0;
   const trackKey = getTrackAnalyticsId({ id, mp3Url });
   const trackPlayCount = getPlayCount ? getPlayCount({ id, mp3Url }) : (trackKey ? playCounts[trackKey] || 0 : 0);
 
@@ -221,19 +224,22 @@ export function AudioPlayer({
                   + Queue
                 </button>
               )}
-              <a
-                href={buildEdgeDownloadUrl(downloadUrl || mp3Url, `${mixTitle}.mp3`)}
-                onClick={() => trackDownload?.(trackPayload)}
-                download={`${mixTitle}.mp3`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 rounded-lg transition-colors duration-150"
-                title="Download Mix (MP3)"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-              </a>
+              {downloadProps.available && (
+                <a
+                  href={downloadProps.href}
+                  onClick={() => trackDownload?.(trackPayload)}
+                  download={downloadProps.download}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 rounded-lg transition-colors duration-150"
+                  title={`Download ${downloadProps.filename}`}
+                  aria-label={`Download ${mixTitle}`}
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                </a>
+              )}
             </div>
           </div>
 
@@ -253,33 +259,24 @@ export function AudioPlayer({
 
       {/* Controls & Progress Section */}
       <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-800">
-        {/* Timeline Scrubber */}
-        <div className="relative mb-2">
-          <div
-            ref={progressBarRef}
-            onClick={handleSeek}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-            className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2.5 cursor-pointer relative group overflow-hidden"
-          >
-            {/* Progress Fill */}
-            <div
-              className="brand-progress-fill h-full rounded-full transition-all duration-75 relative"
-              style={{ width: `${progressPercent}%` }}
-            >
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            </div>
-          </div>
-
-          {/* Hover time tooltip */}
-          {hoverTime !== null && isCurrent && (
-            <div
-              className="absolute -top-7 transform -translate-x-1/2 bg-slate-900 text-white text-xs px-2 py-0.5 rounded shadow pointer-events-none font-mono"
-              style={{ left: `${hoverPosition}px` }}
-            >
-              {formatTime(hoverTime)}
-            </div>
-          )}
+        {/* Interactive Waveform / Timeline Scrubber */}
+        <div className="mb-2">
+          <WaveformScrubber
+            waveformUrl={waveformUrl}
+            waveformPeaks={waveformPeaks}
+            waveformSeed={id || mp3Url || mixTitle}
+            cuePoints={normalizedCues}
+            currentTime={cardCurrentTime}
+            duration={cardDuration}
+            isCurrent={isCurrent}
+            onSeek={handleScrubberSeek}
+            onCueSelect={handleCueSelect}
+            onStartPlayback={() => {
+              playTrack(trackPayload, collectionTracks || null);
+              if (onPlay) onPlay();
+            }}
+            ariaLabel={`Playback scrubber for ${mixTitle}`}
+          />
         </div>
 
         {/* Transport buttons & Time */}
@@ -332,9 +329,9 @@ export function AudioPlayer({
 
             {/* Current / Total Time */}
             <div className="text-xs sm:text-sm font-mono ml-2 whitespace-nowrap theme-muted">
-              <span className="theme-heading font-semibold">{formatTime(cardCurrentTime)}</span>
+              <span className="theme-heading font-semibold">{formatMixTime(cardCurrentTime)}</span>
               <span className="mx-1 opacity-50">/</span>
-              <span>{formatTime(cardDuration)}</span>
+              <span>{formatMixTime(cardDuration)}</span>
             </div>
           </div>
 
@@ -380,6 +377,17 @@ export function AudioPlayer({
             </div>
           </div>
         </div>
+
+        {/* Interactive Timestamped Tracklist & Cue Points */}
+        {normalizedCues.length > 0 && (
+          <MixTracklist
+            cuePoints={normalizedCues}
+            currentTime={cardCurrentTime}
+            isCurrent={isCurrent}
+            isPlaying={cardPlaying}
+            onSelectCue={handleCueSelect}
+          />
+        )}
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, getTrackAnalyticsId } from '@/lib/audioStats';
-import { buildEdgeDownloadUrl } from '@/data/mediaConfig';
+import { getTrackDownloadProps } from '@/data/mediaConfig';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
 import { SoundCloudPlayer, SpotifyPlayer, AppleMusicPlayer } from './MusicPlayers';
 
@@ -145,22 +145,26 @@ export default function AlbumPlayerCard({ collection }) {
                   >
                     + Queue
                   </button>
-                  {track.downloadUrl && (
-                    <a
-                      href={buildEdgeDownloadUrl(track.downloadUrl, `${track.mixTitle}.mp3`)}
-                      onClick={() => trackDownload?.(track)}
-                      download={`${track.mixTitle}.mp3`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-1.5 rounded-lg theme-muted hover:theme-heading hover:bg-slate-900/5 dark:hover:bg-white/10"
-                      title="Free Download (MP3)"
-                      aria-label={`Download ${track.mixTitle}`}
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                      </svg>
-                    </a>
-                  )}
+                  {(() => {
+                    const dl = getTrackDownloadProps(track);
+                    if (!dl.available) return null;
+                    return (
+                      <a
+                        href={dl.href}
+                        onClick={() => trackDownload?.(track)}
+                        download={dl.download}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-1.5 rounded-lg theme-muted hover:theme-heading hover:bg-slate-900/5 dark:hover:bg-white/10"
+                        title={`Download ${dl.filename}`}
+                        aria-label={`Download ${track.mixTitle}`}
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                      </a>
+                    );
+                  })()}
                 </div>
               </div>
             );

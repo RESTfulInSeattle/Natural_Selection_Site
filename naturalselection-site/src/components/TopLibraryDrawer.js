@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { SHOW_PLAY_COUNTS, formatPlayCount, formatListenerLabel, getTrackAnalyticsId } from '@/lib/audioStats';
 import StreamingPlatformLinks from './StreamingPlatformLinks';
+import { getTrackDownloadProps } from '@/data/mediaConfig';
 import {
   allCatalogTracks,
   allCatalogCollections,
@@ -349,20 +350,24 @@ export default function TopLibraryDrawer() {
                           >
                             + Queue
                           </button>
-                          {track.downloadUrl && (
-                            <a
-                              href={track.downloadUrl}
-                              onClick={() => trackDownload?.(track)}
-                              download={`${track.mixTitle}.mp3`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="p-1.5 rounded-lg theme-muted hover:theme-heading"
-                              title="Free Download"
-                              aria-label={`Download ${track.mixTitle}`}
-                            >
-                              ⬇
-                            </a>
-                          )}
+                          {(() => {
+                            const dl = getTrackDownloadProps(track);
+                            if (!dl.available) return null;
+                            return (
+                              <a
+                                href={dl.href}
+                                onClick={() => trackDownload?.(track)}
+                                download={dl.download}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg theme-muted hover:theme-heading"
+                                title={`Download ${dl.filename}`}
+                                aria-label={`Download ${track.mixTitle}`}
+                              >
+                                ⬇
+                              </a>
+                            );
+                          })()}
                         </div>
                       </div>
                     );

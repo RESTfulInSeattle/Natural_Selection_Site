@@ -1,11 +1,10 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
 import { allCatalogTracks } from '@/data/mediaCatalog';
-import { formatCompactCount } from '@/lib/audioStats';
 
 export default function NavbarTransport() {
   const {
@@ -19,7 +18,6 @@ export default function NavbarTransport() {
     audioError,
     queue = [],
     isLibraryOpen = false,
-    activeListeners = 0,
     catalogTracks = allCatalogTracks,
     setLibraryOpen,
     playCollection,
@@ -33,6 +31,39 @@ export default function NavbarTransport() {
   } = useAudio();
 
   const progressBarRef = useRef(null);
+  const titleViewportRef = useRef(null);
+  const titleTextRef = useRef(null);
+  const [shouldScrollTitle, setShouldScrollTitle] = useState(false);
+
+  const trackTitle = currentTrack?.mixTitle || '';
+
+  useEffect(() => {
+    if (!trackTitle) return undefined;
+
+    const checkOverflow = () => {
+      const viewport = titleViewportRef.current;
+      const textEl = titleTextRef.current;
+      if (!viewport || !textEl) return;
+      const overflowing = textEl.scrollWidth > viewport.clientWidth + 2;
+      setShouldScrollTitle(overflowing);
+    };
+
+    checkOverflow();
+
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined' && titleViewportRef.current) {
+      resizeObserver = new ResizeObserver(checkOverflow);
+      resizeObserver.observe(titleViewportRef.current);
+    }
+    window.addEventListener('resize', checkOverflow);
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', checkOverflow);
+    };
+  }, [trackTitle]);
+
+  const marqueeDurationSec = Math.max(8, Math.min(20, Math.round(trackTitle.length * 0.32)));
 
   const formatTime = useCallback((timeInSeconds) => {
     if (isNaN(timeInSeconds) || timeInSeconds === null) return '0:00';
@@ -53,11 +84,11 @@ export default function NavbarTransport() {
     seek(seekTime);
   };
 
-  // Idle mode: Always provide quick-play & library drawer controls at the top
+  // Idle mode: Compact quick-play & library drawer launcher
   if (!currentTrack) {
     return (
       <div
-        className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md transition-all duration-200"
+        className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md transition-all duration-200"
         role="region"
         aria-label="Music Library Launcher"
       >
@@ -74,23 +105,13 @@ export default function NavbarTransport() {
 
         <button
           onClick={() => setLibraryOpen?.(!isLibraryOpen)}
-          className="flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-xs font-semibold theme-heading hover:opacity-80 transition-opacity whitespace-nowrap"
+          className="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-semibold theme-heading hover:opacity-80 transition-opacity whitespace-nowrap"
           aria-expanded={isLibraryOpen}
           aria-label="Open music library and queue"
           title="Open Music Library & Queue"
         >
           <span className="hidden xs:inline sm:inline">Player</span>
-          <span className="hidden md:inline theme-muted font-normal">• Library</span>
-          {activeListeners > 0 && (
-            <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono tabular-nums"
-              title={`${activeListeners} ${activeListeners === 1 ? 'listener' : 'listeners'} playing now`}
-              aria-label={`${activeListeners} listening now`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-              {formatCompactCount(activeListeners)}
-            </span>
-          )}
+          <span className="hidden lg:inline theme-muted font-normal">· Library</span>
         </button>
       </div>
     );
@@ -101,7 +122,7 @@ export default function NavbarTransport() {
 
   return (
     <div
-      className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md min-w-0 max-w-full overflow-hidden transition-all duration-200"
+      className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 rounded-full bg-slate-900/5 dark:bg-white/[0.08] border border-slate-900/10 dark:border-white/15 shadow-sm backdrop-blur-md min-w-0 max-w-full overflow-hidden transition-all duration-200"
       role="region"
       aria-label="Audio Transport Controls"
     >
@@ -143,7 +164,7 @@ export default function NavbarTransport() {
       <button
         onClick={() => nextTrack?.(false)}
         disabled={queue.length <= 1}
-        className="hidden sm:inline-flex md:hidden p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
+        className="hidden sm:inline-flex md:hidden xl:inline-flex p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors shrink-0"
         title="Next track"
         aria-label="Next track"
       >
@@ -168,8 +189,8 @@ export default function NavbarTransport() {
       {/* Track info & dynamic link back to source */}
       <Link
         href={trackHref}
-        className="flex items-center gap-1.5 min-w-0 max-w-[140px] sm:max-w-[155px] xl:max-w-[175px] group text-left shrink overflow-hidden"
-        title={`Playing: ${currentTrack.mixTitle} — Click to view source`}
+        className="flex items-center gap-1.5 min-w-0 max-w-[145px] sm:max-w-[180px] lg:max-w-[190px] xl:max-w-[215px] group text-left shrink overflow-hidden"
+        title={`Playing: ${currentTrack.mixTitle} - Click to view source`}
       >
         {currentTrack.artworkUrl && (
           <div className="relative w-6 h-6 rounded-md overflow-hidden shrink-0 bg-slate-200 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700/60 hidden xl:block">
@@ -183,22 +204,41 @@ export default function NavbarTransport() {
           </div>
         )}
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1 min-w-0">
-            {isPlaying && (
-              <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
-                <span className="w-0.5 bg-slate-800 dark:bg-white rounded-full animate-pulse h-2"></span>
-                <span className="w-0.5 bg-slate-600 dark:bg-slate-200 rounded-full animate-pulse h-3"></span>
-                <span className="w-0.5 bg-slate-500 dark:bg-slate-300 rounded-full animate-pulse h-1.5"></span>
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          {isPlaying && (
+            <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
+              <span className="w-0.5 bg-slate-800 dark:bg-white rounded-full animate-pulse h-2"></span>
+              <span className="w-0.5 bg-slate-600 dark:bg-slate-200 rounded-full animate-pulse h-3"></span>
+              <span className="w-0.5 bg-slate-500 dark:bg-slate-300 rounded-full animate-pulse h-1.5"></span>
+            </span>
+          )}
+          <div
+            ref={titleViewportRef}
+            className={`min-w-0 flex-1 overflow-hidden ${
+              shouldScrollTitle ? 'navbar-marquee-viewport' : ''
+            }`}
+          >
+            {shouldScrollTitle ? (
+              <span
+                className="navbar-marquee-track inline-flex items-center whitespace-nowrap text-xs font-semibold theme-heading group-hover:opacity-75 transition-opacity leading-tight"
+                style={{ '--marquee-duration': `${marqueeDurationSec}s` }}
+                data-testid="navbar-title-marquee"
+              >
+                <span className="pr-8 inline-block">
+                  <span ref={titleTextRef}>{currentTrack.mixTitle}</span>
+                </span>
+                <span aria-hidden="true" className="pr-8 inline-block">
+                  {currentTrack.mixTitle}
+                </span>
+              </span>
+            ) : (
+              <span className="text-xs font-semibold theme-heading whitespace-nowrap group-hover:opacity-75 transition-opacity block leading-tight">
+                <span ref={titleTextRef} className="inline-block">
+                  {currentTrack.mixTitle}
+                </span>
               </span>
             )}
-            <span className="text-xs font-semibold theme-heading truncate group-hover:opacity-75 transition-opacity block leading-tight">
-              {currentTrack.mixTitle}
-            </span>
           </div>
-          <span className="text-[10px] theme-muted truncate block leading-none">
-            {currentTrack.genre || currentTrack.artistName || 'DJ Mix'}
-          </span>
         </div>
       </Link>
 
@@ -215,8 +255,8 @@ export default function NavbarTransport() {
         </svg>
       </button>
 
-      {/* Scrubber & Time (Visible on landscape mobile & xl desktop) */}
-      <div className="hidden sm:flex md:hidden xl:flex items-center gap-1.5 flex-1 min-w-[64px] max-w-[140px]">
+      {/* Scrubber & Time (Visible on landscape mobile & lg/xl desktop) */}
+      <div className="hidden sm:flex md:hidden lg:flex items-center gap-1.5 flex-1 min-w-[64px] max-w-[150px]">
         <div
           ref={progressBarRef}
           onClick={handleSeek}
@@ -256,18 +296,6 @@ export default function NavbarTransport() {
           </svg>
         )}
       </button>
-
-      {/* Live Listener Count Badge */}
-      {activeListeners > 0 && (
-        <span
-          className="hidden sm:inline-flex md:hidden xl:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono tabular-nums shrink-0"
-          title={`${activeListeners} ${activeListeners === 1 ? 'listener' : 'listeners'} playing now`}
-          aria-label={`${activeListeners} listening now`}
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-          {formatCompactCount(activeListeners)}
-        </span>
-      )}
 
       {/* Library & Queue Drawer Toggle */}
       <button

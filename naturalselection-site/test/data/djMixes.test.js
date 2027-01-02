@@ -9,7 +9,10 @@ describe('djMixes data module', () => {
       expect(urls.mp3Url).toContain('Soulful%20House');
       expect(urls.mp3Url).toContain('Clayton%20the%20Chemist%20-%20Summer%20Breeze.mp3');
       expect(urls.artworkUrl).toContain('Clayton%20the%20Chemist%20-%20Summer%20Breeze.jpg');
-      expect(urls.downloadUrl).toBe(urls.mp3Url);
+      expect(urls.downloadFilename).toBe('Clayton The Chemist - Summer Breeze.mp3');
+      expect(urls.downloadUrl).toBe(
+        `${urls.mp3Url}?download=1&filename=${encodeURIComponent(urls.downloadFilename)}`
+      );
     });
 
     it('respects custom artworkExt, mp3Prefix, and artworkPrefix options', () => {
@@ -45,6 +48,7 @@ describe('djMixes data module', () => {
       expect(urls.artworkUrl).toBe(
         'https://clayton-the-chemist-dj-mixes.s3.us-west-2.amazonaws.com/winter-soulstic/Clayton%20The%20Chemist%20-%20Winter%20Soulstice.jpg'
       );
+      expect(urls.downloadFilename).toBe('Clayton The Chemist - Winter Soulstice.mp3');
       expect(urls.downloadUrl).toBe(urls.mp3Url);
     });
   });

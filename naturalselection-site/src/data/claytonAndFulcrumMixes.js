@@ -2,7 +2,7 @@
 // Hosted in AWS S3 bucket: clayton-and-fulcrum-dj-mixes (us-west-2)
 // ARN: arn:aws:s3:::clayton-and-fulcrum-dj-mixes
 
-import { MEDIA_BASE_URL } from './mediaConfig';
+import { MEDIA_BASE_URL, buildEdgeDownloadUrl, sanitizeDownloadFilename } from './mediaConfig';
 
 export const CLAYTON_FULCRUM_MIXES_BUCKET = 'clayton-and-fulcrum-dj-mixes';
 export const CLAYTON_FULCRUM_MIXES_REGION = 'us-west-2';
@@ -12,7 +12,7 @@ export const CLAYTON_FULCRUM_MIXES_BASE_URL = (
 ).replace(/\/$/, '');
 
 /**
- * Helper to build properly encoded S3 URLs for a Clayton & Fulcrum mix's MP3 and artwork
+ * Helper to build properly encoded S3 URLs for a Clayton & Fulcrum mix's MP3, artwork, and optional waveform
  * inside `clayton-and-fulcrum-dj-mixes` (us-west-2).
  */
 export function buildClaytonFulcrumMixUrls(folderName, mixName, options = {}) {
@@ -21,6 +21,7 @@ export function buildClaytonFulcrumMixUrls(folderName, mixName, options = {}) {
   const artworkPrefix = options.artworkPrefix || mp3Prefix;
   const mp3Name = options.mp3Name || `${mp3Prefix} - ${mixName}.mp3`;
   const artworkName = options.artworkName || `${artworkPrefix} - ${mixName}.${artworkExt}`;
+  const waveformName = options.waveformName || 'waveform.json';
   const encodedFolder = folderName
     ? `${folderName.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/`
     : '';
@@ -29,11 +30,21 @@ export function buildClaytonFulcrumMixUrls(folderName, mixName, options = {}) {
   const mp3Url = `${CLAYTON_FULCRUM_MIXES_BASE_URL}/${encodedFolder}${encodedMp3}`;
   const artworkUrl =
     options.artworkUrl || `${CLAYTON_FULCRUM_MIXES_BASE_URL}/${encodedFolder}${encodedArtwork}`;
+  const downloadFilename = sanitizeDownloadFilename(
+    options.downloadFilename || `Clayton and Fulcrum - ${mixName}.mp3`,
+    'mp3'
+  );
 
   return {
     mp3Url,
     artworkUrl,
-    downloadUrl: mp3Url,
+    downloadUrl: buildEdgeDownloadUrl(mp3Url, downloadFilename),
+    downloadFilename,
+    ...(options.hasWaveform
+      ? {
+          waveformUrl: `${CLAYTON_FULCRUM_MIXES_BASE_URL}/${encodedFolder}${encodeURIComponent(waveformName)}`,
+        }
+      : {}),
   };
 }
 

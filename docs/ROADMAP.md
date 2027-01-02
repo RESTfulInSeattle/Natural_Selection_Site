@@ -25,10 +25,10 @@ This document tracks upcoming architectural features, UI components, and domain 
   - **`/publishing`**: Retained embedded SoundCloud player per `MEDIA_INVENTORY.md`.
 - [x] **Aggregated Music Player Page (`/music-player`)**:
   - Added `Music Player` to the `Music` navigation dropdown (`Navigation.js`) and built `/music-player` (`AggregatedMusicPlayer.js`) aggregating all catalog tracks, collections, filters, search, and live queue.
-- [ ] **Next-Gen Mix Player Feature Expansion**:
-  - Implement interactive cue points and timestamped tracklist seek navigation (clicking track seeks directly to point in mix).
-  - Add interactive waveform rendering via pre-computed `waveform.json` peaks.
-  - Standardize direct download triggers with clean filenames across all S3-hosted media.
+- [x] **Next-Gen Mix Player Feature Expansion**:
+  - Implemented interactive cue points and timestamped tracklist seek navigation (`MixTracklist.js`, `src/lib/mixPlayerUtils.js`, and `AudioContext.js` `seekToCue` with pending-seek support on metadata load) across `AudioPlayer.js` and `/music-player` (`AggregatedMusicPlayer.js`).
+  - Added interactive SVG waveform rendering via pre-computed `waveform.json` peaks (`WaveformScrubber.js` with in-memory caching, cue marker pins, keyboard scrubbing, and graceful timeline fallback) plus a Node.js generator CLI (`scripts/generate-waveform.mjs`).
+  - Standardized direct download triggers with clean, filesystem-safe filenames (`getTrackDownloadProps`, `buildCleanDownloadFilename`, `sanitizeDownloadFilename`, and idempotent `buildEdgeDownloadUrl` in `src/data/mediaConfig.js`) across all S3-hosted audio and video components.
 
 ---
 

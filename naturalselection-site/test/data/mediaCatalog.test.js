@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { MEDIA_BASE_URL, buildCanonicalMediaUrls, buildTrackUrls, encodeS3Path } from '@/data/mediaConfig';
+import {
+  MEDIA_BASE_URL,
+  buildCanonicalMediaUrls,
+  buildTrackUrls,
+  encodeS3Path,
+  sanitizeDownloadFilename,
+  buildCleanDownloadFilename,
+  buildEdgeDownloadUrl,
+  getTrackDownloadProps,
+} from '@/data/mediaConfig';
 import { djServicesMixes } from '@/data/djServicesMixes';
 import { naturalSelectionAlbums } from '@/data/albums';
 import { claytonReleaseCollections, claytonArtistLinks } from '@/data/claytonReleases';
@@ -29,6 +38,45 @@ describe('mediaCatalog and S3 data modules', () => {
 
     const trackUrls = buildTrackUrls('music/albums/the-soul-purpose', '01-intro.mp3');
     expect(trackUrls.mp3Url).toBe(`${MEDIA_BASE_URL}/music/albums/the-soul-purpose/01-intro.mp3`);
+
+    // Standardized clean download filenames & idempotent CloudFront URLs
+    expect(sanitizeDownloadFilename('My Mix: Vol. 1 / Live?')).toBe('My Mix Vol. 1 Live.mp3');
+    expect(sanitizeDownloadFilename('')).toBe('natural-selection-media.mp3');
+    expect(
+      buildCleanDownloadFilename({
+        mixTitle: 'We Like It Hot',
+        trackNumber: 1,
+        mp3Url: `${MEDIA_BASE_URL}/music/01.mp3`,
+      })
+    ).toBe('01 - We Like It Hot.mp3');
+    expect(
+      buildCleanDownloadFilename({
+        mixTitle: 'Live Session',
+        mediaKind: 'video',
+        videoUrl: `${MEDIA_BASE_URL}/videos/live.mp4`,
+      })
+    ).toBe('Live Session.mp4');
+
+    const firstEdge = buildEdgeDownloadUrl(
+      `${MEDIA_BASE_URL}/dj-services/natural-selection-disco/audio.mp3`,
+      'Natural Selection Disco.mp3'
+    );
+    const secondEdge = buildEdgeDownloadUrl(firstEdge, 'Natural Selection Disco.mp3');
+    expect(secondEdge).toBe(firstEdge);
+    expect(secondEdge.match(/download=1/g)).toHaveLength(1);
+
+    const dlProps = getTrackDownloadProps({
+      mixTitle: 'Natural Selection Disco',
+      downloadUrl: firstEdge,
+      downloadFilename: 'Natural Selection Disco.mp3',
+    });
+    expect(dlProps).toEqual({
+      available: true,
+      href: firstEdge,
+      download: 'Natural Selection Disco.mp3',
+      filename: 'Natural Selection Disco.mp3',
+    });
+    expect(getTrackDownloadProps({ downloadable: false, mp3Url: firstEdge }).available).toBe(false);
   });
 
   it('defines all 4 DJ Services S3 mixes with free download support', () => {
