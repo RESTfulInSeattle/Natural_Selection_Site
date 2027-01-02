@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAudio } from '@/context/AudioContext';
@@ -31,6 +31,39 @@ export default function NavbarTransport() {
   } = useAudio();
 
   const progressBarRef = useRef(null);
+  const titleViewportRef = useRef(null);
+  const titleTextRef = useRef(null);
+  const [shouldScrollTitle, setShouldScrollTitle] = useState(false);
+
+  const trackTitle = currentTrack?.mixTitle || '';
+
+  useEffect(() => {
+    if (!trackTitle) return undefined;
+
+    const checkOverflow = () => {
+      const viewport = titleViewportRef.current;
+      const textEl = titleTextRef.current;
+      if (!viewport || !textEl) return;
+      const overflowing = textEl.scrollWidth > viewport.clientWidth + 2;
+      setShouldScrollTitle(overflowing);
+    };
+
+    checkOverflow();
+
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined' && titleViewportRef.current) {
+      resizeObserver = new ResizeObserver(checkOverflow);
+      resizeObserver.observe(titleViewportRef.current);
+    }
+    window.addEventListener('resize', checkOverflow);
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', checkOverflow);
+    };
+  }, [trackTitle]);
+
+  const marqueeDurationSec = Math.max(8, Math.min(20, Math.round(trackTitle.length * 0.32)));
 
   const formatTime = useCallback((timeInSeconds) => {
     if (isNaN(timeInSeconds) || timeInSeconds === null) return '0:00';
@@ -171,22 +204,41 @@ export default function NavbarTransport() {
           </div>
         )}
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1 min-w-0">
-            {isPlaying && (
-              <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
-                <span className="w-0.5 bg-slate-800 dark:bg-white rounded-full animate-pulse h-2"></span>
-                <span className="w-0.5 bg-slate-600 dark:bg-slate-200 rounded-full animate-pulse h-3"></span>
-                <span className="w-0.5 bg-slate-500 dark:bg-slate-300 rounded-full animate-pulse h-1.5"></span>
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          {isPlaying && (
+            <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
+              <span className="w-0.5 bg-slate-800 dark:bg-white rounded-full animate-pulse h-2"></span>
+              <span className="w-0.5 bg-slate-600 dark:bg-slate-200 rounded-full animate-pulse h-3"></span>
+              <span className="w-0.5 bg-slate-500 dark:bg-slate-300 rounded-full animate-pulse h-1.5"></span>
+            </span>
+          )}
+          <div
+            ref={titleViewportRef}
+            className={`min-w-0 flex-1 overflow-hidden ${
+              shouldScrollTitle ? 'navbar-marquee-viewport' : ''
+            }`}
+          >
+            {shouldScrollTitle ? (
+              <span
+                className="navbar-marquee-track inline-flex items-center whitespace-nowrap text-xs font-semibold theme-heading group-hover:opacity-75 transition-opacity leading-tight"
+                style={{ '--marquee-duration': `${marqueeDurationSec}s` }}
+                data-testid="navbar-title-marquee"
+              >
+                <span className="pr-8 inline-block">
+                  <span ref={titleTextRef}>{currentTrack.mixTitle}</span>
+                </span>
+                <span aria-hidden="true" className="pr-8 inline-block">
+                  {currentTrack.mixTitle}
+                </span>
+              </span>
+            ) : (
+              <span className="text-xs font-semibold theme-heading whitespace-nowrap group-hover:opacity-75 transition-opacity block leading-tight">
+                <span ref={titleTextRef} className="inline-block">
+                  {currentTrack.mixTitle}
+                </span>
               </span>
             )}
-            <span className="text-xs font-semibold theme-heading truncate group-hover:opacity-75 transition-opacity block leading-tight">
-              {currentTrack.mixTitle}
-            </span>
           </div>
-          <span className="text-[10px] theme-muted truncate block leading-none">
-            {currentTrack.genre || currentTrack.artistName || 'DJ Mix'}
-          </span>
         </div>
       </Link>
 

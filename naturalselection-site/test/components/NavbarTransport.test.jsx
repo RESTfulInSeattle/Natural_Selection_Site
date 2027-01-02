@@ -54,7 +54,7 @@ describe('NavbarTransport component', () => {
     const region = screen.getByRole('region', { name: 'Audio Transport Controls' });
     expect(region).toBeInTheDocument();
     expect(screen.getByText('Late Night Sessions')).toBeInTheDocument();
-    expect(screen.getByText('Clayton The Chemist')).toBeInTheDocument();
+    expect(screen.queryByText('Clayton The Chemist')).not.toBeInTheDocument();
   });
 
   it('handles play/pause toggle, skip, mute, and close', () => {
@@ -156,9 +156,9 @@ describe('NavbarTransport component', () => {
 
     const { container } = render(<NavbarTransport />);
 
-    // Check title, artist, genre (listener count badge intentionally omitted from navbar)
+    // Check title only (genre and listener count badge intentionally omitted from navbar)
     expect(screen.getByText('Long Journey Mix')).toBeInTheDocument();
-    expect(screen.getByText('Drum & Bass')).toBeInTheDocument();
+    expect(screen.queryByText('Drum & Bass')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('3 listening now')).not.toBeInTheDocument();
 
     // Timestamp with hour format
@@ -198,6 +198,44 @@ describe('NavbarTransport component', () => {
     fireEvent.click(progressBar, { clientX: 60 });
     expect(mockSeek).toHaveBeenCalledWith(3600); // 50 / 100 * 7200 = 3600
 
+    vi.restoreAllMocks();
+  });
+
+  it('activates scrolling marquee when the track title overflows its viewport', async () => {
+    vi.spyOn(await import('@/context/AudioContext'), 'useAudio').mockReturnValue({
+      currentTrack: {
+        id: 'long-title-mix',
+        mixTitle: 'Natural Selection - Episode 4 Side A (Extended Live Mix)',
+        artistName: 'Clayton & Fulcrum',
+      },
+      isPlaying: true,
+      isLoading: false,
+      currentTime: 0,
+      duration: 3600,
+      volume: 0.8,
+      isMuted: false,
+      audioError: false,
+      queue: [],
+      togglePlayPause: vi.fn(),
+      seek: vi.fn(),
+      skip: vi.fn(),
+      toggleMute: vi.fn(),
+      closePlayer: vi.fn(),
+    });
+
+    render(<NavbarTransport />);
+
+    const titleSpan = screen.getByText('Natural Selection - Episode 4 Side A (Extended Live Mix)');
+    const viewportDiv = titleSpan.parentElement.parentElement;
+
+    Object.defineProperty(titleSpan, 'scrollWidth', { value: 320, configurable: true });
+    Object.defineProperty(viewportDiv, 'clientWidth', { value: 140, configurable: true });
+
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(screen.getByTestId('navbar-title-marquee')).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 });
